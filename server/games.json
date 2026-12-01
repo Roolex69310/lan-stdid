@@ -1,0 +1,26 @@
+[
+  {
+    "id": "exemple-lan",
+    "name": "Jeu d'exemple (LAN)",
+    "type": "lan",
+    "version": "1.0",
+    "archive": "exemple.zip",
+    "exe": "exemple/jeu.exe",
+    "description": "Un jeu partagé depuis le PC de l'organisateur. Remplace-moi !"
+  },
+  {
+    "id": "cs2",
+    "name": "Counter-Strike 2",
+    "type": "steam",
+    "steamAppId": 730,
+    "description": "Installé via Steam."
+  },
+  {
+    "id": "tf2",
+    "name": "Team Fortress 2",
+    "type": "steam",
+    "steamAppId": 440,
+    "autoInstall": false,
+    "description": "Optionnel : le joueur clique sur Installer s'il veut."
+  }
+]

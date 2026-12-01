@@ -1,0 +1,216 @@
+// Installation automatique des jeux :
+// - type "lan"   : téléchargement du .zip depuis le serveur (avec reprise) puis extraction
+// - type "steam" : demande d'installation à Steam (steam://install/<appid>)
+const fs = require('fs');
+const fsp = fs.promises;
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { EventEmitter } = require('events');
+const { shell } = require('electron');
+const extract = require('extract-zip');
+const steam = require('./steam');
+
+const BUSY = ['queued', 'downloading', 'extracting'];
+
+class Installer extends EventEmitter {
+  constructor(dbFile) {
+    super();
+    this.dbFile = dbFile;
+    try { this.installed = JSON.parse(fs.readFileSync(dbFile, 'utf8')); } catch { this.installed = {}; }
+    this.state = {}; // id -> { status, progress, message }
+    this.games = [];
+    this.queue = [];
+    this.running = false;
+    this.steamQueue = [];
+    this.steamRunning = false;
+    this.steamRequested = new Set();
+    this.lastEmit = 0;
+  }
+
+  setStatus(id, patch, throttle = false) {
+    this.state[id] = { progress: 0, message: '', ...this.state[id], ...patch };
+    const now = Date.now();
+    if (throttle && now - this.lastEmit < 250) return;
+    this.lastEmit = now;
+    this.emit('state', this.state);
+  }
+
+  saveInstalled() {
+    fs.writeFileSync(this.dbFile, JSON.stringify(this.installed, null, 2));
+  }
+
+  // Appelé à chaque rafraîchissement de la liste des jeux
+  async sync({ serverUrl, installDir, games }) {
+    this.serverUrl = serverUrl;
+    this.installDir = installDir;
+    this.games = games;
+    for (const g of games) {
+      if (g.type === 'steam') await this.checkSteam(g, false);
+      else this.checkLan(g, false);
+    }
+    this.pump();
+  }
+
+  // Installation manuelle (jeu optionnel, ou "Réessayer" après une erreur)
+  async install(id) {
+    const g = this.games.find((x) => x.id === id);
+    if (!g) return;
+    if (g.type === 'steam') {
+      this.steamRequested.delete(id);
+      await this.checkSteam(g, true);
+    } else {
+      this.checkLan(g, true);
+      this.pump();
+    }
+  }
+
+  checkLan(g, manual) {
+    const local = this.installed[g.id];
+    const cur = this.state[g.id] && this.state[g.id].status;
+    if (BUSY.includes(cur)) return;
+    if (local && local.version === g.version && fs.existsSync(local.dir)) {
+      return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+    }
+    if (!g.available) {
+      return this.setStatus(g.id, { status: 'unavailable', message: "Pas encore disponible sur le serveur" });
+    }
+    // Pas de nouvel essai automatique après une erreur, et les jeux optionnels attendent un clic
+    if (!manual && (cur === 'error' || (!g.autoInstall && !local))) {
+      if (!cur) this.setStatus(g.id, { status: 'available', message: 'Optionnel' });
+      return;
+    }
+    this.setStatus(g.id, { status: 'queued', progress: 0, message: local ? 'Mise à jour en attente' : 'En attente' });
+    this.queue.push(g.id);
+  }
+
+  async pump() {
+    if (this.running) return;
+    this.running = true;
+    while (this.queue.length) {
+      const g = this.games.find((x) => x.id === this.queue[0]);
+      this.queue.shift();
+      if (!g) continue;
+      try {
+        await this.installLan(g);
+      } catch (e) {
+        this.setStatus(g.id, { status: 'error', message: e.message });
+      }
+    }
+    this.running = false;
+  }
+
+  async installLan(g) {
+    await fsp.mkdir(this.installDir, { recursive: true });
+    const safeVersion = String(g.version || '0').replace(/[^\w.-]/g, '_');
+    const zipPath = path.join(this.installDir, `${g.id}-${safeVersion}.zip.part`);
+    const url = `${this.serverUrl}/files/${encodeURIComponent(path.basename(g.archive))}`;
+
+    this.setStatus(g.id, { status: 'downloading', progress: 0, message: 'Téléchargement…' });
+    const t0 = Date.now();
+    let startBytes = null;
+    await download(url, zipPath, (done, total) => {
+      if (startBytes === null) startBytes = done;
+      const secs = (Date.now() - t0) / 1000;
+      const speed = secs > 0.5 ? (done - startBytes) / secs : 0;
+      this.setStatus(g.id, {
+        progress: total ? done / total : 0,
+        message: `${fmtSize(done)} / ${fmtSize(total)}${speed ? ` — ${fmtSize(speed)}/s` : ''}`,
+      }, true);
+    });
+
+    this.setStatus(g.id, { status: 'extracting', progress: 1, message: 'Extraction…' });
+    const dir = path.join(this.installDir, g.id);
+    try {
+      await fsp.rm(dir, { recursive: true, force: true });
+      await extract(zipPath, { dir });
+    } catch (e) {
+      await fsp.rm(zipPath, { force: true }); // archive corrompue : on repartira de zéro
+      throw new Error(`Extraction impossible : ${e.message}`);
+    }
+    await fsp.rm(zipPath, { force: true });
+
+    this.installed[g.id] = { version: g.version, dir };
+    this.saveInstalled();
+    this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+  }
+
+  async checkSteam(g, manual) {
+    const st = await steam.status(g.steamAppId);
+    if (st === 'installed') return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+    if (st === 'no-steam') return this.setStatus(g.id, { status: 'error', message: 'Steam introuvable sur ce PC' });
+    if (st === 'downloading') return this.setStatus(g.id, { status: 'steam', message: 'Téléchargement en cours dans Steam' });
+    if (!g.autoInstall && !manual) return this.setStatus(g.id, { status: 'available', message: 'Optionnel (via Steam)' });
+    if (!this.steamRequested.has(g.id)) {
+      this.steamRequested.add(g.id);
+      this.steamQueue.push(g);
+      this.pumpSteam();
+    }
+    this.setStatus(g.id, { status: 'steam', message: 'Installation demandée à Steam — valide la fenêtre Steam' });
+  }
+
+  // On espace les demandes pour ne pas ouvrir 10 fenêtres Steam d'un coup
+  async pumpSteam() {
+    if (this.steamRunning) return;
+    this.steamRunning = true;
+    while (this.steamQueue.length) {
+      const g = this.steamQueue.shift();
+      await shell.openExternal(`steam://install/${g.steamAppId}`);
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+    this.steamRunning = false;
+  }
+
+  launch(id) {
+    const g = this.games.find((x) => x.id === id);
+    if (!g) throw new Error('Jeu inconnu');
+    if (g.type === 'steam') return shell.openExternal(`steam://rungameid/${g.steamAppId}`);
+    const local = this.installed[id];
+    if (!local) throw new Error("Le jeu n'est pas installé");
+    const exe = path.join(local.dir, g.exe);
+    if (!fs.existsSync(exe)) throw new Error(`Exécutable introuvable : ${g.exe}`);
+    const child = spawn(exe, g.args || [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
+    child.on('error', (e) => this.setStatus(id, { message: `Lancement impossible : ${e.message}` }));
+    child.unref();
+  }
+
+  folder(id) {
+    const local = this.installed[id];
+    return local ? local.dir : null;
+  }
+}
+
+function download(url, dest, onProgress) {
+  return new Promise((resolve, reject) => {
+    let start = 0;
+    try { start = fs.statSync(dest).size; } catch {}
+    const req = http.get(url, { headers: start ? { Range: `bytes=${start}-` } : {} }, (res) => {
+      if (res.statusCode === 416) { res.resume(); return resolve(); } // déjà complet
+      if (res.statusCode !== 200 && res.statusCode !== 206) {
+        res.resume();
+        return reject(new Error(`Le serveur a répondu ${res.statusCode}`));
+      }
+      if (res.statusCode === 200) start = 0; // le serveur a ignoré la reprise
+      const total = start + Number(res.headers['content-length'] || 0);
+      let done = start;
+      const out = fs.createWriteStream(dest, { flags: start ? 'a' : 'w' });
+      res.on('data', (chunk) => { done += chunk.length; onProgress(done, total); });
+      res.on('error', (e) => { out.destroy(); reject(e); });
+      res.on('aborted', () => { out.destroy(); reject(new Error('Connexion interrompue (la reprise se fera au prochain essai)')); });
+      out.on('error', reject);
+      out.on('finish', () => (done >= total ? resolve() : reject(new Error('Téléchargement incomplet'))));
+      res.pipe(out);
+    });
+    req.on('error', (e) => reject(new Error(`Serveur injoignable : ${e.message}`)));
+    req.setTimeout(30000, () => req.destroy(new Error('Délai dépassé')));
+  });
+}
+
+function fmtSize(n) {
+  if (!n) return '0 o';
+  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / 1024 ** i).toFixed(i >= 2 ? 1 : 0)} ${u[i]}`;
+}
+
+module.exports = Installer;

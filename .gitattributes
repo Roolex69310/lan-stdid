@@ -1,0 +1,4 @@
+# Fins de ligne normalisées dans Git, quel que soit l'éditeur de chacun
+* text=auto
+*.png binary
+*.ico binary

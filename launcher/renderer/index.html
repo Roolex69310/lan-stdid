@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>LAN STDID</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Écran de connexion du launcher : une fois le serveur trouvé, la fenêtre affiche le site de la LAN -->
+<div class="bg"><div class="bg-glow"></div><div class="bg-grid"></div></div>
+<div class="scanlines"></div>
+
+<main>
+  <img class="mark" src="logo.svg" alt="">
+  <div class="logo">LAN <span>STDID</span></div>
+  <div class="dates">8-9-10 janvier 2027</div>
+  <div class="bar"><i id="bar"></i></div>
+  <p id="status" class="status"></p>
+
+  <form id="form" hidden>
+    <p class="hint">Demande l'adresse à l'orga (elle s'affiche sur son PC).</p>
+    <div class="row">
+      <input id="url" placeholder="192.168.1.10:8765" required autocomplete="off">
+      <button class="btn primary">Connexion</button>
+    </div>
+    <button type="button" id="retry" class="btn ghost">↻ Recherche automatique</button>
+  </form>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,893 @@
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Dans le launcher Windows, window.lan donne accès à l'installation automatique des jeux
+const LAUNCHER = window.lan && window.lan.isLauncher ? window.lan : null;
+
+// Logo LAN STDID : église à deux clochers (tracé néon, se dessine au démarrage)
+const LOGO = (() => {
+  let d = 0;
+  const line = (cls, attrs) => `<${attrs.circle ? 'circle' : 'path'} class="${cls}" pathLength="1" style="--d:${d++}" ${attrs.circle || `d="${attrs.d}"`}/>`;
+  return `<svg viewBox="0 0 64 64" aria-label="LAN STDID">
+    ${line('ln', { d: 'M5 58H59' })}
+    ${line('ln', { d: 'M9 58V26H23V58' })}
+    ${line('ln', { d: 'M41 58V26H55V58' })}
+    ${line('ln', { d: 'M8 26L16 9L24 26' })}
+    ${line('ln', { d: 'M40 26L48 9L56 26' })}
+    ${line('ln', { d: 'M23 36L32 26L41 36' })}
+    ${line('ln', { d: 'M13 38V33a3 3 0 0 1 6 0V38' })}
+    ${line('ln', { d: 'M45 38V33a3 3 0 0 1 6 0V38' })}
+    ${line('ln accent', { d: 'M28 58V50a4 4 0 0 1 8 0V58' })}
+    ${line('ln accent', { circle: 'cx="32" cy="40" r="3"' })}
+    ${line('ln accent', { d: 'M16 9V3M13.5 5.5H18.5' })}
+    ${line('ln accent', { d: 'M48 9V3M45.5 5.5H50.5' })}
+    <path class="bell" d="M14.5 37c0-3 1-4 1.5-4s1.5 1 1.5 4z"/>
+    <path class="bell" d="M46.5 37c0-3 1-4 1.5-4s1.5 1 1.5 4z"/>
+  </svg>`;
+})();
+for (const el of document.querySelectorAll('[data-logo]')) el.innerHTML = LOGO;
+
+const state = {
+  me: null, games: null, profiles: [], trophies: [], awards: [],
+  rewards: [], unlocked: {}, used: [], install: {},
+  tab: 'games', screen: 'boot', keys: {}, shownPoints: null,
+};
+
+// ---------- Stockage local (identité du joueur sur ce navigateur) ----------
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem('lan.' + key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem('lan.' + key, JSON.stringify(value)); } catch {}
+  },
+};
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  return data;
+}
+
+// =========================================================
+// Effets : particules de fond + explosions (confettis, étincelles)
+// =========================================================
+const fx = (() => {
+  const bg = $('#fx');
+  const top = document.createElement('canvas');
+  top.id = 'burst';
+  document.body.append(top);
+  const bctx = bg.getContext('2d');
+  const tctx = top.getContext('2d');
+  let W = 0, H = 0;
+  const embers = [];
+  const parts = [];
+  const COLORS = ['#b98cff', '#ff4fd8', '#b6ff3b', '#ffc83d', '#ffffff'];
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    for (const [cv, ctx] of [[bg, bctx], [top, tctx]]) {
+      cv.width = W * dpr; cv.height = H * dpr;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const target = REDUCED ? 0 : Math.round(Math.min(80, (W * H) / 20000));
+    while (embers.length < target) embers.push(newEmber(true));
+    embers.length = target;
+  }
+
+  function newEmber(anywhere) {
+    return {
+      x: Math.random() * W,
+      y: anywhere ? Math.random() * H : H + 10,
+      r: 0.6 + Math.random() * 1.8,
+      vy: -(0.12 + Math.random() * 0.45),
+      vx: (Math.random() - 0.5) * 0.15,
+      c: Math.random() < 0.6 ? '185,140,255' : '255,79,216',
+      ph: Math.random() * Math.PI * 2,
+    };
+  }
+
+  function burst(x, y, { count = 60, power = 9, confetti = false, colors = COLORS } = {}) {
+    if (REDUCED) return;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = power * (0.35 + Math.random() * 0.75);
+      parts.push({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - (confetti ? power * 0.6 : 0),
+        g: confetti ? 0.22 : 0.12,
+        life: 0,
+        max: 50 + Math.random() * (confetti ? 70 : 30),
+        c: colors[(Math.random() * colors.length) | 0],
+        s: confetti ? 5 + Math.random() * 6 : 1.5 + Math.random() * 2.5,
+        rot: Math.random() * 6,
+        vr: (Math.random() - 0.5) * 0.4,
+        confetti,
+      });
+    }
+  }
+
+  function frame(t) {
+    bctx.clearRect(0, 0, W, H);
+    bctx.globalCompositeOperation = 'lighter';
+    for (const e of embers) {
+      e.y += e.vy; e.x += e.vx + Math.sin(t / 1500 + e.ph) * 0.12;
+      if (e.y < -10) Object.assign(e, newEmber(false));
+      const a = 0.25 + 0.25 * Math.sin(t / 600 + e.ph);
+      bctx.fillStyle = `rgba(${e.c},${a})`;
+      bctx.beginPath(); bctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); bctx.fill();
+    }
+    bctx.globalCompositeOperation = 'source-over';
+
+    tctx.clearRect(0, 0, W, H);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life++; p.vx *= 0.985; p.vy = p.vy * 0.985 + p.g; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      if (p.life > p.max) { parts.splice(i, 1); continue; }
+      tctx.globalAlpha = Math.max(0, 1 - p.life / p.max);
+      tctx.fillStyle = p.c;
+      if (p.confetti) {
+        tctx.save(); tctx.translate(p.x, p.y); tctx.rotate(p.rot);
+        tctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * Math.abs(Math.cos(p.rot * 2)) + 1);
+        tctx.restore();
+      } else {
+        tctx.beginPath(); tctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); tctx.fill();
+      }
+    }
+    tctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(frame);
+  return { burst };
+})();
+
+// =========================================================
+// Petits outils d'animation
+// =========================================================
+function countUp(el, from, to, dur = 900) {
+  if (!el) return;
+  if (REDUCED || from === to) { el.textContent = to; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+    else replay(el, 'bump');
+  };
+  requestAnimationFrame(step);
+}
+
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth; // force le navigateur à relancer l'animation
+  el.classList.add(cls);
+}
+
+function toast(html, kind = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = html;
+  $('#toasts').append(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 5000);
+}
+
+// Transition "balayage" entre deux écrans
+async function show(screen) {
+  if (screen === state.screen) return;
+  if (!REDUCED) {
+    replay($('#wipe'), 'run');
+    await wait(480);
+  }
+  for (const s of $$('.screen')) s.hidden = s.id !== `screen-${screen}`;
+  state.screen = screen;
+  scrollTo(0, 0);
+  if (screen === 'main') requestAnimationFrame(positionInk);
+}
+
+// =========================================================
+// Démarrage : séquence de "boot" pendant le vrai chargement
+// =========================================================
+async function boot() {
+  const logBox = $('#boot-log');
+  const fill = $('.boot-fill');
+  logBox.innerHTML = '';
+  const log = (html) => { const d = document.createElement('div'); d.innerHTML = html; logBox.append(d); };
+  const t0 = performance.now();
+
+  fill.style.width = '8%';
+  log('&gt; initialisation du HUD…');
+  await wait(250);
+  try {
+    log('&gt; recherche du serveur de la LAN…');
+    fill.style.width = '30%';
+    const info = await api('GET', '/api/info');
+    $('#lan-name').textContent = info.name;
+    document.title = `${info.name} — LAN STDID`;
+    for (const el of $$('[data-dates]')) el.textContent = info.dates || '';
+    log(`&gt; serveur <b>${esc(info.name)}</b> en ligne`);
+    fill.style.width = '55%';
+    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
+    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
+    await wait(200);
+    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${t.trophies.length} trophée${t.trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
+    fill.style.width = '85%';
+  } catch {
+    log('<em>&gt; serveur injoignable — nouvel essai dans 3 s</em>');
+    fill.style.width = '0';
+    await wait(3000);
+    return boot();
+  }
+  await wait(Math.max(0, 1500 - (performance.now() - t0)));
+  fill.style.width = '100%';
+  log('&gt; prêt. <b>GLHF</b>');
+  await wait(450);
+
+  const id = store.get('profileId', null);
+  state.me = state.profiles.find((p) => p.id === id) || null;
+  if (state.me) { rememberProfile(state.me.id); enterMain(); }
+  else openProfileEditor(false);
+}
+
+// Retient le profil sur cet appareil (et le signale au launcher pour ses notifications)
+function rememberProfile(id) {
+  store.set('profileId', id);
+  if (LAUNCHER) LAUNCHER.setProfile(id).catch(() => {});
+}
+
+// =========================================================
+// Profil
+// =========================================================
+let pendingAvatar = null;
+let randomHue = null;
+
+function avatarUrl(p) {
+  return p && p.avatar ? p.avatar : generatedAvatar(p ? p.name : '?');
+}
+
+// Avatar par défaut : initiales sur un dégradé néon dont la couleur dépend du pseudo
+function generatedAvatar(name, hue = null) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  if (hue === null) hue = [...(name || '?')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+  const g = ctx.createLinearGradient(0, 0, 256, 256);
+  g.addColorStop(0, `hsl(${hue}, 95%, 55%)`);
+  g.addColorStop(1, `hsl(${(hue + 70) % 360}, 90%, 30%)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(255,255,255,.12)';
+  ctx.lineWidth = 2;
+  for (let i = -256; i < 256; i += 22) { ctx.beginPath(); ctx.moveTo(i, 256); ctx.lineTo(i + 256, 0); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  ctx.font = 'bold 112px "Chakra Petch", Bahnschrift, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = 12;
+  ctx.fillText((name || '?').trim().slice(0, 2).toUpperCase() || '?', 128, 136);
+  return c.toDataURL('image/png');
+}
+
+// Recadre l'image choisie (ou la photo prise au téléphone) en carré 256x256
+function cropToSquare(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const size = Math.min(img.width, img.height);
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d').drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 256, 256);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.9));
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function openProfileEditor(editing) {
+  pendingAvatar = null;
+  randomHue = null;
+  $('#profile-error').textContent = '';
+  $('#profile-kicker').textContent = editing ? '// MON PROFIL' : '// NOUVEAU JOUEUR';
+  $('#profile-title').textContent = editing ? 'Modifier mon profil' : 'Crée ton profil';
+  $('#profile-submit span').textContent = editing ? 'Enregistrer' : "C'est parti";
+  $('#profile-cancel').hidden = !editing;
+  $('#profile-logout').hidden = !editing;
+  $('#profile-name').value = editing ? state.me.name : '';
+  $('#avatar-preview').src = editing ? avatarUrl(state.me) : generatedAvatar('?');
+
+  // Sur un nouvel appareil (ex. téléphone), on peut reprendre un profil existant
+  const others = state.profiles.filter((p) => !state.me || p.id !== state.me.id);
+  $('#existing').hidden = editing || !others.length;
+  $('#existing-list').innerHTML = others.map((p, i) =>
+    `<button type="button" data-id="${esc(p.id)}" style="--i:${i}"><img class="avatar sm" src="${esc(avatarUrl(p))}" alt="">${esc(p.name)}</button>`).join('');
+  show('profile').then(() => $('#profile-name').focus());
+}
+
+$('#existing-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-id]');
+  if (!btn) return;
+  state.me = state.profiles.find((p) => p.id === btn.dataset.id);
+  rememberProfile(state.me.id);
+  // Pas d'animation pour les trophées et récompenses obtenus avant
+  store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
+  store.set('seenRewards', myRewardIds());
+  enterMain();
+});
+
+$('#profile-name').addEventListener('input', () => {
+  const name = $('#profile-name').value || '?';
+  if (randomHue !== null) {
+    pendingAvatar = generatedAvatar(name, randomHue);
+    $('#avatar-preview').src = pendingAvatar;
+  } else if (!state.me && !pendingAvatar) {
+    $('#avatar-preview').src = generatedAvatar(name);
+  }
+});
+
+$('#avatar-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    pendingAvatar = await cropToSquare(file);
+    randomHue = null;
+    $('#avatar-preview').src = pendingAvatar;
+    replay($('#avatar-preview'), 'flip');
+  } catch (err) {
+    $('#profile-error').textContent = err.message;
+  }
+});
+
+$('#avatar-random').addEventListener('click', (e) => {
+  randomHue = Math.floor(Math.random() * 360);
+  pendingAvatar = generatedAvatar($('#profile-name').value || '?', randomHue);
+  $('#avatar-preview').src = pendingAvatar;
+  replay($('#avatar-preview'), 'flip');
+  const r = $('#avatar-preview').getBoundingClientRect();
+  fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 26, power: 5 });
+});
+
+$('#profile-cancel').addEventListener('click', () => show('main'));
+
+$('#profile-logout').addEventListener('click', () => {
+  store.set('profileId', null);
+  state.me = null;
+  state.shownPoints = null;
+  openProfileEditor(false);
+});
+
+$('#profile-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#profile-name').value.trim();
+  const btn = $('#profile-submit');
+  try {
+    if (state.me) {
+      const body = { name };
+      if (pendingAvatar) body.avatar = pendingAvatar;
+      state.me = await api('PUT', `/api/profiles/${state.me.id}`, body);
+    } else {
+      state.me = await api('POST', '/api/profiles', { name, avatar: pendingAvatar || generatedAvatar(name) });
+      store.set('seenAwards', []);
+      store.set('seenRewards', []);
+      setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
+    }
+    rememberProfile(state.me.id);
+    const r = btn.getBoundingClientRect();
+    fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 50, power: 8 });
+    enterMain();
+  } catch (err) {
+    $('#profile-error').textContent = err.message;
+    replay($('#profile-error'), 'bump');
+  }
+});
+
+$('#me').addEventListener('click', () => openProfileEditor(true));
+
+// =========================================================
+// Site principal
+// =========================================================
+let pollTimer = null;
+async function enterMain() {
+  state.keys = {};
+  await initLauncher();
+  // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
+  if (store.get('seenRewards', null) === null) store.set('seenRewards', myRewardIds());
+  renderAll();
+  await show('main');
+  setTab(state.tab);
+  clearInterval(pollTimer);
+  pollTimer = setInterval(refresh, 15000);
+  refresh();
+}
+
+function renderAll() {
+  renderMe();
+  renderGames();
+  renderPlayers();
+  renderTrophies();
+  renderRewards();
+  $('#player-count').textContent = `· ${state.profiles.length} joueur${state.profiles.length > 1 ? 's' : ''}`;
+}
+
+function renderMe() {
+  if (!state.me) return;
+  $('#me img').src = avatarUrl(state.me);
+  $('#me .me-name').textContent = state.me.name;
+  const pts = state.me.points || 0;
+  const el = $('#me .me-points b');
+  if (state.shownPoints === null) el.textContent = pts;
+  else if (state.shownPoints !== pts) countUp(el, state.shownPoints, pts, 1200);
+  state.shownPoints = pts;
+  // Tickets d'or disponibles (débloqués et pas encore utilisés)
+  const tickets = myRewardIds().filter((id) => !isUsed(id, state.me.id)).length;
+  const tk = $('#me .me-tickets');
+  tk.hidden = !tickets;
+  tk.innerHTML = tickets ? `${ticketSvg('mini')}<b>${tickets}</b>` : '';
+}
+
+// ---------- Launcher Windows (installation automatique) ----------
+let launcherReady = false;
+async function initLauncher() {
+  if (!LAUNCHER || launcherReady) return;
+  launcherReady = true;
+  $('.howto').hidden = true;
+  $('#tab-btn-settings').hidden = false;
+  try {
+    state.install = await LAUNCHER.installState();
+    const st = await LAUNCHER.settings();
+    $('#install-dir').textContent = st.installDir;
+    $('#server-url').textContent = st.serverUrl || location.origin;
+  } catch {}
+  LAUNCHER.on('install-state', (next) => {
+    celebrateInstalls(state.install, next);
+    state.install = next;
+    if (state.games) renderGames();
+  });
+  $('#change-dir').addEventListener('click', async () => {
+    $('#install-dir').textContent = await LAUNCHER.chooseInstallDir();
+    toast('Les prochains téléchargements iront dans ce dossier.');
+  });
+  $('#change-server').addEventListener('click', () => LAUNCHER.changeServer());
+}
+
+// Petit feu d'artifice quand un jeu vient de finir de s'installer
+function celebrateInstalls(prev, next) {
+  for (const [id, s] of Object.entries(next)) {
+    const before = prev[id] && prev[id].status;
+    if (s.status !== 'installed' || !['downloading', 'extracting'].includes(before)) continue;
+    const g = (state.games || []).find((x) => x.id === id);
+    const card = $(`.game[data-id="${CSS.escape(id)}"]`);
+    if (card) {
+      const r = card.getBoundingClientRect();
+      fx.burst(r.left + r.width / 2, r.top + r.height / 3, { count: 70, power: 9, colors: ['#b6ff3b', '#b98cff', '#ffffff'] });
+    }
+    if (g) toast(`<b>${esc(g.name)}</b> est installé — prêt à jouer !`);
+  }
+}
+
+// ---------- Onglets ----------
+function positionInk() {
+  const active = $('.tabs button.active');
+  if (!active) return;
+  const ink = $('.tab-ink');
+  ink.style.left = active.offsetLeft + 'px';
+  ink.style.width = active.offsetWidth + 'px';
+}
+addEventListener('resize', positionInk);
+
+function setTab(name) {
+  state.tab = name;
+  for (const b of $$('.tabs button')) b.classList.toggle('active', b.dataset.tab === name);
+  for (const t of $$('.tab')) t.hidden = t.id !== `tab-${name}`;
+  positionInk();
+  const tab = $(`#tab-${name}`);
+  replay(tab, 'entering');
+  clearTimeout(tab._timer);
+  tab._timer = setTimeout(() => tab.classList.remove('entering'), 2000);
+}
+
+for (const btn of $$('.tabs button')) {
+  btn.addEventListener('click', () => { if (btn.dataset.tab !== state.tab) setTab(btn.dataset.tab); });
+}
+
+async function refresh() {
+  try {
+    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
+    $('#offline').hidden = true;
+    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
+    const me = profiles.find((p) => p.id === state.me?.id);
+    if (me) state.me = me;
+    renderAll();
+    checkNewTrophies();
+    checkNewRewards();
+  } catch {
+    $('#offline').hidden = false;
+  }
+}
+
+// Ne redessine une liste que si ses données ont changé (garde les animations fluides)
+function changed(name, data) {
+  const key = JSON.stringify(data);
+  if (state.keys[name] === key) return false;
+  state.keys[name] = key;
+  return true;
+}
+
+// ---------- Jeux ----------
+function renderGames() {
+  const box = $('#games');
+  if (!state.games) {
+    box.innerHTML = Array.from({ length: 6 }, () => '<div class="skel"></div>').join('');
+    return;
+  }
+  if (LAUNCHER) return renderLauncherGames();
+  const downloaded = store.get('downloaded', {});
+  if (!changed('games', [state.games, downloaded])) return;
+
+  box.innerHTML = state.games.length ? state.games.map((g, i) => {
+    const badges = [`<span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span>`];
+    let actions = '';
+    let hint = '';
+    if (g.type === 'lan') {
+      const dl = downloaded[g.id];
+      if (dl && dl === g.version) badges.push('<span class="badge done">✔ Téléchargé</span>');
+      else if (dl) badges.push('<span class="badge new">Nouvelle version</span>');
+      actions = g.available
+        ? `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`
+        : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
+      if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
+    } else {
+      actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
+        <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
+      hint = `<a href="https://store.steampowered.com/app/${encodeURIComponent(g.steamAppId)}" target="_blank" rel="noopener">Page Steam ↗</a>`;
+    }
+    const meta = [g.type === 'lan' && g.version ? `v${esc(g.version)}` : '', g.autoInstall === false ? 'Optionnel' : ''].filter(Boolean).join(' · ');
+    return `<article class="game item" style="--i:${i}">
+      <div class="game-in">
+        <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
+          ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
+          <div class="badges">${badges.join('')}</div>
+        </div>
+        <div class="body">
+          <div class="title">${esc(g.name)}</div>
+          ${meta ? `<div class="meta">${meta}</div>` : ''}
+          <div class="desc">${esc(g.description || '')}</div>
+          <div class="actions">${actions}</div>
+          ${hint ? `<div class="hint">${hint}</div>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }).join('') : '<div class="empty item">Aucun jeu pour le moment — l\'orga prépare la liste.</div>';
+}
+
+function fmtSize(n) {
+  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const i = Math.min(u.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / 1024 ** i).toFixed(i >= 3 ? 1 : 0)} ${u[i]}`;
+}
+
+// Inclinaison 3D des cartes qui suit la souris
+$('#games').addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || REDUCED) return;
+  const card = e.target.closest('.game');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width;
+  const py = (e.clientY - r.top) / r.height;
+  card.style.setProperty('--ry', `${(px - 0.5) * 12}deg`);
+  card.style.setProperty('--rx', `${(0.5 - py) * 9}deg`);
+  card.style.setProperty('--mx', `${px * 100}%`);
+  card.style.setProperty('--my', `${py * 100}%`);
+});
+$('#games').addEventListener('pointerout', (e) => {
+  const card = e.target.closest('.game');
+  if (card && !card.contains(e.relatedTarget)) {
+    card.style.setProperty('--rx', '0deg');
+    card.style.setProperty('--ry', '0deg');
+  }
+});
+
+$('#games').addEventListener('click', (e) => {
+  const link = e.target.closest('[data-dl], [data-fx]');
+  if (!link) return;
+  fx.burst(e.clientX, e.clientY, { count: 34, power: 6, colors: ['#b98cff', '#b6ff3b', '#ffffff'] });
+  if (!link.dataset.dl) return;
+  const g = state.games.find((x) => x.id === link.dataset.dl);
+  const downloaded = store.get('downloaded', {});
+  downloaded[g.id] = g.version;
+  store.set('downloaded', downloaded);
+  link.classList.add('fired');
+  link.textContent = '✔ C\'est parti !';
+  toast(`Téléchargement de <b>${esc(g.name)}</b> lancé. Extrais le .zip une fois fini.`);
+  setTimeout(renderGames, 2200);
+});
+
+// ---------- Jeux en mode launcher : installation automatique ----------
+const INSTALL_LABEL = {
+  installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
+  steam: 'Via Steam', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+};
+
+function renderLauncherGames() {
+  const box = $('#games');
+  const statusOf = (g) => state.install[g.id] || { status: 'queued', message: 'Vérification…' };
+
+  const required = state.games.filter((g) => g.autoInstall !== false);
+  const ready = required.filter((g) => statusOf(g).status === 'installed').length;
+  const sum = $('#install-summary');
+  sum.hidden = false;
+  sum.innerHTML = ready >= required.length
+    ? '<b class="ok">✔ Tous les jeux sont prêts</b> — GLHF'
+    : `Installation : <b>${ready}</b> / ${required.length} jeux prêts<div class="sum-bar"><i style="width:${required.length ? (ready / required.length) * 100 : 100}%"></i></div>`;
+
+  // On ne redessine les cartes que si un statut change ; la progression est mise à jour sur place
+  if (changed('games', [state.games, state.games.map((g) => statusOf(g).status)])) {
+    box.innerHTML = state.games.length ? state.games.map((g, i) => {
+      const s = statusOf(g);
+      let actions = '';
+      if (s.status === 'installed') {
+        actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
+          + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
+      } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
+      else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
+      else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
+      const busy = s.status === 'downloading' || s.status === 'extracting';
+      return `<article class="game item" style="--i:${i}" data-id="${esc(g.id)}">
+        <div class="game-in">
+          <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
+            ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
+            <div class="badges"><span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span><span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
+          </div>
+          <div class="body">
+            <div class="title">${esc(g.name)}</div>
+            <div class="desc">${esc(g.description || '')}</div>
+            <div class="progress"${busy ? '' : ' hidden'}><i></i></div>
+            <div class="status"></div>
+            <div class="actions">${actions}</div>
+          </div>
+        </div>
+      </article>`;
+    }).join('') : '<div class="empty item">Aucun jeu pour le moment — l\'orga prépare la liste.</div>';
+  }
+  patchProgress();
+}
+
+function patchProgress() {
+  for (const g of state.games || []) {
+    const s = state.install[g.id];
+    const card = $(`.game[data-id="${CSS.escape(g.id)}"]`);
+    if (!s || !card) continue;
+    card.querySelector('.progress i').style.width = `${Math.round((s.progress || 0) * 100)}%`;
+    const st = card.querySelector('.status');
+    st.textContent = s.message || '';
+    st.classList.toggle('err', s.status === 'error');
+  }
+}
+
+$('#games').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn || !LAUNCHER) return;
+  const id = btn.closest('.game').dataset.id;
+  const g = state.games.find((x) => x.id === id);
+  fx.burst(e.clientX, e.clientY, { count: 34, power: 6, colors: ['#b98cff', '#b6ff3b', '#ffffff'] });
+  try {
+    if (btn.dataset.act === 'launch') {
+      await LAUNCHER.launch(id);
+      toast(`Lancement de <b>${esc(g.name)}</b>… bon game !`);
+    }
+    if (btn.dataset.act === 'install') await LAUNCHER.install(id);
+    if (btn.dataset.act === 'folder') await LAUNCHER.openFolder(id);
+  } catch (err) {
+    toast(esc(err.message), 'error');
+  }
+});
+
+// ---------- Récompenses (tickets d'or) ----------
+let ticketUid = 0;
+// Ticket d'or en SVG (dégradé doré, encoches, pointillés, étoile, reflet animé)
+function ticketSvg(size = '') {
+  const u = `tk${++ticketUid}`;
+  return `<svg class="ticket-svg ${size}" viewBox="0 0 120 64" aria-hidden="true">
+    <defs>
+      <linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd34d"/>
+        <stop offset=".7" stop-color="#f5a800"/><stop offset="1" stop-color="#b87400"/>
+      </linearGradient>
+      <clipPath id="${u}c"><path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z"/></clipPath>
+    </defs>
+    <g clip-path="url(#${u}c)">
+      <rect width="120" height="64" fill="url(#${u}g)"/>
+      <rect class="ticket-shine" x="-60" y="-10" width="26" height="90" fill="#fff" opacity=".55" transform="skewX(-20)"/>
+    </g>
+    <path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z" fill="none" stroke="#8a5a00" stroke-width="1.5"/>
+    <rect x="9" y="8" width="102" height="48" rx="3" fill="none" stroke="#8a5a00" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>
+    <line x1="36" y1="9" x2="36" y2="55" stroke="#8a5a00" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="21" y="32" fill="#6b4400" font-size="7" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 32)" font-family="Chakra Petch, Bahnschrift, sans-serif">STDID</text>
+    <path transform="translate(77 27)" fill="#8a5a00" d="M0-11L3.2-4.4L10.5-3.4L5.2 1.7L6.5 9L0 5.5L-6.5 9L-5.2 1.7L-10.5-3.4L-3.2-4.4Z"/>
+    <text x="77" y="49" fill="#6b4400" font-size="7.5" font-weight="700" letter-spacing="2" text-anchor="middle" font-family="Chakra Petch, Bahnschrift, sans-serif">TICKET D'OR</text>
+  </svg>`;
+}
+
+function myRewardIds() {
+  if (!state.me) return [];
+  return state.rewards.filter((r) => (state.unlocked[r.id] || []).includes(state.me.id)).map((r) => r.id);
+}
+
+function isUsed(rewardId, profileId) {
+  return state.used.some((u) => u.rewardId === rewardId && u.profileId === profileId);
+}
+
+function rankOf(profileId) {
+  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  return sorted.findIndex((p) => p.id === profileId) + 1;
+}
+
+function renderRewards() {
+  if (!changed('rewards', [state.rewards, state.unlocked, state.used, state.me?.id, state.me?.points, state.me?.trophyIds?.length, state.profiles.map((p) => [p.id, p.points, p.avatar])])) return;
+  const me = state.me;
+  $('#rewards').innerHTML = state.rewards.length ? state.rewards.map((r, i) => {
+    const holders = (state.unlocked[r.id] || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+    const mine = me && holders.some((p) => p.id === me.id);
+    const used = mine && isUsed(r.id, me.id);
+    const cls = used ? 'used' : mine ? 'owned' : 'locked';
+
+    // Conditions (une seule suffit) avec la progression du joueur
+    const conds = [];
+    if (r.minPoints) conds.push({ label: `${r.minPoints} points`, now: me?.points || 0, max: r.minPoints });
+    if (r.minTrophies) conds.push({ label: `${r.minTrophies} trophées`, now: me?.trophyIds?.length || 0, max: r.minTrophies });
+    if (r.maxRank) {
+      const rank = me ? rankOf(me.id) : 0;
+      conds.push({ label: r.maxRank === 1 ? '1re place du classement' : `Top ${r.maxRank} du classement`, text: me && me.points > 0 ? `tu es ${rank === 1 ? '1er' : `${rank}e`}` : 'pas encore classé', done: me && me.points > 0 && rank <= r.maxRank });
+    }
+    const condHtml = conds.map((c) => {
+      const pct = c.max ? Math.min(100, Math.round((c.now / c.max) * 100)) : (c.done ? 100 : 0);
+      return `<div class="cond ${pct >= 100 ? 'done' : ''}">
+        <div class="cond-top"><span>${esc(c.label)}</span><b>${c.max ? `${Math.min(c.now, c.max)} / ${c.max}` : esc(c.text)}</b></div>
+        <div class="cond-bar"><i style="width:${pct}%"></i></div>
+      </div>`;
+    }).join('<div class="cond-or">ou</div>');
+
+    const status = used ? '<span class="stamp">UTILISÉ</span>' : mine ? '<span class="reward-state ok">✔ Débloqué</span>' : '<span class="reward-state">🔒 Verrouillé</span>';
+    return `<div class="reward item ${cls}" style="--i:${i}">
+      <div class="reward-ticket">${ticketSvg()}${used ? '<span class="stamp">UTILISÉ</span>' : ''}</div>
+      <div class="reward-body">
+        <div class="reward-head"><span class="name">${esc(r.name)}</span>${used ? '' : status}</div>
+        <div class="desc">${esc(r.description)}</div>
+        <div class="conds">${condHtml}</div>
+        ${holders.length ? `<div class="holders">${holders.map((p) => `<img class="avatar xs ${isUsed(r.id, p.id) ? 'dim' : ''}" title="${esc(p.name)}${isUsed(r.id, p.id) ? ' (utilisé)' : ''}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty item">Aucune récompense pour l\'instant.</div>';
+}
+
+// Animation plein écran quand le joueur débloque un ticket d'or
+function checkNewRewards() {
+  if (!state.me) return;
+  const seen = store.get('seenRewards', []);
+  const mine = myRewardIds();
+  const fresh = mine.filter((id) => !seen.includes(id));
+  store.set('seenRewards', mine);
+  for (const id of fresh) {
+    const r = state.rewards.find((x) => x.id === id);
+    if (r && !isUsed(id, state.me.id)) unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+  }
+  if (fresh.length && !unlocking) nextUnlock();
+}
+
+// ---------- Classement ----------
+function renderPlayers() {
+  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id]);
+  if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
+
+  const box = $('#players');
+  const before = new Map([...box.children].map((el) => [el.dataset.id, { top: el.getBoundingClientRect().top, pts: Number(el.dataset.pts) }]));
+
+  box.innerHTML = sorted.length ? sorted.map((p, i) => {
+    const icons = p.trophyIds.map((id) => state.trophies.find((t) => t.id === id)?.icon || '').join('');
+    const podium = p.points > 0 && i < 3 ? `p${i + 1}` : '';
+    const mine = p.id === state.me?.id;
+    return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
+      <div class="rank">${i + 1}</div>
+      <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
+      <div class="grow"><div class="name">${esc(p.name)}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
+      <div class="pts"><b>${p.points}</b><small>PTS</small></div>
+    </div>`;
+  }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
+
+  // Animation FLIP : les joueurs glissent vers leur nouvelle place
+  if (REDUCED || $('#tab-players').hidden) return;
+  for (const el of box.children) {
+    const old = before.get(el.dataset.id);
+    if (!old) continue;
+    const dy = old.top - el.getBoundingClientRect().top;
+    if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    const pts = Number(el.dataset.pts);
+    if (old.pts !== pts) countUp(el.querySelector('.pts b'), old.pts, pts, 1100);
+  }
+}
+
+// ---------- Trophées ----------
+function renderTrophies() {
+  const holdersOf = (t) => state.awards.filter((a) => a.trophyId === t.id)
+    .map((a) => state.profiles.find((p) => p.id === a.profileId)).filter(Boolean);
+  if (!changed('trophies', [state.trophies, state.awards, state.profiles.map((p) => [p.id, p.avatar]), state.me?.id])) return;
+
+  $('#trophies').innerHTML = state.trophies.length ? state.trophies.map((t, i) => {
+    const holders = holdersOf(t);
+    const owned = holders.some((p) => p.id === state.me?.id);
+    return `<div class="trophy item ${owned ? 'owned' : ''}" style="--i:${i}">
+      <div class="icon">${esc(t.icon)}</div>
+      <div class="grow">
+        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.category === 'irl' ? 'irl' : ''}">${t.category === 'irl' ? 'IRL' : 'EN JEU'}</span></div>
+        <div class="desc">${esc(t.description)}</div>
+        <div class="holders">${holders.map((p) => `<img class="avatar xs" title="${esc(p.name)}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty item">Aucun trophée pour l\'instant… l\'orga prépare les quêtes 👀</div>';
+}
+
+// ---------- Trophée débloqué : animation plein écran ----------
+const unlockQueue = [];
+let unlocking = false;
+
+function checkNewTrophies() {
+  const seen = store.get('seenAwards', []);
+  const mine = state.awards.filter((a) => a.profileId === state.me.id);
+  const fresh = mine.filter((a) => !seen.includes(a.id));
+  if (!fresh.length) return;
+  store.set('seenAwards', mine.map((a) => a.id));
+  for (const a of fresh) {
+    const t = state.trophies.find((x) => x.id === a.trophyId);
+    if (t) unlockQueue.push(t);
+  }
+  if (!unlocking) nextUnlock();
+}
+
+function nextUnlock() {
+  const t = unlockQueue.shift();
+  if (!t) { unlocking = false; return; }
+  unlocking = true;
+  const el = $('#unlock');
+  // Deux variantes : trophée (emoji + points) ou récompense (ticket d'or)
+  el.querySelector('.unlock-kicker').textContent = t.ticket ? 'RÉCOMPENSE DÉBLOQUÉE' : 'TROPHÉE DÉBLOQUÉ';
+  el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
+  if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
+  else el.querySelector('.unlock-icon').textContent = t.icon;
+  el.querySelector('.unlock-name').textContent = t.name;
+  el.querySelector('.unlock-desc').textContent = t.description;
+  el.querySelector('.unlock-points').textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
+  el.classList.remove('closing');
+  el.hidden = false;
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true }), 450);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: ['#ffc83d', '#ffffff'] }), 700);
+
+  let timer;
+  const close = () => {
+    el.removeEventListener('click', close);
+    clearTimeout(timer);
+    el.classList.add('closing');
+    setTimeout(() => { el.hidden = true; nextUnlock(); }, 400);
+  };
+  el.addEventListener('click', close);
+  timer = setTimeout(close, 6000);
+}
+
+renderGames();
+boot();

@@ -1,0 +1,7 @@
+{
+  "lanName": "LAN des potes",
+  "dates": "8-9-10 janvier 2027",
+  "port": 8765,
+  "discoveryPort": 41234,
+  "adminPassword": "change-moi"
+}

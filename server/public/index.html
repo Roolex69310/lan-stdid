@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin trophées — LAN STDID</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<style>
+  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0 0 4px; } h2 { margin: 32px 0 12px; font-size: 18px; }
+  .muted { color: var(--muted); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  form.grid { display:grid; grid-template-columns: 70px 1fr 90px 110px; gap:8px; }
+  form.grid textarea { grid-column: 1 / -1; }
+  input, select, textarea, button { font:inherit; color:inherit; background:#0f1117; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  button { background:var(--accent); border:none; cursor:pointer; font-weight:600; }
+  button.ghost { background:transparent; border:1px solid var(--line); }
+  button.danger { background:transparent; color:var(--danger); border:1px solid var(--danger); }
+  .trophy { display:flex; gap:14px; align-items:flex-start; padding:14px 0; border-top:1px solid var(--line); }
+  .trophy:first-child { border-top:none; }
+  .icon { font-size:32px; width:44px; text-align:center; }
+  .grow { flex:1; min-width:0; }
+  .pts { color:var(--gold); font-weight:700; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#262a37; color:var(--muted); margin-left:6px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .holders { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .holder { display:flex; align-items:center; gap:6px; background:#222634; border-radius:99px; padding:2px 10px 2px 2px; font-size:13px; }
+  .holder img, .holder .ph { width:22px; height:22px; border-radius:50%; object-fit:cover; background:#333; }
+  .holder button { padding:0 4px; background:none; color:var(--muted); }
+  #login { max-width: 360px; margin: 80px auto; }
+  form.reward-form { grid-template-columns: repeat(3, 1fr); }
+  form.reward-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .holder.used { opacity: .5; text-decoration: line-through; }
+  .holder.clickable { cursor: pointer; }
+  .holder.clickable:hover { outline: 1px solid var(--gold); }
+  #err { color: var(--danger); min-height: 1.5em; }
+  @media (max-width: 640px) { form.grid { grid-template-columns: 60px 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="login" class="card">
+    <h1>Admin trophées</h1>
+    <p class="muted">Mot de passe défini dans <code>server/config.json</code>.</p>
+    <form id="loginForm" class="row">
+      <input id="pwd" type="password" placeholder="Mot de passe" autofocus style="flex:1">
+      <button>Entrer</button>
+    </form>
+  </div>
+
+  <div id="app" hidden>
+    <h1>LAN STDID — Admin trophées</h1>
+    <p class="muted">Crée des trophées (quêtes en jeu ou IRL) et décerne-les aux joueurs. Les launchers sont notifiés en direct.</p>
+    <p id="err"></p>
+
+    <h2>Nouveau trophée</h2>
+    <form id="newTrophy" class="card grid">
+      <input name="icon" value="🏆" maxlength="4" title="Emoji">
+      <input name="name" placeholder="Nom (ex : Roi du headshot)" required>
+      <input name="points" type="number" value="10" min="0" title="Points">
+      <select name="category"><option value="jeu">En jeu</option><option value="irl">IRL</option></select>
+      <textarea name="description" rows="2" placeholder="Quête à accomplir (ex : faire 3 headshots d'affilée sur CS2)"></textarea>
+      <button style="grid-column: 1 / -1">Créer le trophée</button>
+    </form>
+
+    <h2>Trophées</h2>
+    <div id="trophies" class="card"><p class="muted">Aucun trophée pour l'instant.</p></div>
+
+    <h2>🎫 Récompenses (tickets d'or)</h2>
+    <p class="muted">Débloquées automatiquement dès qu'<b>une</b> des conditions est remplie (laisse 0 pour ignorer une condition).
+      Quand un joueur utilise sa récompense, clique sur son nom pour la marquer « utilisée ».</p>
+    <form id="newReward" class="card grid reward-form">
+      <input name="name" placeholder="Nom (ex : Ticket pour la douche)" required style="grid-column: 1 / -1">
+      <label>Points ≥ <input name="minPoints" type="number" min="0" value="100"></label>
+      <label>Trophées ≥ <input name="minTrophies" type="number" min="0" value="0"></label>
+      <label>Top du classement <input name="maxRank" type="number" min="0" value="0" title="1 = le premier, 3 = le podium"></label>
+      <textarea name="description" rows="2" placeholder="Description (ex : à présenter à l'orga)"></textarea>
+      <button style="grid-column: 1 / -1">Créer la récompense</button>
+    </form>
+    <div id="rewards" class="card" style="margin-top:12px"></div>
+  </div>
+</main>
+
+<script>
+let pwd = sessionStorage.getItem('adminPwd') || '';
+let profiles = [];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { 'content-type': 'application/json', 'x-admin-password': pwd }, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+function showErr(e) { $('#err').textContent = e ? e.message : ''; }
+
+async function login(p) {
+  pwd = p;
+  try {
+    await api('POST', '/api/admin/check');
+    sessionStorage.setItem('adminPwd', pwd);
+    $('#login').hidden = true; $('#app').hidden = false;
+    refresh(); setInterval(refresh, 10000);
+  } catch (e) { alert(e.message); }
+}
+
+async function refresh() {
+  try {
+    profiles = await api('GET', '/api/profiles');
+    const { trophies, awards } = await api('GET', '/api/trophies');
+    render(trophies, awards);
+    renderRewards(await api('GET', '/api/rewards'));
+    showErr(null);
+  } catch (e) { showErr(e); }
+}
+
+function render(trophies, awards) {
+  const box = $('#trophies');
+  if (!trophies.length) { box.innerHTML = '<p class="muted">Aucun trophée pour l\'instant.</p>'; return; }
+  const opts = profiles.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  box.innerHTML = trophies.map((t) => {
+    const holders = awards.filter((a) => a.trophyId === t.id).map((a) => {
+      const p = profiles.find((p) => p.id === a.profileId);
+      if (!p) return '';
+      const img = p.avatar ? `<img src="${esc(p.avatar)}">` : '<span class="ph"></span>';
+      return `<span class="holder">${img}${esc(p.name)}<button title="Retirer" data-revoke="${a.id}">✕</button></span>`;
+    }).join('');
+    return `<div class="trophy">
+      <div class="icon">${esc(t.icon)}</div>
+      <div class="grow">
+        <strong>${esc(t.name)}</strong> <span class="pts">${t.points} pts</span><span class="tag">${t.category === 'irl' ? 'IRL' : 'En jeu'}</span>
+        <div class="muted">${esc(t.description)}</div>
+        <div class="holders">${holders}</div>
+        <form class="row" data-award="${t.id}">
+          <select name="profileId" required><option value="">Décerner à…</option>${opts}</select>
+          <input name="note" placeholder="Note (optionnel)" style="flex:1; min-width:140px">
+          <button>Décerner</button>
+          <button type="button" class="danger" data-delete="${t.id}">Supprimer</button>
+        </form>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRewards({ rewards, unlocked, used }) {
+  const box = $('#rewards');
+  if (!rewards.length) { box.innerHTML = '<p class="muted">Aucune récompense.</p>'; return; }
+  box.innerHTML = rewards.map((r) => {
+    const conds = [r.minPoints ? `${r.minPoints} pts` : '', r.minTrophies ? `${r.minTrophies} trophées` : '', r.maxRank ? (r.maxRank === 1 ? '1er du classement' : `top ${r.maxRank}`) : ''].filter(Boolean).join(' <b>ou</b> ');
+    const holders = (unlocked[r.id] || []).map((pid) => {
+      const p = profiles.find((x) => x.id === pid);
+      if (!p) return '';
+      const isUsed = used.some((u) => u.rewardId === r.id && u.profileId === pid);
+      const img = p.avatar ? `<img src="${esc(p.avatar)}">` : '<span class="ph"></span>';
+      return `<span class="holder clickable ${isUsed ? 'used' : ''}" data-reward="${r.id}" data-profile="${pid}" data-used="${isUsed ? 1 : ''}" title="${isUsed ? 'Utilisée — cliquer pour annuler' : 'Cliquer pour marquer utilisée'}">${img}${esc(p.name)}</span>`;
+    }).join('');
+    return `<div class="trophy">
+      <div class="icon">🎫</div>
+      <div class="grow">
+        <strong>${esc(r.name)}</strong> <span class="tag">${conds}</span>
+        <div class="muted">${esc(r.description)}</div>
+        <div class="holders">${holders || '<span class="muted">Personne ne l\'a encore débloquée.</span>'}</div>
+        <div class="row"><button type="button" class="danger" data-delreward="${r.id}">Supprimer</button></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('#newReward').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try { await api('POST', '/api/rewards', body); e.target.reset(); refresh(); }
+  catch (err) { showErr(err); }
+});
+
+$('#rewards').addEventListener('click', async (e) => {
+  const h = e.target.closest('[data-reward]');
+  const del = e.target.dataset.delreward;
+  try {
+    if (h) {
+      if (h.dataset.used) await api('DELETE', `/api/rewards/${h.dataset.reward}/use/${h.dataset.profile}`);
+      else await api('POST', `/api/rewards/${h.dataset.reward}/use`, { profileId: h.dataset.profile });
+      refresh();
+    }
+    if (del && confirm('Supprimer cette récompense ?')) { await api('DELETE', '/api/rewards/' + del); refresh(); }
+  } catch (err) { showErr(err); }
+});
+
+$('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); login($('#pwd').value); });
+
+$('#newTrophy').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try { await api('POST', '/api/trophies', body); e.target.reset(); e.target.icon.value = '🏆'; e.target.points.value = 10; refresh(); }
+  catch (err) { showErr(err); }
+});
+
+$('#trophies').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await api('POST', '/api/awards', { trophyId: f.dataset.award, profileId: f.profileId.value, note: f.note.value }); refresh(); }
+  catch (err) { showErr(err); }
+});
+
+$('#trophies').addEventListener('click', async (e) => {
+  const del = e.target.dataset.delete, rev = e.target.dataset.revoke;
+  try {
+    if (del && confirm('Supprimer ce trophée et le retirer à tous les joueurs ?')) { await api('DELETE', '/api/trophies/' + del); refresh(); }
+    if (rev) { await api('DELETE', '/api/awards/' + rev); refresh(); }
+  } catch (err) { showErr(err); }
+});
+
+if (pwd) login(pwd);
+</script>
+</body>
+</html>

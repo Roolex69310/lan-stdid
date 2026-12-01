@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0614">
+<title>LAN STDID</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<!-- Police "gaming" si internet est dispo ; sinon repli sur Bahnschrift (Windows) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Décor animé -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-glow"></div>
+  <div class="bg-grid"></div>
+</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="scanlines" aria-hidden="true"></div>
+
+<!-- Séquence de démarrage -->
+<section id="screen-boot" class="screen center">
+  <div class="boot">
+    <div class="brand big">
+      <span class="mark" data-logo></span>
+      <div class="logo big glitch" data-text="LAN STDID">LAN <span>STDID</span></div>
+      <div class="dates" data-dates>8-9-10 janvier 2027</div>
+    </div>
+    <div class="boot-bar"><div class="boot-fill"></div></div>
+    <div id="boot-log" class="boot-log"></div>
+  </div>
+</section>
+
+<!-- Création / choix / édition du profil -->
+<section id="screen-profile" class="screen center" hidden>
+  <div class="hud-panel profile-panel">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <form id="profile-form" class="col">
+      <div class="kicker" id="profile-kicker">// NOUVEAU JOUEUR</div>
+      <h1 id="profile-title">Crée ton profil</h1>
+      <div class="avatar-edit">
+        <div class="avatar-ring big"><img id="avatar-preview" class="avatar xl" alt=""></div>
+        <div class="col">
+          <label class="btn ghost">Choisir une image<input id="avatar-file" type="file" accept="image/*" hidden></label>
+          <button type="button" id="avatar-random" class="btn ghost">🎲 Avatar aléatoire</button>
+        </div>
+      </div>
+      <label class="field">
+        <input id="profile-name" placeholder=" " maxlength="24" required autocomplete="off">
+        <span>Ton pseudo</span>
+        <i></i>
+      </label>
+      <p id="profile-error" class="error"></p>
+      <div class="row end">
+        <button type="button" id="profile-logout" class="btn ghost" hidden>Changer de profil</button>
+        <button type="button" id="profile-cancel" class="btn ghost" hidden>Annuler</button>
+        <button class="btn primary" id="profile-submit"><span>C'est parti</span> ▸</button>
+      </div>
+    </form>
+    <div id="existing" hidden>
+      <div class="sep"><span>Déjà inscrit ? Choisis ton profil</span></div>
+      <div id="existing-list" class="existing"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Site principal -->
+<section id="screen-main" class="screen" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" data-logo></span>
+      <div class="logo small glitch" data-text="LAN STDID">LAN <span>STDID</span></div>
+      <span class="dates" data-dates>8-9-10 janvier 2027</span>
+    </div>
+    <div class="live"><i></i><span id="lan-name"></span><b id="player-count"></b></div>
+    <span id="offline" class="offline" hidden>HORS LIGNE</span>
+    <button id="me" class="me" title="Mon profil">
+      <span class="avatar-ring"><img class="avatar sm" alt=""></span>
+      <span class="me-name"></span>
+      <span class="me-points"><b>0</b> pts</span>
+      <span class="me-tickets" hidden></span>
+    </button>
+    <nav class="tabs">
+      <button data-tab="games" class="active"><em>01</em>Jeux</button>
+      <button data-tab="players"><em>02</em>Classement</button>
+      <button data-tab="trophies"><em>03</em>Trophées</button>
+      <button data-tab="rewards"><em>04</em>Récompenses</button>
+      <button data-tab="settings" id="tab-btn-settings" hidden><em>05</em>Réglages</button>
+      <span class="tab-ink"></span>
+    </nav>
+  </header>
+
+  <main class="content">
+    <div id="tab-games" class="tab">
+      <div class="tab-head">
+        <h2 class="title-xl">Jeux <span>de la LAN</span></h2>
+        <details class="howto">
+          <summary>Comment installer ?</summary>
+          <ol>
+            <li><b>Jeux LAN</b> : « Télécharger », clic droit sur le .zip → « Extraire tout… », puis lance le .exe indiqué.</li>
+            <li><b>Jeux Steam</b> : « Installer via Steam » (Steam ouvert, jeu possédé).</li>
+            <li>Badge « Nouvelle version » : retélécharge le jeu.</li>
+          </ol>
+        </details>
+        <div id="install-summary" class="install-summary" hidden></div>
+      </div>
+      <div id="games" class="grid games"></div>
+    </div>
+
+    <div id="tab-players" class="tab" hidden>
+      <div class="tab-head"><h2 class="title-xl">Classement <span>en direct</span></h2></div>
+      <div id="players" class="players"></div>
+    </div>
+
+    <div id="tab-trophies" class="tab" hidden>
+      <div class="tab-head">
+        <h2 class="title-xl">Trophées <span>& quêtes</span></h2>
+        <p class="muted">Accomplis les quêtes (en jeu ou IRL) et va voir l'orga pour récupérer ton trophée.</p>
+      </div>
+      <div id="trophies" class="trophies"></div>
+    </div>
+
+    <div id="tab-rewards" class="tab" hidden>
+      <div class="tab-head">
+        <h2 class="title-xl">Récompenses <span>tickets d'or</span></h2>
+        <p class="muted">Accumule des points ou des trophées pour débloquer des tickets d'or, puis présente-les à l'orga.</p>
+      </div>
+      <div id="rewards" class="rewards"></div>
+    </div>
+
+    <div id="tab-settings" class="tab" hidden>
+      <div class="tab-head"><h2 class="title-xl">Réglages <span>du launcher</span></h2></div>
+      <div class="settings">
+        <div class="setting item" style="--i:0">
+          <label>Dossier d'installation des jeux LAN</label>
+          <div class="row"><code id="install-dir" class="grow"></code><button id="change-dir" class="btn ghost">Changer</button></div>
+        </div>
+        <div class="setting item" style="--i:1">
+          <label>Serveur de la LAN</label>
+          <div class="row"><code id="server-url" class="grow"></code><button id="change-server" class="btn ghost">Changer de serveur</button></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- Transition entre écrans -->
+<div id="wipe" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- Trophée débloqué -->
+<div id="unlock" hidden>
+  <div class="unlock-rays"></div>
+  <div class="unlock-card">
+    <div class="unlock-kicker">TROPHÉE DÉBLOQUÉ</div>
+    <div class="unlock-icon"></div>
+    <div class="unlock-name"></div>
+    <div class="unlock-desc"></div>
+    <div class="unlock-points"></div>
+    <div class="unlock-hint">clique pour continuer</div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "name": "lan-launcher",
+  "productName": "LAN STDID",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LAN STDID : profils, installation automatique des jeux, trophées",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "dependencies": {
+    "extract-zip": "2.0.1"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "lan.stdid",
+    "productName": "LAN STDID",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": false,
+      "icon": "renderer/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "portable": {
+      "artifactName": "LAN-STDID-portable.exe"
+    }
+  },
+  "allowScripts": {
+    "electron@33.2.1": true
+  }
+}

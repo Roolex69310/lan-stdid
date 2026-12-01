@@ -1,0 +1,131 @@
+# LAN STDID
+
+Le site de la LAN entre potes : chacun ouvre l'adresse dans son navigateur, crée son profil
+(pseudo + avatar), télécharge les jeux de la LAN et suit les trophées et le classement.
+Ça marche aussi sur téléphone (pratique pour les quêtes IRL).
+
+```
+lan-launcher/
+├── server/     → tourne sur le PC de l'organisateur (c'est tout ce qu'il faut)
+│   ├── config.json   nom de la LAN, port, mot de passe admin
+│   ├── games.json    liste des jeux de la LAN
+│   ├── games/        les .zip des jeux (+ games/covers/ pour les jaquettes)
+│   ├── data/         profils, avatars, trophées (créé automatiquement)
+│   ├── web/          le site des joueurs
+│   └── public/       la page admin des trophées
+└── launcher/   → (optionnel) appli Windows qui installe les jeux automatiquement
+```
+
+## Comment ça marche
+
+1. L'orga lance le **serveur** sur son PC.
+2. Les joueurs ouvrent `http://<ip-du-pc-orga>:8765` (adresse affichée dans la console du serveur).
+3. Chacun crée son profil. Sur un autre appareil (ex. téléphone), on choisit son profil existant.
+4. Onglet **Jeux** :
+   - **jeux LAN** : bouton « Télécharger » (le .zip vient du PC de l'orga, donc rapide),
+     puis on extrait et on lance le .exe indiqué sur la carte ;
+   - **jeux Steam** : « Installer via Steam » / « Jouer » ouvrent Steam directement.
+   - Si tu remplaces un zip et changes sa `version`, ceux qui l'avaient téléchargé voient « Nouvelle version ».
+5. Onglets **Classement** et **Trophées** : mis à jour toutes les 15 s, avec une notification quand on gagne un trophée.
+
+## Mise en route (organisateur)
+
+Pré-requis : [Node.js LTS](https://nodejs.org) sur le PC de l'orga. Les joueurs n'ont besoin que d'un navigateur.
+
+```bash
+cd server
+npm install
+npm start
+```
+
+- **Pare-feu** : au premier lancement, Windows demande d'autoriser Node.js → coche **« Réseaux privés »**,
+  sinon les autres PC ne verront pas le site.
+- Change `adminPassword` (et `lanName` si tu veux) dans `server/config.json`.
+- Astuce : écris l'adresse au tableau ou affiche-la en QR code au début de la LAN.
+
+### Ajouter des jeux
+
+Édite `server/games.json` (pas besoin de redémarrer le serveur) :
+
+```json
+[
+  {
+    "id": "mon-jeu",
+    "name": "Mon Jeu",
+    "type": "lan",
+    "version": "1.0",
+    "archive": "mon-jeu.zip",
+    "exe": "MonJeu/MonJeu.exe",
+    "cover": "mon-jeu.jpg",
+    "description": "Courte description"
+  },
+  {
+    "id": "cs2",
+    "name": "Counter-Strike 2",
+    "type": "steam",
+    "steamAppId": 730
+  }
+]
+```
+
+| Champ | Rôle |
+|---|---|
+| `id` | identifiant unique, sans espaces |
+| `type` | `lan` (zip partagé par l'orga) ou `steam` |
+| `version` | pour les jeux LAN : **change-la** quand tu remplaces le zip |
+| `archive` | nom du .zip dans `server/games/` |
+| `exe` | chemin de l'exécutable **à l'intérieur du zip** (affiché aux joueurs) |
+| `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
+| `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
+| `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
+
+Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
+
+### Dates de la LAN
+
+`dates` dans `server/config.json` (ex. `"8-9-10 janvier 2027"`) : affichées à côté du nom LAN STDID.
+
+### Récompenses (tickets d'or)
+
+Dans la page admin, section « Récompenses » : une récompense se débloque toute seule dès qu'**une** de ses
+conditions est remplie — points ≥ X, trophées ≥ Y, ou place dans le top N du classement (0 = condition ignorée).
+Le « Ticket pour la douche » (100 points ou 5 trophées) est créé par défaut.
+Quand un joueur utilise son ticket, clique sur son nom dans l'admin pour le marquer « utilisé » (tamponné sur le site).
+
+### Trophées
+
+Ouvre `http://localhost:8765/admin/` : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)
+et décerne-les. Le joueur reçoit une notification sur le site, et le classement se met à jour.
+
+## Le launcher Windows (optionnel)
+
+Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,
+puis **affiche le site de la LAN** dans sa fenêtre, avec en plus : installation et mises à jour **automatiques**
+des jeux (téléchargement + extraction, installations Steam déclenchées seules), bouton « Jouer » qui lance
+vraiment le jeu, et un onglet « Réglages » (dossier des jeux, serveur).
+Comme elle affiche le site du serveur, toute modification du site apparaît aussi dans le launcher, sans le reconstruire.
+
+```bash
+cd launcher
+npm install
+npm run dist     # → launcher/dist/ : installeur + version portable
+```
+
+Pièges connus :
+- **Chemin trop long** : le build échoue (`could not open file … StdUtils.nsh`) si le projet est rangé trop
+  profond. Mets-le à un endroit court, ex. `C:\lan-launcher`.
+- **`npm start` dit « Electron failed to install correctly »** (Node 26) — dans `launcher/`, en PowerShell :
+
+  ```powershell
+  $zip = Get-ChildItem -Recurse "$env:LOCALAPPDATA\electron\Cache" -Filter "electron-v33.2.1-win32-x64.zip" | Select-Object -First 1
+  Remove-Item -Recurse -Force node_modules\electron\dist -ErrorAction SilentlyContinue
+  Expand-Archive $zip.FullName -DestinationPath node_modules\electron\dist
+  Set-Content node_modules\electron\path.txt "electron.exe" -NoNewline
+  ```
+
+## Idées pour la suite
+
+- Trophées automatiques : détecter des succès Steam (API Steam) ou lire les stats de certains jeux.
+- Quêtes avec progression (ex. « gagner 5 parties »), validées par l'orga ou par vote des joueurs.
+- Planning de la LAN (tournois, horaires) et annonces de l'orga sur le site.
+- Mode « écran de la salle » : classement en grand pour un projecteur.

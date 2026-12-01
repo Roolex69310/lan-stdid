@@ -1,0 +1,22 @@
+# Dépendances (réinstallées avec npm install)
+node_modules/
+
+# .exe construits (à partager via les "Releases" GitHub, pas dans le code)
+launcher/dist/
+
+# Données de la LAN : profils, avatars, trophées des joueurs
+server/data/
+
+# Config locale (mot de passe admin) — on versionne config.example.json à la place
+server/config.json
+
+# Jeux partagés (trop lourds pour Git) — on garde seulement les jaquettes
+server/games/*
+!server/games/.gitkeep
+!server/games/covers/
+
+# Fichiers temporaires
+*.part
+*.log
+.DS_Store
+Thumbs.db
