@@ -1,0 +1,73 @@
+# LAN STDID — contexte pour Claude
+
+Launcher / site pour une LAN entre potes (« LAN STDID », 8-9-10 janvier 2027).
+Interface et textes **en français**, ton décontracté (tutoiement).
+
+## Architecture
+
+```
+server/     Node + Express, tourne sur le PC de l'orga (port 8765)
+  server.js       API REST + fichiers statiques + découverte UDP (port 41234)
+  games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
+  config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
+  data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
+  web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
+  public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password
+launcher/   appli Electron Windows « LAN STDID »
+  main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
+  preload.js      expose window.lan (installState, install, launch, settings…)
+  src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
+  renderer/       uniquement l'écran de connexion local (avant de trouver le serveur)
+```
+
+Choix importants :
+- **Le launcher n'a pas sa propre interface** : il affiche `server/web/`. Le site détecte
+  `window.lan` (`const LAUNCHER` dans app.js) et active alors le mode launcher
+  (progression d'install, bouton Jouer, onglet Réglages). Toute modif du site doit marcher
+  **dans les deux modes** (navigateur et launcher).
+- Pas de framework ni de bundler : HTML/CSS/JS à la main, à garder ainsi.
+- Identité joueur = `profileId` en localStorage (pas de mot de passe, c'est entre potes).
+- Récompenses (`/api/rewards`) : débloquées si **une** condition est remplie
+  (minPoints, minTrophies, maxRank ; 0 = ignorée). Une récompense « utilisée » reste acquise.
+  Calcul côté serveur (`rewardsState()`), classement trié par points puis nom.
+
+## Lancer / tester
+
+```bash
+cd server && npm install && npm start      # http://localhost:8765 , admin : /admin/
+```
+
+- Le site se teste dans un navigateur ; recharger suffit après une modif de `server/web/`.
+- Pour tester sans abîmer de vraies données : copier `server/` ailleurs avec un `config.json`
+  sur un autre port (ex. 8799), un `data/` vide, et y faire les essais.
+- API : tester avec `fetch` (Node 18+). Admin = en-tête `x-admin-password` (valeur de config.json).
+- Le launcher (`cd launcher && npm install && npm start`) ne se teste que **sous Windows** :
+  installs de jeux, Steam (`steam://install/<appid>`) et lancement d'exe. Impossible en cloud/Linux.
+
+## Design (à respecter)
+
+Thème « HUD esport » **violet foncé**, beaucoup de motion design.
+- Couleurs : variables CSS dans `:root` de `server/web/style.css`
+  (`--bg #0b0614`, `--violet #b98cff`, `--pink #ff4fd8`, `--lime` = succès, `--gold` = trophées/tickets).
+- Police d'affichage `--display` (Chakra Petch via Google Fonts, repli Bahnschrift hors ligne).
+- Coins biseautés (`clip-path: polygon(...)`), titres en majuscules, néons.
+- Animations : entrée en cascade (`.tab.entering .item` + `--i`), transition balayage (`#wipe`),
+  particules/confettis (`fx.burst`), compteurs (`countUp`), FLIP au classement, overlay
+  plein écran pour trophée/récompense (`unlockQueue` / `nextUnlock`).
+- Toujours respecter `prefers-reduced-motion` (constante `REDUCED` en JS, media query en CSS).
+- Logo : église à deux clochers, tracé SVG néon (constante `LOGO` dans app.js, `logo.svg`).
+- Ticket d'or : `ticketSvg()` dans app.js (ids de dégradé uniques par instance).
+- Doit rester utilisable sur téléphone (voir les media queries en bas de style.css).
+
+## Pièges connus
+
+- Node 26 : l'installation d'Electron échoue en silence (binaire non extrait) → voir README.
+- Build du .exe (`npm run dist`) : échoue si le chemin du projet est trop long (NSIS) ;
+  `signAndEditExecutable: false` est voulu (sinon erreur de liens symboliques sans admin).
+- Le .exe n'est pas signé : avertissement SmartScreen normal.
+- Ne jamais committer : `server/config.json`, `server/data/`, les zips de jeux, `launcher/dist/`.
+
+## Git
+
+- `main` = version stable. Travailler sur une branche, puis Pull Request.
+- Messages de commit en français, courts.
