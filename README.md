@@ -123,6 +123,24 @@ Pièges connus :
   Set-Content node_modules\electron\path.txt "electron.exe" -NoNewline
   ```
 
+## Télécharger / publier le launcher (Releases)
+
+**Joueurs** : page [Releases](https://github.com/Roolex69310/lan-stdid/releases) du dépôt →
+dernière version → **LAN STDID Setup x.y.z.exe** (ou la version portable).
+
+**Publier une nouvelle version** : c'est automatique. Il suffit de pousser un tag :
+
+```bash
+git pull
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+GitHub Actions construit alors l'installeur et la version portable sur une machine Windows
+(~5 min, onglet « Actions ») et crée la release avec les deux .exe. Le numéro du tag devient
+la version du launcher. Seul le launcher a besoin d'une release : les changements du site
+(`server/web/`) sont visibles dès que l'orga met à jour son serveur.
+
 ## Travailler à plusieurs
 
 Le code est sur GitHub (dépôt privé). Pour un nouveau dev :
