@@ -123,6 +123,31 @@ Pièges connus :
   Set-Content node_modules\electron\path.txt "electron.exe" -NoNewline
   ```
 
+## Travailler à plusieurs
+
+Le code est sur GitHub (dépôt privé). Pour un nouveau dev :
+
+```bash
+git clone https://github.com/Roolex69310/lan-stdid.git
+cd lan-stdid/server
+npm install
+npm start
+```
+
+Puis ouvrir http://localhost:8765. Le site (`server/web/`) se modifie sans rien reconstruire : il suffit de recharger la page.
+
+Pour proposer une modif :
+
+```bash
+git checkout -b ma-modif
+git add -A
+git commit -m "Ce que j'ai changé"
+git push -u origin ma-modif
+```
+
+puis ouvrir une « Pull Request » sur GitHub pour que les autres relisent avant de fusionner dans `main`.
+Avant de commencer à coder : `git pull` pour récupérer le travail des autres.
+
 ## Idées pour la suite
 
 - Trophées automatiques : détecter des succès Steam (API Steam) ou lire les stats de certains jeux.
