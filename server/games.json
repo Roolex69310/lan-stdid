@@ -1,26 +1,34 @@
 [
   {
-    "id": "exemple-lan",
-    "name": "Jeu d'exemple (LAN)",
-    "type": "lan",
-    "version": "1.0",
-    "archive": "exemple.zip",
-    "exe": "exemple/jeu.exe",
-    "description": "Un jeu partagé depuis le PC de l'organisateur. Remplace-moi !"
+    "id": "minecraft",
+    "name": "Minecraft",
+    "type": "externe",
+    "url": "https://www.minecraft.net/fr-fr/download",
+    "process": [
+      "javaw.exe"
+    ],
+    "description": "Java Edition, via le launcher officiel Minecraft (compte Microsoft requis)."
   },
   {
-    "id": "cs2",
-    "name": "Counter-Strike 2",
+    "id": "forza-horizon-6",
+    "name": "Forza Horizon 6",
     "type": "steam",
-    "steamAppId": 730,
+    "steamAppId": 2483190,
+    "process": [
+      "ForzaHorizon6.exe"
+    ],
+    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2483190/c53fe3362cc3267a5d34aca3e796b90963e0e23f/header_alt_assets_6.jpg",
     "description": "Installé via Steam."
   },
   {
-    "id": "tf2",
-    "name": "Team Fortress 2",
+    "id": "gta5",
+    "name": "GTA V",
     "type": "steam",
-    "steamAppId": 440,
-    "autoInstall": false,
-    "description": "Optionnel : le joueur clique sur Installer s'il veut."
+    "steamAppId": 3240220,
+    "process": [
+      "GTA5_Enhanced.exe",
+      "GTA5.exe"
+    ],
+    "description": "GTA V Enhanced, installé via Steam."
   }
 ]

@@ -89,12 +89,44 @@
       <button data-tab="players"><em>02</em>Classement</button>
       <button data-tab="trophies"><em>03</em>Trophées</button>
       <button data-tab="rewards"><em>04</em>Récompenses</button>
-      <button data-tab="settings" id="tab-btn-settings" hidden><em>05</em>Réglages</button>
+      <button data-tab="forfeits"><em>05</em>Gages</button>
+      <button data-tab="settings" id="tab-btn-settings" hidden><em>06</em>Réglages</button>
       <span class="tab-ink"></span>
     </nav>
   </header>
 
   <main class="content">
+    <!-- Barre d'XP : tube de verre rempli de liquide vert fluo (niveau à gauche) -->
+    <section id="xp" class="xp" aria-label="Expérience" hidden>
+      <!-- Filtre de distorsion « liquide » : fait onduler le reflet et les taches de lumière du gel -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="xp-wobble" x="-10%" y="-40%" width="120%" height="180%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7">
+            <animate attributeName="baseFrequency" dur="9s" values="0.012 0.09;0.018 0.12;0.012 0.09" repeatCount="indefinite"/>
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </svg>
+      <div class="xp-level" title="Ton niveau">
+        <div class="xp-hex"><small>NIV</small><b id="xp-level">1</b></div>
+      </div>
+      <div class="xp-main">
+        <div class="xp-tube-wrap">
+          <div class="xp-tube" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="xp-tube">
+            <div class="xp-glowbar"></div>
+            <div class="xp-liquid" id="xp-liquid"><i class="xp-caustics"></i><i class="xp-flow"></i><i class="xp-gloss"></i><i class="xp-bounce"></i></div>
+            <canvas id="xp-canvas"></canvas>
+            <div class="xp-glass"></div>
+          </div>
+        </div>
+        <div class="xp-meta">
+          <span id="xp-status" class="xp-status"></span>
+          <span class="xp-text"><b id="xp-cur">0</b> / <span id="xp-need">0</span> XP</span>
+          <span id="xp-next" class="xp-next"></span>
+        </div>
+      </div>
+    </section>
+
     <div id="tab-games" class="tab">
       <div class="tab-head">
         <h2 class="title-xl">Jeux <span>de la LAN</span></h2>
@@ -102,11 +134,16 @@
           <summary>Comment installer ?</summary>
           <ol>
             <li><b>Jeux LAN</b> : « Télécharger », clic droit sur le .zip → « Extraire tout… », puis lance le .exe indiqué.</li>
-            <li><b>Jeux Steam</b> : « Installer via Steam » (Steam ouvert, jeu possédé).</li>
+            <li><b>Jeux Steam</b> : « Installer » (Steam ouvert, jeu possédé).</li>
+            <li><b>Jeux externes</b> (ex. Minecraft) : à installer avec leur propre launcher.</li>
             <li>Badge « Nouvelle version » : retélécharge le jeu.</li>
           </ol>
         </details>
         <div id="install-summary" class="install-summary" hidden></div>
+      </div>
+      <div id="steam-reminder" class="steam-reminder" hidden>
+        <span class="sr-dot" aria-hidden="true"></span>
+        <p><b>Lance Steam</b> et connecte-toi avant la LAN : les jeux Steam ne se téléchargent que si Steam est ouvert.</p>
       </div>
       <div id="games" class="grid games"></div>
     </div>
@@ -127,9 +164,23 @@
     <div id="tab-rewards" class="tab" hidden>
       <div class="tab-head">
         <h2 class="title-xl">Récompenses <span>tickets d'or</span></h2>
-        <p class="muted">Accumule des points ou des trophées pour débloquer des tickets d'or, puis présente-les à l'orga.</p>
+        <p class="muted">Achète des tickets d'or avec tes points (ils sont retirés de ton score), puis présente-les à l'orga.</p>
       </div>
       <div id="rewards" class="rewards"></div>
+      <h3 id="my-tickets-title" class="sub-title" hidden>Mes tickets</h3>
+      <div id="my-tickets" class="inflictions"></div>
+    </div>
+
+    <div id="tab-forfeits" class="tab" hidden>
+      <div class="tab-head">
+        <h2 class="title-xl">Gages <span>à infliger</span></h2>
+        <div id="balance" class="balance"></div>
+        <p class="muted">Dépense tes points pour infliger un gage à un pote : il le reçoit en direct sur son écran 😈
+          (les points dépensés sont retirés de ton score).</p>
+      </div>
+      <div id="forfeits" class="forfeits"></div>
+      <h3 class="sub-title">Journal des gages</h3>
+      <div id="inflictions" class="inflictions"></div>
     </div>
 
     <div id="tab-settings" class="tab" hidden>
@@ -161,6 +212,22 @@
     <div class="unlock-desc"></div>
     <div class="unlock-points"></div>
     <div class="unlock-hint">clique pour continuer</div>
+  </div>
+</div>
+
+<!-- Choix de la victime d'un gage -->
+<div id="pick" class="modal" hidden>
+  <div class="hud-panel pick-panel" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <div class="kicker">// CHOISIS TA VICTIME</div>
+    <h1 id="pick-title"></h1>
+    <p id="pick-desc" class="muted"></p>
+    <div id="pick-list" class="pick-list"></div>
+    <p id="pick-error" class="error"></p>
+    <div class="row end">
+      <button type="button" id="pick-cancel" class="btn ghost">Annuler</button>
+      <button type="button" id="pick-ok" class="btn primary" disabled>Infliger</button>
+    </div>
   </div>
 </div>
 

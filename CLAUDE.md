@@ -17,7 +17,7 @@ launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
   src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
-  renderer/       uniquement l'écran de connexion local (avant de trouver le serveur)
+  renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
 
 Choix importants :
@@ -27,15 +27,47 @@ Choix importants :
   **dans les deux modes** (navigateur et launcher).
 - Pas de framework ni de bundler : HTML/CSS/JS à la main, à garder ainsi.
 - Identité joueur = `profileId` en localStorage (pas de mot de passe, c'est entre potes).
-- Récompenses (`/api/rewards`) : débloquées si **une** condition est remplie
-  (minPoints, minTrophies, maxRank ; 0 = ignorée). Une récompense « utilisée » reste acquise.
-  Calcul côté serveur (`rewardsState()`), classement trié par points puis nom.
+- **Points = gagnés − dépensés** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
+  non remboursés, `points` = la différence ; `balance` = `points`, gardé pour compatibilité). Le classement
+  est trié sur ces points, puis le nom.
+- Tickets d'or (`/api/rewards`, champ `cost`) : **achetés** avec les points (`POST /api/rewards/:id/buy`,
+  achats dans `db.ticketPurchases` : `used`, `refunded`), rachetables. L'orga les marque utilisés / remboursés
+  (`POST /api/ticket-purchases/:id`). Tickets par défaut : `DEFAULT_REWARDS` (suivi `db.seededRewards`).
+- Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec les points (retirés du score).
+  Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
+  (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).
+  Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
+  (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
+  (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
+- Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime affiche
+  un compte à rebours (`CLOSE_GAME_DELAY`, notify.js) puis `taskkill /F` des programmes listés dans le champ
+  `process` de games.json (+ exe des jeux LAN) — jamais la fenêtre au premier plan.
+- Gage « QWERTY surprise » (`action: 'qwerty'`) : `launcher/src/keyboard.js` passe le clavier en QWERTY US
+  5 min via user32 (LoadKeyboardLayout + WM_INPUTLANGCHANGEREQUEST, PowerShell -EncodedCommand), puis remet
+  la disposition d'origine (état dans settings.qwerty : restauré avant de quitter / au redémarrage).
+  Pas de hook clavier (risque anti-triche, ex. BattlEye sur GTA).
+- Gage « Clic clic pan pan » (`action: 'fart-clicks'`) : `launcher/src/clicks.js` lance un PowerShell qui lit
+  GetAsyncKeyState (clics gauche/droit, lecture seule) et joue un des 5 prouts (`launcher/assets/sounds/*.wav`,
+  synthétisés par `generer.py`, livrés via `extraResources` car PowerShell ne lit pas dans l'asar) pendant 2 min.
+- **XP / niveaux** : `launcher/src/playtime.js` (PowerShell permanent, lecture seule : processus lancés,
+  GetLastInputInfo + XInput pour les manettes) → `onPlaySample()` dans main.js envoie `POST /api/xp/tick`
+  une fois par minute si un jeu (champ `process` de games.json) tourne et que le joueur n'est pas AFK (5 min).
+  Serveur : `db.playtime`, constantes `XP` (60 XP/h, niveau n→n+1 = 25 + 9n XP, +10 pts/niveau, +20 tous les
+  5 niveaux, `levelInfo()` / `levelPoints()`), points des niveaux comptés dans `earned`. Site : barre « tube
+  de verre » `#xp` (canvas `xpFx` : bulles + étincelles, masque CSS en vague), overlay `#unlock.level` ;
+  launcher : pop-up `theme: 'level'` (`checkLevelUp()`), état « en jeu » envoyé au site (canal `playing`).
+- Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
+  dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
 ## Lancer / tester
 
 ```bash
 cd server && npm install && npm start      # http://localhost:8765 , admin : /admin/
 ```
+
+- Côté orga (Windows) : `Lancer le serveur.bat` à la racine = git pull + npm install + arrêt d'un ancien
+  serveur sur le port + démarrage. Il se relance depuis une copie dans %TEMP% (le pull peut le modifier).
+  Fichier en UTF-8 + CRLF (`.gitattributes`), pas d'expansion différée (elle mangerait les « ! »).
 
 - Le site se teste dans un navigateur ; recharger suffit après une modif de `server/web/`.
 - Pour tester sans abîmer de vraies données : copier `server/` ailleurs avec un `config.json`
@@ -71,3 +103,7 @@ Thème « HUD esport » **violet foncé**, beaucoup de motion design.
 
 - `main` = version stable. Travailler sur une branche, puis Pull Request.
 - Messages de commit en français, courts.
+- Releases : `.github/workflows/release.yml` (runner Windows) construit le launcher et publie les .exe.
+  Se lance par l'onglet Actions (« Run workflow » + version, crée le tag lui-même) ou en poussant
+  un tag `vX.Y.Z`. Les sessions Claude cloud ne peuvent pas pousser de tag (403) : utiliser
+  « Run workflow ». Ne pas committer de .exe.

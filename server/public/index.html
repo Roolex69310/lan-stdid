@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin trophées — LAN STDID</title>
+<title>Admin — LAN STDID</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
-  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; }
+  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; --ok:#7dff9b; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
   main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -31,8 +31,12 @@
   .holder img, .holder .ph { width:22px; height:22px; border-radius:50%; object-fit:cover; background:#333; }
   .holder button { padding:0 4px; background:none; color:var(--muted); }
   #login { max-width: 360px; margin: 80px auto; }
-  form.reward-form { grid-template-columns: repeat(3, 1fr); }
-  form.reward-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .player-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; background:#333; flex-shrink:0; }
+  .adj.plus { color: var(--ok); } .adj.minus { color: var(--danger); }
+  .holder.adj { padding-left: 10px; }
+  form.points input[name=amount] { width: 110px; }
+  button.minus { background: var(--danger); }
   .holder.used { opacity: .5; text-decoration: line-through; }
   .holder.clickable { cursor: pointer; }
   .holder.clickable:hover { outline: 1px solid var(--gold); }
@@ -43,7 +47,7 @@
 <body>
 <main>
   <div id="login" class="card">
-    <h1>Admin trophées</h1>
+    <h1>Admin LAN STDID</h1>
     <p class="muted">Mot de passe défini dans <code>server/config.json</code>.</p>
     <form id="loginForm" class="row">
       <input id="pwd" type="password" placeholder="Mot de passe" autofocus style="flex:1">
@@ -52,8 +56,8 @@
   </div>
 
   <div id="app" hidden>
-    <h1>LAN STDID — Admin trophées</h1>
-    <p class="muted">Crée des trophées (quêtes en jeu ou IRL) et décerne-les aux joueurs. Les launchers sont notifiés en direct.</p>
+    <h1>LAN STDID — Admin</h1>
+    <p class="muted">Trophées, points des joueurs, récompenses et gages. Les joueurs voient les changements en direct.</p>
     <p id="err"></p>
 
     <h2>Nouveau trophée</h2>
@@ -69,18 +73,42 @@
     <h2>Trophées</h2>
     <div id="trophies" class="card"><p class="muted">Aucun trophée pour l'instant.</p></div>
 
-    <h2>🎫 Récompenses (tickets d'or)</h2>
-    <p class="muted">Débloquées automatiquement dès qu'<b>une</b> des conditions est remplie (laisse 0 pour ignorer une condition).
-      Quand un joueur utilise sa récompense, clique sur son nom pour la marquer « utilisée ».</p>
-    <form id="newReward" class="card grid reward-form">
-      <input name="name" placeholder="Nom (ex : Ticket pour la douche)" required style="grid-column: 1 / -1">
-      <label>Points ≥ <input name="minPoints" type="number" min="0" value="100"></label>
-      <label>Trophées ≥ <input name="minTrophies" type="number" min="0" value="0"></label>
-      <label>Top du classement <input name="maxRank" type="number" min="0" value="0" title="1 = le premier, 3 = le podium"></label>
+    <h2>👥 Joueurs</h2>
+    <p class="muted">Ajoute ou retire des points (bonus / malus, avec une raison) et des trophées à chaque joueur.
+      Coche « Orga » pour les organisateurs : les gages marqués « pas pour les orgas » ne peuvent pas leur être infligés.</p>
+    <div id="players" class="card"><p class="muted">Aucun joueur pour l'instant.</p></div>
+
+    <h2>🎫 Tickets d'or</h2>
+    <p class="muted">Les joueurs les achètent avec leurs points (retirés de leur score). Quand un joueur présente son ticket,
+      marque-le « utilisé ». « Rembourser » lui rend ses points (ex. lancer de fromage réussi).</p>
+    <form id="newReward" class="card grid">
+      <input name="name" placeholder="Nom (ex : Ticket pour la douche)" required style="grid-column: 1 / 3">
+      <input name="cost" type="number" value="100" min="1" title="Prix en points">
+      <span class="muted" style="align-self:center">points</span>
       <textarea name="description" rows="2" placeholder="Description (ex : à présenter à l'orga)"></textarea>
-      <button style="grid-column: 1 / -1">Créer la récompense</button>
+      <button style="grid-column: 1 / -1">Mettre en vente</button>
     </form>
     <div id="rewards" class="card" style="margin-top:12px"></div>
+    <h3>Tickets achetés</h3>
+    <div id="ticketPurchases" class="card"></div>
+
+    <h2>😈 Gages</h2>
+    <p class="muted">Les joueurs les achètent avec leurs points (retirés de leur score) et les infligent à un autre joueur,
+      qui reçoit une animation + une notification sur son launcher.</p>
+    <form id="newForfeit" class="card grid">
+      <input name="icon" value="😈" maxlength="4" title="Emoji">
+      <input name="name" placeholder="Nom (ex : 10 pompes)" required>
+      <input name="cost" type="number" value="20" min="1" title="Prix en points">
+      <span class="muted" style="align-self:center">points</span>
+      <textarea name="description" rows="2" placeholder="Ce que la victime doit faire"></textarea>
+      <label class="muted" style="grid-column: 1 / -1"><input type="checkbox" name="notForOrga" value="1"> Ne peut pas être infligé aux orgas</label>
+      <button style="grid-column: 1 / -1">Ajouter le gage</button>
+    </form>
+    <div id="forfeits" class="card" style="margin-top:12px"></div>
+
+    <h2>Gages infligés</h2>
+    <p class="muted">Valide un gage quand il a été fait. « Annuler » rembourse l'acheteur.</p>
+    <div id="inflictions" class="card"></div>
   </div>
 </main>
 
@@ -104,7 +132,13 @@ async function login(p) {
     await api('POST', '/api/admin/check');
     sessionStorage.setItem('adminPwd', pwd);
     $('#login').hidden = true; $('#app').hidden = false;
-    refresh(); setInterval(refresh, 10000);
+    refresh();
+    // Rafraîchissement auto, sauf pendant que tu tapes (sinon ton texte serait effacé)
+    setInterval(() => {
+      const a = document.activeElement;
+      if (a && a.matches('input:not([type=checkbox]), select, textarea')) return;
+      refresh();
+    }, 10000);
   } catch (e) { alert(e.message); }
 }
 
@@ -113,7 +147,9 @@ async function refresh() {
     profiles = await api('GET', '/api/profiles');
     const { trophies, awards } = await api('GET', '/api/trophies');
     render(trophies, awards);
+    renderPlayers(trophies, awards, await api('GET', '/api/adjustments'));
     renderRewards(await api('GET', '/api/rewards'));
+    renderForfeits(await api('GET', '/api/forfeits'));
     showErr(null);
   } catch (e) { showErr(e); }
 }
@@ -146,29 +182,147 @@ function render(trophies, awards) {
   }).join('');
 }
 
-function renderRewards({ rewards, unlocked, used }) {
-  const box = $('#rewards');
-  if (!rewards.length) { box.innerHTML = '<p class="muted">Aucune récompense.</p>'; return; }
-  box.innerHTML = rewards.map((r) => {
-    const conds = [r.minPoints ? `${r.minPoints} pts` : '', r.minTrophies ? `${r.minTrophies} trophées` : '', r.maxRank ? (r.maxRank === 1 ? '1er du classement' : `top ${r.maxRank}`) : ''].filter(Boolean).join(' <b>ou</b> ');
-    const holders = (unlocked[r.id] || []).map((pid) => {
-      const p = profiles.find((x) => x.id === pid);
-      if (!p) return '';
-      const isUsed = used.some((u) => u.rewardId === r.id && u.profileId === pid);
-      const img = p.avatar ? `<img src="${esc(p.avatar)}">` : '<span class="ph"></span>';
-      return `<span class="holder clickable ${isUsed ? 'used' : ''}" data-reward="${r.id}" data-profile="${pid}" data-used="${isUsed ? 1 : ''}" title="${isUsed ? 'Utilisée — cliquer pour annuler' : 'Cliquer pour marquer utilisée'}">${img}${esc(p.name)}</span>`;
+// Fiche de chaque joueur : points, trophées, bonus/malus, case orga
+function renderPlayers(trophies, awards, adjustments) {
+  const box = $('#players');
+  if (!profiles.length) { box.innerHTML = '<p class="muted">Aucun joueur pour l\'instant.</p>'; return; }
+  const sorted = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  box.innerHTML = sorted.map((p) => {
+    const mine = awards.filter((a) => a.profileId === p.id);
+    const trophyChips = mine.map((a) => {
+      const t = trophies.find((t) => t.id === a.trophyId);
+      return t ? `<span class="holder" style="padding-left:8px">${esc(t.icon)} ${esc(t.name)} <span class="pts">${t.points}</span><button title="Retirer ce trophée" data-revoke="${a.id}">✕</button></span>` : '';
     }).join('');
+    const adjChips = adjustments.filter((a) => a.profileId === p.id).map((a) =>
+      `<span class="holder adj" title="${new Date(a.at).toLocaleString('fr-FR')}"><b class="adj ${a.delta > 0 ? 'plus' : 'minus'}">${a.delta > 0 ? '+' : ''}${a.delta}</b>${a.reason ? ` ${esc(a.reason)}` : ''}<button title="Annuler ce bonus/malus" data-deladj="${a.id}">✕</button></span>`).join('');
+    const missing = trophies.filter((t) => !mine.some((a) => a.trophyId === t.id));
+    const img = p.avatar ? `<img class="avatar" src="${esc(p.avatar)}">` : '<span class="avatar"></span>';
     return `<div class="trophy">
-      <div class="icon">🎫</div>
+      ${img}
       <div class="grow">
-        <strong>${esc(r.name)}</strong> <span class="tag">${conds}</span>
-        <div class="muted">${esc(r.description)}</div>
-        <div class="holders">${holders || '<span class="muted">Personne ne l\'a encore débloquée.</span>'}</div>
-        <div class="row"><button type="button" class="danger" data-delreward="${r.id}">Supprimer</button></div>
+        <div class="player-head">
+          <strong>${esc(p.name)}</strong> <span class="pts">${p.points} pts</span>
+          <span class="tag" title="Points gagnés (trophées + bonus + niveaux) / dépensés (gages + tickets)">gagné ${p.earned} · dépensé ${p.spent}</span>
+          <span class="tag" title="Temps de jeu compté par le launcher">niv. ${p.level ?? 1} · ${p.xp ?? 0} XP · ${Math.floor((p.minutesPlayed || 0) / 60)} h ${String((p.minutesPlayed || 0) % 60).padStart(2, '0')} de jeu</span>
+          <label class="tag" style="cursor:pointer"><input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}> Orga</label>
+        </div>
+        <div class="holders">${trophyChips || '<span class="muted">Aucun trophée</span>'}</div>
+        ${adjChips ? `<div class="holders">${adjChips}</div>` : ''}
+        <form class="row points" data-points="${p.id}">
+          <input name="amount" type="number" min="1" placeholder="Points" required>
+          <input name="reason" placeholder="Raison (optionnel, visible par le joueur)" style="flex:1; min-width:160px">
+          <button name="sign" value="1">+ Ajouter</button>
+          <button name="sign" value="-1" class="minus">− Retirer</button>
+        </form>
+        <form class="row points" data-xp="${p.id}">
+          <input name="amount" type="number" min="1" placeholder="XP" required>
+          <span class="muted" style="align-self:center">XP (60 XP = 1 h de jeu)</span>
+          <button name="sign" value="1">+ Ajouter de l'XP</button>
+          <button name="sign" value="-1" class="minus">− Retirer de l'XP</button>
+        </form>
+        ${missing.length ? `<form class="row" data-give="${p.id}">
+          <select name="trophyId" required><option value="">Donner un trophée…</option>${missing.map((t) => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)} (${t.points} pts)</option>`).join('')}</select>
+          <button>Donner</button>
+        </form>` : ''}
       </div>
     </div>`;
   }).join('');
 }
+
+$('#players').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    if (f.dataset.points) {
+      const sign = Number(e.submitter?.value || 1);
+      await api('POST', '/api/adjustments', { profileId: f.dataset.points, delta: sign * Number(f.amount.value), reason: f.reason.value });
+    }
+    if (f.dataset.xp) {
+      const sign = Number(e.submitter?.value || 1);
+      await api('POST', '/api/admin/xp', { profileId: f.dataset.xp, delta: sign * Number(f.amount.value) });
+    }
+    if (f.dataset.give) await api('POST', '/api/awards', { trophyId: f.trophyId.value, profileId: f.dataset.give });
+    refresh();
+  } catch (err) { showErr(err); }
+});
+
+$('#players').addEventListener('click', async (e) => {
+  const { revoke, deladj } = e.target.dataset;
+  try {
+    if (revoke && confirm('Retirer ce trophée à ce joueur ?')) { await api('DELETE', '/api/awards/' + revoke); refresh(); }
+    if (deladj && confirm('Annuler ce bonus/malus ?')) { await api('DELETE', '/api/adjustments/' + deladj); refresh(); }
+  } catch (err) { showErr(err); }
+});
+
+$('#players').addEventListener('change', async (e) => {
+  const id = e.target.dataset.orga;
+  if (!id) return;
+  try { await api('PUT', `/api/admin/profiles/${id}`, { orga: e.target.checked }); refresh(); } catch (err) { showErr(err); }
+});
+
+function renderRewards({ rewards, purchases }) {
+  $('#rewards').innerHTML = rewards.length ? rewards.map((r) => `<div class="trophy">
+      <div class="icon">🎫</div>
+      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span><div class="muted">${esc(r.description)}</div></div>
+      <button type="button" class="danger" data-delreward="${r.id}">Retirer</button>
+    </div>`).join('') : '<p class="muted">Aucun ticket en vente.</p>';
+
+  const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
+  $('#ticketPurchases').innerHTML = purchases.length ? [...purchases].reverse().map((u) => `<div class="trophy" style="align-items:center">
+      <div class="icon">🎫</div>
+      <div class="grow">
+        <strong>${name(u.profileId)}</strong> : ${esc(u.name)} <span class="pts">${u.cost} pts</span>
+        ${u.used ? '<span class="tag">✔ utilisé</span>' : '<span class="tag">à utiliser</span>'}${u.refunded ? '<span class="tag">↩ remboursé</span>' : ''}
+        <div class="muted">${new Date(u.at).toLocaleString('fr-FR')}</div>
+      </div>
+      <button type="button" class="ghost" data-ticket="${u.id}" data-field="used" data-val="${u.used ? '' : 1}">${u.used ? 'Remettre à utiliser' : '✔ Utilisé'}</button>
+      <button type="button" class="${u.refunded ? 'ghost' : ''}" data-ticket="${u.id}" data-field="refunded" data-val="${u.refunded ? '' : 1}">${u.refunded ? 'Annuler le remboursement' : '↩ Rembourser'}</button>
+    </div>`).join('') : '<p class="muted">Aucun ticket acheté pour l\'instant.</p>';
+}
+
+function renderForfeits({ forfeits, inflictions }) {
+  $('#forfeits').innerHTML = forfeits.length ? forfeits.map((f) => `<div class="trophy">
+      <div class="icon">${esc(f.icon)}</div>
+      <div class="grow">
+        <strong>${esc(f.name)}</strong> <span class="pts">${f.cost} pts</span>${f.notForOrga ? '<span class="tag">pas pour les orgas</span>' : ''}
+        <div class="muted">${esc(f.description)}</div>
+      </div>
+      <button type="button" class="danger" data-delforfeit="${f.id}">Retirer</button>
+    </div>`).join('') : '<p class="muted">Aucun gage en boutique.</p>';
+
+  const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
+  $('#inflictions').innerHTML = inflictions.length ? [...inflictions].reverse().map((i) => `<div class="trophy" style="align-items:center">
+      <div class="icon">${esc(i.icon)}</div>
+      <div class="grow">
+        <strong>${name(i.fromId)}</strong> ➜ <strong>${name(i.toId)}</strong> : ${esc(i.name)} <span class="pts">${i.cost} pts</span>
+        ${i.done ? '<span class="tag">✔ fait</span>' : ''}
+        <div class="muted">${new Date(i.at).toLocaleString('fr-FR')}</div>
+      </div>
+      <button type="button" class="ghost" data-done="${i.id}" data-val="${i.done ? '' : 1}">${i.done ? 'Remettre à faire' : '✔ Fait'}</button>
+      <button type="button" class="danger" data-cancel="${i.id}">Annuler</button>
+    </div>`).join('') : '<p class="muted">Aucun gage infligé pour l\'instant.</p>';
+}
+
+$('#newForfeit').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try { await api('POST', '/api/forfeits', body); e.target.reset(); e.target.icon.value = '😈'; e.target.cost.value = 20; refresh(); }
+  catch (err) { showErr(err); }
+});
+
+$('#forfeits').addEventListener('click', async (e) => {
+  const id = e.target.dataset.delforfeit;
+  if (!id || !confirm('Retirer ce gage de la boutique ? (les gages déjà infligés restent)')) return;
+  try { await api('DELETE', '/api/forfeits/' + id); refresh(); } catch (err) { showErr(err); }
+});
+
+$('#inflictions').addEventListener('click', async (e) => {
+  const { done, val, cancel } = e.target.dataset;
+  try {
+    if (done) { await api('POST', `/api/inflictions/${done}/done`, { done: !!val }); refresh(); }
+    if (cancel && confirm("Annuler ce gage ? L'acheteur récupère ses points.")) { await api('DELETE', '/api/inflictions/' + cancel); refresh(); }
+  } catch (err) { showErr(err); }
+});
 
 $('#newReward').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -178,16 +332,15 @@ $('#newReward').addEventListener('submit', async (e) => {
 });
 
 $('#rewards').addEventListener('click', async (e) => {
-  const h = e.target.closest('[data-reward]');
   const del = e.target.dataset.delreward;
-  try {
-    if (h) {
-      if (h.dataset.used) await api('DELETE', `/api/rewards/${h.dataset.reward}/use/${h.dataset.profile}`);
-      else await api('POST', `/api/rewards/${h.dataset.reward}/use`, { profileId: h.dataset.profile });
-      refresh();
-    }
-    if (del && confirm('Supprimer cette récompense ?')) { await api('DELETE', '/api/rewards/' + del); refresh(); }
-  } catch (err) { showErr(err); }
+  if (!del || !confirm('Retirer ce ticket de la vente ? (les tickets déjà achetés restent valables)')) return;
+  try { await api('DELETE', '/api/rewards/' + del); refresh(); } catch (err) { showErr(err); }
+});
+
+$('#ticketPurchases').addEventListener('click', async (e) => {
+  const { ticket, field, val } = e.target.dataset;
+  if (!ticket) return;
+  try { await api('POST', '/api/ticket-purchases/' + ticket, { [field]: !!val }); refresh(); } catch (err) { showErr(err); }
 });
 
 $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); login($('#pwd').value); });

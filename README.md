@@ -24,19 +24,31 @@ lan-launcher/
 4. Onglet **Jeux** :
    - **jeux LAN** : bouton « Télécharger » (le .zip vient du PC de l'orga, donc rapide),
      puis on extrait et on lance le .exe indiqué sur la carte ;
-   - **jeux Steam** : « Installer via Steam » / « Jouer » ouvrent Steam directement.
+   - **jeux Steam** : « Installer » / « Jouer » ouvrent Steam (un rappel indique que Steam doit être lancé) ;
+   - **jeux externes** (ex. Minecraft) : lien vers leur page de téléchargement officielle.
    - Si tu remplaces un zip et changes sa `version`, ceux qui l'avaient téléchargé voient « Nouvelle version ».
 5. Onglets **Classement** et **Trophées** : mis à jour toutes les 15 s, avec une notification quand on gagne un trophée.
 
 ## Mise en route (organisateur)
 
-Pré-requis : [Node.js LTS](https://nodejs.org) sur le PC de l'orga. Les joueurs n'ont besoin que d'un navigateur.
+Pré-requis sur le PC de l'orga : [Node.js LTS](https://nodejs.org) et [Git](https://git-scm.com/download/win).
+Les joueurs n'ont besoin que du launcher ou d'un navigateur.
 
-```bash
-cd server
-npm install
-npm start
-```
+1. Une seule fois, récupère le projet avec Git (pas en .zip, sinon pas de mise à jour automatique) :
+
+   ```bash
+   git clone https://github.com/Roolex69310/lan-stdid
+   ```
+
+2. Double-clique sur **`Lancer le serveur.bat`** (à la racine du projet). À chaque lancement, il :
+   - récupère la dernière version de `main` (`git pull`) ;
+   - installe les dépendances (`npm install`) ;
+   - propose d'arrêter un ancien serveur resté ouvert en arrière-plan ;
+   - démarre le serveur et affiche l'adresse du site. **Garde la fenêtre ouverte** pendant la LAN.
+
+   (À la main : `cd server`, `npm install`, `npm start`.)
+
+Les données (profils, trophées, gages…) sont dans `server/data/` du dossier d'où le serveur est lancé.
 
 - **Pare-feu** : au premier lancement, Windows demande d'autoriser Node.js → coche **« Réseaux privés »**,
   sinon les autres PC ne verront pas le site.
@@ -71,11 +83,13 @@ npm start
 | Champ | Rôle |
 |---|---|
 | `id` | identifiant unique, sans espaces |
-| `type` | `lan` (zip partagé par l'orga) ou `steam` |
+| `type` | `lan` (zip partagé par l'orga), `steam`, ou `externe` (jeu à installer soi-même, ex. Minecraft) |
 | `version` | pour les jeux LAN : **change-la** quand tu remplaces le zip |
 | `archive` | nom du .zip dans `server/games/` |
 | `exe` | chemin de l'exécutable **à l'intérieur du zip** (affiché aux joueurs) |
 | `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
+| `url` | pour `externe` : lien de téléchargement affiché aux joueurs |
+| `process` | nom(s) du programme du jeu (ex. `["GTA5_Enhanced.exe"]`) : fermé par le gage « Alt+F4 ». Pour les jeux LAN, l'exe est pris en compte automatiquement |
 | `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
 | `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
 
@@ -85,12 +99,55 @@ Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
 
 `dates` dans `server/config.json` (ex. `"8-9-10 janvier 2027"`) : affichées à côté du nom LAN STDID.
 
-### Récompenses (tickets d'or)
+### Tickets d'or
 
-Dans la page admin, section « Récompenses » : une récompense se débloque toute seule dès qu'**une** de ses
-conditions est remplie — points ≥ X, trophées ≥ Y, ou place dans le top N du classement (0 = condition ignorée).
-Le « Ticket pour la douche » (100 points ou 5 trophées) est créé par défaut.
-Quand un joueur utilise son ticket, clique sur son nom dans l'admin pour le marquer « utilisé » (tamponné sur le site).
+Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (le prix est retiré de leur score),
+autant de fois qu'ils veulent, puis les présentent à l'orga. Par défaut : « Ticket pour la douche » et « Lancer de
+fromage » (100 pts chacun), dans `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
+Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
+ticket **utilisé** ou **rembourse-le** (ex. lancer de fromage réussi : le joueur récupère ses points).
+
+### XP et niveaux (qui gagne la LAN ?)
+
+Le gagnant de la LAN est celui qui a le plus de **points** à la fin du week-end. Le temps de jeu en rapporte :
+- **1 XP par minute de jeu** (60 XP/h), comptée par le launcher quand un jeu de la LAN tourne (champ `process`
+  de `games.json`) et que le joueur n'est pas AFK (rien touché — clavier, souris ou manette — depuis 5 min) ;
+- passer du niveau n au niveau n+1 coûte `25 + 9 × n` XP : niveau 2 en ~35 min, 5 en ~3 h 20, 10 en ~11 h, 15 en ~23 h ;
+- chaque niveau rapporte **+10 pts**, avec **+20 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 130 pts, niveau 15 = 200 pts).
+
+L'orga peut aussi ajouter / retirer de l'XP à un joueur dans l'admin (section « Joueurs »). Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
+Sans le launcher ouvert, pas d'XP.
+
+### Gages
+
+Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).
+Les points dépensés sont retirés de son score (et donc du classement).
+La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
+de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
+conseille le mode « plein écran fenêtré » / « sans bordure ».
+Les gages par défaut sont dans `DEFAULT_FORFEITS` (`server/server.js`) : un gage ajouté à cette liste apparaît
+au prochain démarrage du serveur, même sur une base existante (et un gage retiré dans l'admin ne revient pas).
+Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui ont été faits, et « Annuler »
+rembourse l'acheteur. Section « Joueurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
+ne peuvent pas leur être infligés.
+
+**Gage « Alt+F4 »** (50 pts) : le launcher de la victime affiche un compte à rebours de 5 s puis **ferme son jeu**
+(fermeture forcée : ce qui n'est pas sauvegardé est perdu). Seuls les jeux de la LAN sont fermés : les programmes
+listés dans le champ `process` de `games.json` (et l'exe des jeux LAN). Sans le launcher ouvert, rien ne se passe.
+Si un jeu n'est pas fermé, vérifie le nom de son programme dans le Gestionnaire des tâches (onglet Détails).
+
+**Gage « QWERTY surprise »** (40 pts) : le launcher de la victime passe son clavier en QWERTY pendant 5 minutes,
+puis remet sa disposition d'origine (même si le launcher est fermé entre-temps). Efficace dans les jeux qui lisent
+les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discord). La victime peut annuler avec Win+Espace.
+
+**Gage « Clic clic pan pan »** (35 pts) : pendant 2 minutes, chaque clic de souris (gauche ou droit) de la victime
+joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrivent normalement au jeu.
+
+### Points et trophées d'un joueur
+
+Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une
+raison que le joueur voit en notification), donne ou retire un trophée, et coche « Orga » pour les organisateurs.
+Un bonus/malus s'annule avec la petite croix.
 
 ### Trophées
 
@@ -101,7 +158,8 @@ et décerne-les. Le joueur reçoit une notification sur le site, et le classemen
 
 Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,
 puis **affiche le site de la LAN** dans sa fenêtre, avec en plus : installation et mises à jour **automatiques**
-des jeux (téléchargement + extraction, installations Steam déclenchées seules), bouton « Jouer » qui lance
+des jeux LAN (téléchargement + extraction), détection des jeux Steam déjà installés (Steam n'est ouvert que si
+le joueur clique sur « Installer »), bouton « Jouer » qui lance
 vraiment le jeu, et un onglet « Réglages » (dossier des jeux, serveur).
 Comme elle affiche le site du serveur, toute modification du site apparaît aussi dans le launcher, sans le reconstruire.
 
@@ -122,6 +180,29 @@ Pièges connus :
   Expand-Archive $zip.FullName -DestinationPath node_modules\electron\dist
   Set-Content node_modules\electron\path.txt "electron.exe" -NoNewline
   ```
+
+## Télécharger / publier le launcher (Releases)
+
+**Joueurs** : page [Releases](https://github.com/Roolex69310/lan-stdid/releases) du dépôt →
+dernière version → **LAN-STDID-Setup-x.y.z.exe** (ou la version portable `LAN-STDID-portable.exe`).
+(Pour la v1.0.0, l'installeur s'appelle `LAN.STDID.Setup.1.0.0.exe`.)
+
+**Publier une nouvelle version** : c'est automatique, au choix :
+
+- **depuis GitHub** (même sur téléphone) : onglet **Actions** → **Release du launcher** → **Run workflow**
+  → laisse la branche `main`, tape la version (ex. `1.1.0`) → **Run workflow**. Le tag `v1.1.0` est créé tout seul ;
+- **ou en poussant un tag** depuis ton PC :
+
+```bash
+git pull
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+GitHub Actions construit alors l'installeur et la version portable sur une machine Windows
+(~5 min, onglet « Actions ») et crée la release avec les deux .exe. Le numéro de version devient
+celui du launcher (le workflow refuse un numéro déjà publié). Seul le launcher a besoin d'une release : les changements du site
+(`server/web/`) sont visibles dès que l'orga met à jour son serveur.
 
 ## Travailler à plusieurs
 

@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('lan', {
   refresh: () => call('refresh'),
   chooseInstallDir: () => call('choose-install-dir'),
   on: (channel, fn) => {
-    if (!['install-state', 'online'].includes(channel)) return;
+    if (!['install-state', 'online', 'playing'].includes(channel)) return;
     ipcRenderer.on(channel, (e, payload) => fn(payload));
   },
 });

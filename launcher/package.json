@@ -34,12 +34,22 @@
       "icon": "renderer/icon.png"
     },
     "nsis": {
+      "artifactName": "LAN-STDID-Setup-${version}.${ext}",
       "oneClick": true,
       "perMachine": false
     },
     "portable": {
       "artifactName": "LAN-STDID-portable.exe"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "assets/sounds",
+        "to": "sounds",
+        "filter": [
+          "*.wav"
+        ]
+      }
+    ]
   },
   "allowScripts": {
     "electron@33.2.1": true

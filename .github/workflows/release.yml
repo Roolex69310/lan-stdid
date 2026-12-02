@@ -1,0 +1,73 @@
+# Construit le launcher Windows et le publie dans les Releases GitHub.
+# Deux façons de le lancer :
+#  - depuis GitHub : onglet Actions → « Release du launcher » → Run workflow → taper la version (ex. 1.1.0)
+#  - en poussant un tag de version :  git tag v1.0.1  puis  git push origin v1.0.1
+name: Release du launcher
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (ex. 1.1.0) — le tag v1.1.0 est créé automatiquement'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Déterminer la version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version invalide : « $VERSION » (attendu : 1.2.3)"; exit 1
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::La release v$VERSION existe déjà : choisis un autre numéro"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: launcher/package-lock.json
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Version du launcher = version de la release
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Construire l'installeur et la version portable
+        run: npm run dist
+
+      # Lancé depuis l'onglet Actions : le tag vX.Y.Z est créé ici, sur le commit construit
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" \
+            "dist/LAN-STDID-Setup-${VERSION}.exe#LAN STDID - Installeur (Windows)" \
+            "dist/LAN-STDID-portable.exe#LAN STDID - Version portable (sans installation)" \
+            --target "$GITHUB_SHA" \
+            --title "LAN STDID ${VERSION}" \
+            --generate-notes \
+            --notes "Télécharge **LAN-STDID-Setup-${VERSION}.exe** et lance-le. Windows SmartScreen peut afficher un avertissement (le .exe n'est pas signé) : « Informations complémentaires » puis « Exécuter quand même »."

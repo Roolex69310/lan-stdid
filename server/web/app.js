@@ -31,7 +31,7 @@ for (const el of document.querySelectorAll('[data-logo]')) el.innerHTML = LOGO;
 
 const state = {
   me: null, games: null, profiles: [], trophies: [], awards: [],
-  rewards: [], unlocked: {}, used: [], install: {},
+  rewards: [], purchases: [], forfeits: [], inflictions: [], adjustments: [], install: {},
   tab: 'games', screen: 'boot', keys: {}, shownPoints: null,
 };
 
@@ -219,10 +219,10 @@ async function boot() {
     for (const el of $$('[data-dates]')) el.textContent = info.dates || '';
     log(`&gt; serveur <b>${esc(info.name)}</b> en ligne`);
     fill.style.width = '55%';
-    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
-    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
+    await loadAll();
+    const { games, profiles, trophies } = state;
     await wait(200);
-    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${t.trophies.length} trophée${t.trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
+    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${trophies.length} trophée${trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
     fill.style.width = '85%';
   } catch {
     log('<em>&gt; serveur injoignable — nouvel essai dans 3 s</em>');
@@ -325,7 +325,11 @@ $('#existing-list').addEventListener('click', (e) => {
   rememberProfile(state.me.id);
   // Pas d'animation pour les trophées et récompenses obtenus avant
   store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
-  store.set('seenRewards', myRewardIds());
+  store.set('ticketStates', myTicketStates());
+  store.set('seenForfeits', myInflictionIds());
+  store.set('seenAdjustments', myAdjustmentIds());
+  store.set('seenLevel', state.me.level ?? null);
+  store.set('seenLevelPoints', state.me.levelPoints ?? 0);
   enterMain();
 });
 
@@ -383,7 +387,11 @@ $('#profile-form').addEventListener('submit', async (e) => {
     } else {
       state.me = await api('POST', '/api/profiles', { name, avatar: pendingAvatar || generatedAvatar(name) });
       store.set('seenAwards', []);
-      store.set('seenRewards', []);
+      store.set('ticketStates', {});
+      store.set('seenLevel', 1);
+      store.set('seenLevelPoints', 0);
+      store.set('seenForfeits', []);
+      store.set('seenAdjustments', []);
       setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
     }
     rememberProfile(state.me.id);
@@ -406,7 +414,13 @@ async function enterMain() {
   state.keys = {};
   await initLauncher();
   // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
-  if (store.get('seenRewards', null) === null) store.set('seenRewards', myRewardIds());
+  if (store.get('ticketStates', null) === null) store.set('ticketStates', myTicketStates());
+  if (store.get('seenLevel', null) === null && state.me.level !== undefined) {
+    store.set('seenLevel', state.me.level);
+    store.set('seenLevelPoints', state.me.levelPoints);
+  }
+  if (store.get('seenForfeits', null) === null) store.set('seenForfeits', myInflictionIds());
+  if (store.get('seenAdjustments', null) === null) store.set('seenAdjustments', myAdjustmentIds());
   renderAll();
   await show('main');
   setTab(state.tab);
@@ -421,6 +435,8 @@ function renderAll() {
   renderPlayers();
   renderTrophies();
   renderRewards();
+  renderForfeits();
+  renderXp();
   $('#player-count').textContent = `· ${state.profiles.length} joueur${state.profiles.length > 1 ? 's' : ''}`;
 }
 
@@ -434,7 +450,7 @@ function renderMe() {
   else if (state.shownPoints !== pts) countUp(el, state.shownPoints, pts, 1200);
   state.shownPoints = pts;
   // Tickets d'or disponibles (débloqués et pas encore utilisés)
-  const tickets = myRewardIds().filter((id) => !isUsed(id, state.me.id)).length;
+  const tickets = myTickets().filter(ticketReady).length;
   const tk = $('#me .me-tickets');
   tk.hidden = !tickets;
   tk.innerHTML = tickets ? `${ticketSvg('mini')}<b>${tickets}</b>` : '';
@@ -453,6 +469,8 @@ async function initLauncher() {
     $('#install-dir').textContent = st.installDir;
     $('#server-url').textContent = st.serverUrl || location.origin;
   } catch {}
+  // Jeu en cours détecté par le launcher (pour l'XP)
+  LAUNCHER.on('playing', (p) => { state.playing = p; renderXpStatus(); });
   LAUNCHER.on('install-state', (next) => {
     celebrateInstalls(state.install, next);
     state.install = next;
@@ -505,16 +523,28 @@ for (const btn of $$('.tabs button')) {
   btn.addEventListener('click', () => { if (btn.dataset.tab !== state.tab) setTab(btn.dataset.tab); });
 }
 
+// Récupère toutes les données du serveur d'un coup
+async function loadAll() {
+  const [games, profiles, t, rw, fo, adjustments] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits', '/api/adjustments'].map((u) => api('GET', u)));
+  Object.assign(state, {
+    games, profiles, trophies: t.trophies, awards: t.awards,
+    rewards: rw.rewards, purchases: rw.purchases,
+    forfeits: fo.forfeits, inflictions: fo.inflictions, adjustments,
+  });
+}
+
 async function refresh() {
   try {
-    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
+    await loadAll();
     $('#offline').hidden = true;
-    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
-    const me = profiles.find((p) => p.id === state.me?.id);
+    const me = state.profiles.find((p) => p.id === state.me?.id);
     if (me) state.me = me;
     renderAll();
     checkNewTrophies();
-    checkNewRewards();
+    checkTicketChanges();
+    checkNewForfeits();
+    checkNewAdjustments();
+    checkLevelUp();
   } catch {
     $('#offline').hidden = false;
   }
@@ -529,18 +559,23 @@ function changed(name, data) {
 }
 
 // ---------- Jeux ----------
+const TYPE_LABEL = { steam: 'Steam', lan: 'LAN', externe: 'Externe' };
+const typeBadge = (g) => `<span class="badge">${TYPE_LABEL[g.type] || esc(g.type)}</span>`;
+
 function renderGames() {
   const box = $('#games');
   if (!state.games) {
     box.innerHTML = Array.from({ length: 6 }, () => '<div class="skel"></div>').join('');
     return;
   }
+  // Rappel : les jeux Steam ne se téléchargent que si Steam est lancé
+  $('#steam-reminder').hidden = !state.games.some((g) => g.type === 'steam');
   if (LAUNCHER) return renderLauncherGames();
   const downloaded = store.get('downloaded', {});
   if (!changed('games', [state.games, downloaded])) return;
 
   box.innerHTML = state.games.length ? state.games.map((g, i) => {
-    const badges = [`<span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span>`];
+    const badges = [typeBadge(g)];
     let actions = '';
     let hint = '';
     if (g.type === 'lan') {
@@ -551,6 +586,8 @@ function renderGames() {
         ? `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
+    } else if (g.type === 'externe') {
+      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '';
     } else {
       actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
@@ -620,14 +657,15 @@ $('#games').addEventListener('click', (e) => {
 // ---------- Jeux en mode launcher : installation automatique ----------
 const INSTALL_LABEL = {
   installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
-  steam: 'Via Steam', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  steam: 'Via Steam', missing: 'À installer', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  external: 'À part',
 };
 
 function renderLauncherGames() {
   const box = $('#games');
   const statusOf = (g) => state.install[g.id] || { status: 'queued', message: 'Vérification…' };
 
-  const required = state.games.filter((g) => g.autoInstall !== false);
+  const required = state.games.filter((g) => g.autoInstall !== false && g.type !== 'externe');
   const ready = required.filter((g) => statusOf(g).status === 'installed').length;
   const sum = $('#install-summary');
   sum.hidden = false;
@@ -644,7 +682,8 @@ function renderLauncherGames() {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
           + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
-      else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
       const busy = s.status === 'downloading' || s.status === 'extracting';
@@ -652,7 +691,7 @@ function renderLauncherGames() {
         <div class="game-in">
           <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
             ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
-            <div class="badges"><span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span><span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
+            <div class="badges">${typeBadge(g)}<span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
           </div>
           <div class="body">
             <div class="title">${esc(g.name)}</div>
@@ -724,76 +763,105 @@ function ticketSvg(size = '') {
   </svg>`;
 }
 
-function myRewardIds() {
-  if (!state.me) return [];
-  return state.rewards.filter((r) => (state.unlocked[r.id] || []).includes(state.me.id)).map((r) => r.id);
+// Tickets d'or achetés par le joueur
+function myTickets() {
+  return state.me ? state.purchases.filter((u) => u.profileId === state.me.id) : [];
 }
-
-function isUsed(rewardId, profileId) {
-  return state.used.some((u) => u.rewardId === rewardId && u.profileId === profileId);
-}
-
-function rankOf(profileId) {
-  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return sorted.findIndex((p) => p.id === profileId) + 1;
-}
+const ticketReady = (u) => !u.used && !u.refunded;
 
 function renderRewards() {
-  if (!changed('rewards', [state.rewards, state.unlocked, state.used, state.me?.id, state.me?.points, state.me?.trophyIds?.length, state.profiles.map((p) => [p.id, p.points, p.avatar])])) return;
   const me = state.me;
+  if (!me) return;
+  const points = me.points || 0;
+  if (!changed('rewards', [state.rewards, state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
+
   $('#rewards').innerHTML = state.rewards.length ? state.rewards.map((r, i) => {
-    const holders = (state.unlocked[r.id] || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
-    const mine = me && holders.some((p) => p.id === me.id);
-    const used = mine && isUsed(r.id, me.id);
-    const cls = used ? 'used' : mine ? 'owned' : 'locked';
-
-    // Conditions (une seule suffit) avec la progression du joueur
-    const conds = [];
-    if (r.minPoints) conds.push({ label: `${r.minPoints} points`, now: me?.points || 0, max: r.minPoints });
-    if (r.minTrophies) conds.push({ label: `${r.minTrophies} trophées`, now: me?.trophyIds?.length || 0, max: r.minTrophies });
-    if (r.maxRank) {
-      const rank = me ? rankOf(me.id) : 0;
-      conds.push({ label: r.maxRank === 1 ? '1re place du classement' : `Top ${r.maxRank} du classement`, text: me && me.points > 0 ? `tu es ${rank === 1 ? '1er' : `${rank}e`}` : 'pas encore classé', done: me && me.points > 0 && rank <= r.maxRank });
-    }
-    const condHtml = conds.map((c) => {
-      const pct = c.max ? Math.min(100, Math.round((c.now / c.max) * 100)) : (c.done ? 100 : 0);
-      return `<div class="cond ${pct >= 100 ? 'done' : ''}">
-        <div class="cond-top"><span>${esc(c.label)}</span><b>${c.max ? `${Math.min(c.now, c.max)} / ${c.max}` : esc(c.text)}</b></div>
-        <div class="cond-bar"><i style="width:${pct}%"></i></div>
-      </div>`;
-    }).join('<div class="cond-or">ou</div>');
-
-    const status = used ? '<span class="stamp">UTILISÉ</span>' : mine ? '<span class="reward-state ok">✔ Débloqué</span>' : '<span class="reward-state">🔒 Verrouillé</span>';
-    return `<div class="reward item ${cls}" style="--i:${i}">
-      <div class="reward-ticket">${ticketSvg()}${used ? '<span class="stamp">UTILISÉ</span>' : ''}</div>
+    const bought = state.purchases.filter((u) => u.rewardId === r.id && !u.refunded);
+    const ready = bought.filter((u) => u.profileId === me.id && ticketReady(u)).length;
+    const missing = r.cost - points;
+    const cls = ready ? 'owned' : missing > 0 ? 'locked' : 'buyable';
+    // Qui l'a acheté (grisé si tous ses tickets sont utilisés)
+    const holders = [...new Set(bought.map((u) => u.profileId))].map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+    const holdersHtml = holders.map((p) => {
+      const left = bought.some((u) => u.profileId === p.id && ticketReady(u));
+      return `<img class="avatar xs ${left ? '' : 'dim'}" title="${esc(p.name)}${left ? '' : ' (utilisé)'}" src="${esc(avatarUrl(p))}" alt="">`;
+    }).join('');
+    return `<div class="reward item ${cls}" style="--i:${i}" data-id="${esc(r.id)}">
+      <div class="reward-ticket">${ticketSvg()}</div>
       <div class="reward-body">
-        <div class="reward-head"><span class="name">${esc(r.name)}</span>${used ? '' : status}</div>
+        <div class="reward-head"><span class="name">${esc(r.name)}</span><span class="cost-chip">${r.cost} PTS</span>
+          ${ready ? `<span class="reward-state ok">🎟️ ${ready > 1 ? `×${ready} ` : ''}à utiliser</span>` : ''}</div>
         <div class="desc">${esc(r.description)}</div>
-        <div class="conds">${condHtml}</div>
-        ${holders.length ? `<div class="holders">${holders.map((p) => `<img class="avatar xs ${isUsed(r.id, p.id) ? 'dim' : ''}" title="${esc(p.name)}${isUsed(r.id, p.id) ? ' (utilisé)' : ''}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>` : ''}
+        ${missing > 0
+          ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
+          : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}
+        ${holdersHtml ? `<div class="holders">${holdersHtml}</div>` : ''}
       </div>
     </div>`;
-  }).join('') : '<div class="empty item">Aucune récompense pour l\'instant.</div>';
+  }).join('') : '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+
+  const mine = myTickets().reverse();
+  $('#my-tickets-title').hidden = !mine.length;
+  $('#my-tickets').innerHTML = mine.map((u, i) => {
+    const [cls, label] = u.refunded ? ['ok', '↩ Remboursé'] : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
+    return `<div class="infliction ticket-row item ${cls}" style="--i:${i}">
+      <span class="t-mini">${ticketSvg('mini')}</span>
+      <div class="grow"><span class="f-name">${esc(u.name)}</span> · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
+      <span class="state">${label}</span>
+    </div>`;
+  }).join('');
 }
 
-// Animation plein écran quand le joueur débloque un ticket d'or
-function checkNewRewards() {
-  if (!state.me) return;
-  const seen = store.get('seenRewards', []);
-  const mine = myRewardIds();
-  const fresh = mine.filter((id) => !seen.includes(id));
-  store.set('seenRewards', mine);
-  for (const id of fresh) {
-    const r = state.rewards.find((x) => x.id === id);
-    if (r && !isUsed(id, state.me.id)) unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+// Achat en deux clics (le premier demande confirmation), pour éviter les achats par erreur
+$('#rewards').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-buy-ticket]');
+  if (!btn) return;
+  const r = state.rewards.find((x) => x.id === btn.closest('.reward').dataset.id);
+  if (!btn.classList.contains('confirm')) {
+    btn.classList.add('confirm');
+    btn.textContent = `Sûr ? −${r.cost} pts`;
+    clearTimeout(btn._timer);
+    btn._timer = setTimeout(() => { btn.classList.remove('confirm'); btn.textContent = `🎟️ Acheter · ${r.cost} pts`; }, 3000);
+    return;
   }
-  if (fresh.length && !unlocking) nextUnlock();
+  clearTimeout(btn._timer);
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/rewards/${r.id}/buy`, { profileId: state.me.id });
+    unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+    if (!unlocking) nextUnlock();
+    await refresh();
+  } catch (err) {
+    toast(esc(err.message), 'error');
+    btn.disabled = false;
+  }
+});
+
+// Notification quand l'orga rembourse ou marque un ticket utilisé
+const ticketState = (u) => (u.refunded ? 'refunded' : u.used ? 'used' : 'ready');
+function myTicketStates() {
+  return Object.fromEntries(myTickets().map((u) => [u.id, ticketState(u)]));
+}
+
+function checkTicketChanges() {
+  if (!state.me) return;
+  const before = store.get('ticketStates', {});
+  store.set('ticketStates', myTicketStates());
+  for (const u of myTickets()) {
+    if (!(u.id in before) || before[u.id] === ticketState(u)) continue;
+    if (u.refunded) {
+      toast(`↩ Ticket <b>${esc(u.name)}</b> remboursé : <b>+${u.cost} pts</b> 🎉`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 120, power: 12, confetti: true });
+    } else if (u.used) {
+      toast(`✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
+    }
+  }
 }
 
 // ---------- Classement ----------
 function renderPlayers() {
   const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id]);
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -806,7 +874,7 @@ function renderPlayers() {
     return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
-      <div class="grow"><div class="name">${esc(p.name)}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
+      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
       <div class="pts"><b>${p.points}</b><small>PTS</small></div>
     </div>`;
   }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
@@ -865,18 +933,24 @@ function nextUnlock() {
   if (!t) { unlocking = false; return; }
   unlocking = true;
   const el = $('#unlock');
-  // Deux variantes : trophée (emoji + points) ou récompense (ticket d'or)
-  el.querySelector('.unlock-kicker').textContent = t.ticket ? 'RÉCOMPENSE DÉBLOQUÉE' : 'TROPHÉE DÉBLOQUÉ';
+  // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
+  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ';
+  el.classList.toggle('gage', !!t.gage);
+  el.classList.toggle('level', !!t.level);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
   if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
+  else if (t.level) el.querySelector('.unlock-icon').innerHTML = `<span class="unlock-lvl"><small>NIV</small>${t.level}</span>`;
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
   el.querySelector('.unlock-desc').textContent = t.description;
-  el.querySelector('.unlock-points').textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
+  const pts = el.querySelector('.unlock-points');
+  if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">de la part de <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
+  else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true }), 450);
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: ['#ffc83d', '#ffffff'] }), 700);
+  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined;
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
 
   let timer;
   const close = () => {
@@ -886,7 +960,351 @@ function nextUnlock() {
     setTimeout(() => { el.hidden = true; nextUnlock(); }, 400);
   };
   el.addEventListener('click', close);
-  timer = setTimeout(close, 6000);
+  timer = setTimeout(close, t.gage ? 9000 : 6000);
+}
+
+// ---------- Gages ----------
+function myInflictionIds() {
+  return state.me ? state.inflictions.filter((i) => i.toId === state.me.id).map((i) => i.id) : [];
+}
+
+function renderForfeits() {
+  if (!state.me) return;
+  const balance = state.me.balance ?? state.me.points ?? 0;
+  const bal = $('#balance');
+  const shown = Number(bal.dataset.value);
+  bal.innerHTML = `Tes points <b>${shown >= 0 ? shown : balance}</b>`;
+  if (shown >= 0 && shown !== balance) countUp(bal.querySelector('b'), shown, balance, 900);
+  bal.dataset.value = balance;
+
+  if (changed('forfeits', [state.forfeits, balance, state.profiles.length])) {
+    const others = state.profiles.length > 1;
+    $('#forfeits').innerHTML = state.forfeits.length ? state.forfeits.map((f, i) => {
+      const missing = f.cost - balance;
+      return `<div class="forfeit item ${missing > 0 ? 'poor' : ''}" style="--i:${i}" data-id="${esc(f.id)}">
+        <div class="f-icon">${esc(f.icon)}</div>
+        <div class="f-body">
+          <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost">${f.cost} PTS</span></div>
+          <div class="desc">${esc(f.description)}</div>
+          ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
+          ${f.action ? '<div class="f-note">💻 Marche seulement si la victime a le launcher ouvert</div>' : ''}
+          ${missing > 0
+            ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
+            : `<button class="btn primary" data-buy ${others ? '' : 'disabled title="Personne à qui infliger un gage"'}>😈 Infliger</button>`}
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty item">Pas de gage en boutique pour l\'instant.</div>';
+  }
+
+  const list = [...state.inflictions].reverse().slice(0, 40);
+  const who = (id) => state.profiles.find((p) => p.id === id);
+  if (!changed('inflictions', [list, state.profiles.map((p) => [p.id, p.name, p.avatar]), state.me.id])) return;
+  $('#inflictions').innerHTML = list.length ? list.map((inf, i) => {
+    const from = who(inf.fromId), to = who(inf.toId);
+    const mine = inf.toId === state.me.id;
+    return `<div class="infliction item ${mine ? 'mine' : ''} ${inf.done ? 'done' : ''}" style="--i:${i}">
+      <img class="avatar sm" src="${esc(avatarUrl(from))}" alt="" title="${esc(from?.name || '?')}">
+      <span class="arrow">➜</span>
+      <img class="avatar sm" src="${esc(avatarUrl(to))}" alt="" title="${esc(to?.name || '?')}">
+      <div class="grow"><b>${esc(from?.name || '?')}</b> inflige <span class="f-name">${esc(inf.icon)} ${esc(inf.name)}</span> à <b>${mine ? 'TOI' : esc(to?.name || '?')}</b>
+        <div class="when">${timeAgo(inf.at)}</div></div>
+      <span class="state">${inf.done ? '✔ Fait' : 'À faire'}</span>
+    </div>`;
+  }).join('') : '<div class="empty item">Aucun gage infligé… pour l\'instant.</div>';
+}
+
+function timeAgo(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `il y a ${h} h` : new Date(iso).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+}
+
+// Fenêtre de choix de la victime
+let picking = null;
+$('#forfeits').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-buy]');
+  if (!btn) return;
+  const f = state.forfeits.find((x) => x.id === btn.closest('.forfeit').dataset.id);
+  picking = { forfeit: f, target: null };
+  $('#pick-title').textContent = `${f.icon} ${f.name}`;
+  $('#pick-desc').textContent = f.description;
+  $('#pick-error').textContent = '';
+  $('#pick-ok').disabled = true;
+  $('#pick-ok').textContent = `Infliger · −${f.cost} pts`;
+  const others = [...state.profiles].filter((p) => p.id !== state.me.id).sort((a, b) => a.name.localeCompare(b.name));
+  $('#pick-list').innerHTML = others.map((p, i) => {
+    const immune = f.notForOrga && p.orga; // certains gages ne peuvent pas viser un orga
+    return `<button type="button" data-id="${esc(p.id)}" style="--i:${i}" ${immune ? 'disabled title="Les orgas sont épargnés par ce gage"' : ''}>
+      <img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span>${immune ? '<em>ORGA</em>' : ''}</button>`;
+  }).join('');
+  $('#pick').classList.remove('closing');
+  $('#pick').hidden = false;
+});
+
+function closePick() {
+  picking = null;
+  $('#pick').classList.add('closing');
+  setTimeout(() => { $('#pick').hidden = true; }, REDUCED ? 0 : 300);
+}
+
+$('#pick-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-id]');
+  if (!btn || !picking) return;
+  picking.target = btn.dataset.id;
+  for (const b of $$('#pick-list button')) b.classList.toggle('selected', b === btn);
+  $('#pick-ok').disabled = false;
+  replay(btn, 'chosen');
+});
+
+$('#pick-cancel').addEventListener('click', closePick);
+$('#pick').addEventListener('click', (e) => { if (e.target === $('#pick')) closePick(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#pick').hidden) closePick(); });
+
+$('#pick-ok').addEventListener('click', async (e) => {
+  if (!picking || !picking.target) return;
+  const { forfeit, target } = picking;
+  const btn = $('#pick-ok');
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/forfeits/${forfeit.id}/buy`, { fromId: state.me.id, toId: target });
+    const victim = state.profiles.find((p) => p.id === target);
+    const r = btn.getBoundingClientRect();
+    fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 90, power: 10, colors: ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] });
+    closePick();
+    toast(`😈 <b>${esc(forfeit.name)}</b> infligé à <b>${esc(victim?.name || '?')}</b> ! Il va le recevoir sur son écran.`);
+    refresh();
+  } catch (err) {
+    $('#pick-error').textContent = err.message;
+    replay($('#pick-error'), 'bump');
+    btn.disabled = false;
+  }
+});
+
+// Animation plein écran quand on reçoit un gage
+function checkNewForfeits() {
+  if (!state.me) return;
+  const seen = store.get('seenForfeits', []);
+  const fresh = state.inflictions.filter((i) => i.toId === state.me.id && !seen.includes(i.id));
+  if (!fresh.length) return;
+  store.set('seenForfeits', myInflictionIds());
+  for (const inf of fresh) {
+    unlockQueue.push({ gage: true, icon: inf.icon, name: inf.name, description: inf.description, from: state.profiles.find((p) => p.id === inf.fromId) });
+  }
+  if (!unlocking) nextUnlock();
+}
+
+// ---------- Bonus / malus de points donnés par l'orga ----------
+function myAdjustmentIds() {
+  return state.me ? state.adjustments.filter((a) => a.profileId === state.me.id).map((a) => a.id) : [];
+}
+
+function checkNewAdjustments() {
+  if (!state.me) return;
+  const seen = store.get('seenAdjustments', []);
+  const fresh = state.adjustments.filter((a) => a.profileId === state.me.id && !seen.includes(a.id));
+  if (!fresh.length) return;
+  store.set('seenAdjustments', myAdjustmentIds());
+  for (const a of fresh) {
+    const why = a.reason ? ` — ${esc(a.reason)}` : '';
+    if (a.delta > 0) toast(`🎁 L'orga t'offre <b>+${a.delta} pts</b>${why}`);
+    else toast(`💀 L'orga te retire <b>${-a.delta} pts</b>${why}`, 'error');
+  }
+  const r = $('#me .me-points').getBoundingClientRect();
+  if (fresh.some((a) => a.delta > 0)) fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 40, power: 6, colors: ['#ffc83d', '#b6ff3b', '#ffffff'] });
+}
+
+// =========================================================
+// XP : barre en tube de verre (liquide vert fluo, bulles, étincelles)
+// =========================================================
+const xpFx = (() => {
+  const canvas = $('#xp-canvas');
+  const ctx = canvas.getContext('2d');
+  const tube = $('#xp-tube');
+  let W = 0, H = 0, fillPx = 0, running = false;
+  const bubbles = [];
+  const sparks = [];
+
+  function resize() {
+    const r = tube.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // Bulles qui montent dans le liquide en ondulant
+  function spawnBubble() {
+    if (fillPx < 14) return;
+    // Taille des bulles proportionnelle à l'épaisseur du tube
+    const k = H / 40;
+    bubbles.push({ x: 4 + Math.random() * (fillPx - 14), y: H + 2, r: (0.8 + Math.random() * 2.4) * k + 0.3, vy: (0.2 + Math.random() * 0.5) * k + 0.05, ph: Math.random() * 6, life: 0 });
+  }
+  // Étincelles qui jaillissent du front de la vague
+  function spark(n = 1, power = 1) {
+    if (fillPx < 4) return;
+    for (let i = 0; i < n; i++) {
+      sparks.push({ x: fillPx - 4, y: 2 + Math.random() * (H - 4), vx: (0.3 + Math.random() * 1.4) * power, vy: (Math.random() - 0.5) * 0.9 * power,
+        life: 0, max: 25 + Math.random() * 35, r: 0.6 + Math.random() * 1.4, c: Math.random() < 0.7 ? '182,255,59' : '255,255,255' });
+    }
+  }
+
+  function frame() {
+    if (!running) return;
+    ctx.clearRect(0, 0, W, H);
+    if (Math.random() < Math.min(0.55, fillPx / 500)) spawnBubble();
+    if (Math.random() < 0.25) spark();
+    ctx.lineWidth = 0.8;
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.life++; b.y -= b.vy; b.x += Math.sin(b.life / 9 + b.ph) * 0.25;
+      if (b.y < 2 || b.x > fillPx - 6) { bubbles.splice(i, 1); continue; }
+      ctx.strokeStyle = 'rgba(240,255,210,.75)';
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillRect(b.x - b.r * 0.45, b.y - b.r * 0.45, b.r * 0.4, b.r * 0.4); // petit reflet
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowColor = 'rgba(182,255,59,.9)';
+    ctx.shadowBlur = 6;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life++; p.x += p.vx; p.y += p.vy; p.vx *= 0.97;
+      if (p.life > p.max || p.x > W) { sparks.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(${p.c},${1 - p.life / p.max})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+
+  // Animations réduites : le filtre « liquide » reste figé
+  if (REDUCED) document.querySelectorAll('#xp-wobble animate').forEach((a) => a.remove());
+
+  function start() {
+    if (REDUCED || running || document.hidden || $('#xp').hidden) return;
+    running = true;
+    resize();
+    requestAnimationFrame(frame);
+  }
+  function stop() { running = false; }
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+  addEventListener('resize', () => { if (running) resize(); });
+
+  return {
+    start,
+    // Position du front du liquide (en % du tube), suivie pendant l'animation de remplissage
+    setFill(pct) { fillPx = (W || tube.getBoundingClientRect().width) * pct / 100; },
+    splash(power = 1) { spark(Math.round(18 * power), 1.6 * power); },
+  };
+})();
+
+let shownXp = null;
+let xpAnim = 0;
+
+function setLiquid(pct, instant = false) {
+  const tube = $('#xp-tube');
+  tube.classList.toggle('instant', instant);
+  tube.style.setProperty('--fill', pct);
+  tube.classList.toggle('empty', pct <= 0);
+  tube.setAttribute('aria-valuenow', Math.round(pct));
+  // Les particules suivent le front du liquide pendant sa transition
+  const id = ++xpAnim;
+  const t0 = performance.now();
+  const from = instant ? pct : (shownXp ? shownXp.pct : pct);
+  const step = (t) => {
+    if (id !== xpAnim) return;
+    const k = instant || REDUCED ? 1 : Math.min(1, (t - t0) / 1200);
+    xpFx.setFill(from + (pct - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function floatXp(gain, pct) {
+  const wrap = $('.xp-tube-wrap');
+  const el = document.createElement('span');
+  el.className = 'xp-float';
+  el.textContent = `+${gain} XP`;
+  el.style.left = `${12 + (wrap.clientWidth - 24) * pct / 100}px`;
+  wrap.append(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+function renderXp() {
+  const me = state.me;
+  if (!me || me.level === undefined) { $('#xp').hidden = true; return; } // ancien serveur sans XP
+  const wasHidden = $('#xp').hidden;
+  $('#xp').hidden = false;
+  const pct = me.xpForNext ? Math.min(100, (me.xpInLevel / me.xpForNext) * 100) : 0;
+  const prev = shownXp;
+  if (prev && prev.xp === me.xp && prev.level === me.level) { renderXpStatus(); return; }
+  const curEl = $('#xp-cur');
+
+  if (prev && me.level > prev.level && !REDUCED) {
+    // Montée de niveau : le tube se remplit à fond, flash, puis se vide et repart
+    setLiquid(100);
+    setTimeout(() => {
+      replay($('#xp-tube'), 'flash');
+      replay($('.xp-level'), 'up');
+      xpFx.splash(3);
+      $('#xp-level').textContent = me.level;
+      setLiquid(0, true);
+      shownXp = { ...shownXp, pct: 0 };
+      setTimeout(() => setLiquid(pct), 80);
+    }, 1250);
+  } else {
+    $('#xp-level').textContent = me.level;
+    setLiquid(pct, !prev);
+  }
+  if (prev && me.xp > prev.xp) {
+    floatXp(me.xp - prev.xp, pct);
+    xpFx.splash();
+    replay($('#xp-tube'), 'slosh');
+    setTimeout(() => $('#xp-tube').classList.remove('slosh'), 1200);
+    countUp(curEl, prev.level === me.level ? prev.xpInLevel : 0, me.xpInLevel, 900);
+  } else {
+    curEl.textContent = me.xpInLevel;
+  }
+  $('#xp-need').textContent = me.xpForNext;
+  $('#xp-next').innerHTML = `Niveau ${me.level + 1} : <b>+${me.nextLevelPoints} pts</b>`;
+  shownXp = { level: me.level, xp: me.xp, xpInLevel: me.xpInLevel, pct: prev && me.level > prev.level ? 100 : pct };
+  renderXpStatus();
+  if (wasHidden) xpFx.start();
+}
+
+function fmtPlayed(min) {
+  if (!min) return '';
+  const h = Math.floor(min / 60);
+  return ` · ${h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`} de jeu`;
+}
+
+function renderXpStatus() {
+  const el = $('#xp-status');
+  if (!state.me) return;
+  const played = fmtPlayed(state.me.minutesPlayed);
+  const p = state.playing;
+  el.className = 'xp-status';
+  if (!LAUNCHER) el.innerHTML = `<i></i>L'XP se gagne en jouant, launcher ouvert${played}`;
+  else if (p && p.afk) { el.classList.add('afk'); el.innerHTML = `<i></i>💤 AFK sur ${esc(p.name)} : pas d'XP${played}`; }
+  else if (p) { el.classList.add('on'); el.innerHTML = `<i></i>En jeu : ${esc(p.name)} · +1 XP / min${played}`; }
+  else el.innerHTML = `<i></i>Lance un jeu de la LAN pour gagner de l'XP${played}`;
+}
+
+// Animation plein écran quand le joueur passe un niveau
+function checkLevelUp() {
+  const me = state.me;
+  if (!me || me.level === undefined) return;
+  const seen = store.get('seenLevel', null);
+  const seenPts = store.get('seenLevelPoints', 0);
+  store.set('seenLevel', me.level);
+  store.set('seenLevelPoints', me.levelPoints);
+  if (seen === null || me.level <= seen) return;
+  unlockQueue.push({ level: me.level, name: `Niveau ${me.level}`, description: 'Ton temps de jeu paie !', points: me.levelPoints - seenPts });
+  if (!unlocking) { unlocking = true; setTimeout(nextUnlock, REDUCED ? 0 : 1500); } // après l'animation du tube
 }
 
 renderGames();
