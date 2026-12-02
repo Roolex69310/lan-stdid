@@ -1,0 +1,230 @@
+/* =========================================================
+   Casino (casino.js) — thème HUD violet + or
+   ========================================================= */
+.casino { display: flex; flex-direction: column; gap: 16px; }
+.casino.busy .cs-bet { opacity: .6; pointer-events: none; }
+
+/* ---------- Haut : solde, choix du jeu, son ---------- */
+.cs-top { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; }
+.cs-balance { display: flex; align-items: baseline; gap: 8px; padding: 12px 18px; min-width: 190px;
+  background: linear-gradient(120deg, rgba(255, 200, 61, .16), rgba(19, 10, 34, .9) 70%); border: 1px solid rgba(255, 200, 61, .35);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.cs-balance small { font: 600 11px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); align-self: center; }
+.cs-balance b { font: 700 30px/1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(255, 200, 61, .45); }
+.cs-balance span { color: var(--muted); font-size: 13px; }
+.cs-balance.up b { animation: cs-up 1s var(--ease-pop); }
+.cs-balance.down b { animation: cs-down 1s; }
+@keyframes cs-up { 0%, 70% { color: var(--lime); } 35% { transform: scale(1.18); } }
+@keyframes cs-down { 0%, 70% { color: var(--danger); } 10% { transform: translateX(-6px); } 25% { transform: translateX(5px); } 40% { transform: translateX(-3px); } 55% { transform: none; } }
+
+.cs-picks { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; }
+.cs-pick { flex: 1; min-width: 130px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; cursor: pointer;
+  background: rgba(255, 255, 255, .03); border: 1px solid var(--line); color: var(--text);
+  font: 700 13px var(--display); letter-spacing: .08em; text-transform: uppercase;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition: border-color .2s, background .2s, transform .2s var(--ease-out); }
+.cs-pick:hover { border-color: var(--violet); transform: translateY(-2px); }
+.cs-pick.active { border-color: var(--gold); background: linear-gradient(120deg, rgba(255, 200, 61, .18), rgba(255, 79, 216, .1)); box-shadow: inset 0 0 0 1px var(--gold); }
+.cs-pick-icon { font-size: 22px; filter: drop-shadow(0 0 8px rgba(255, 200, 61, .5)); }
+.cs-pick:disabled { opacity: .55; cursor: wait; transform: none; }
+.cs-mute { --cut: 8px; padding: 8px 14px; font-size: 18px; }
+
+.cs-closed { padding: 16px 20px; border: 1px solid rgba(255, 61, 110, .5); background: rgba(255, 61, 110, .1); }
+.casino.closed .cs-go { opacity: .4; pointer-events: none; }
+
+/* ---------- Mise ---------- */
+.cs-bet { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 12px 16px; background: rgba(19, 10, 34, .7); border: 1px solid var(--line); }
+.cs-bet-label { font: 700 12px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--violet); }
+.cs-chips { display: flex; gap: 8px; }
+.cs-chip { --c: var(--violet); width: 46px; height: 46px; border-radius: 50%; cursor: pointer; border: 0; color: #fff;
+  font: 700 13px var(--display); position: relative;
+  background: radial-gradient(circle, var(--c) 0 52%, transparent 53%), repeating-conic-gradient(var(--c) 0 20deg, #fff 20deg 30deg);
+  box-shadow: 0 0 0 2px rgba(11, 6, 20, .9), 0 4px 0 rgba(0, 0, 0, .45); transition: transform .2s var(--ease-pop), box-shadow .2s; }
+.cs-chip.v5 { --c: #6d5bd0; } .cs-chip.v10 { --c: #b13fd8; } .cs-chip.v25 { --c: #1f9d63; } .cs-chip.v50 { --c: #d2306a; } .cs-chip.v100 { --c: #c99518; }
+.cs-chip:hover { transform: translateY(-3px); }
+.cs-chip.on { transform: translateY(-5px) scale(1.08); box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 200, 61, .7), 0 6px 0 rgba(0, 0, 0, .45); }
+.cs-bet-input { display: flex; align-items: center; gap: 6px; }
+.cs-bet-input input { width: 92px; padding: 8px 10px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); outline: none;
+  font: 700 18px var(--display); color: var(--gold); text-align: right; }
+.cs-bet-input input:focus { border-color: var(--gold); }
+.cs-bet-input span { color: var(--muted); font-size: 13px; }
+.cs-bet-tools { display: flex; gap: 6px; }
+.cs-bet-tools .btn { --cut: 6px; padding: 7px 11px; font-size: 12px; }
+.cs-bet-hint { font-size: 12px; }
+
+/* ---------- Scène ---------- */
+.cs-stage { position: relative; padding: 22px; background: radial-gradient(120% 90% at 50% 0%, rgba(40, 120, 70, .18), rgba(19, 10, 34, .85) 60%);
+  border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px)); }
+.cs-panel { display: flex; gap: 26px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+.cs-panel.entering > * { animation: rise .55s var(--ease-out) backwards; }
+.cs-panel.entering > :nth-child(2) { animation-delay: .1s; }
+.cs-panel h4 { margin: 0 0 10px; font: 700 15px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.cs-go { min-width: 220px; }
+
+.cs-result { min-height: 26px; text-align: center; font-size: 15px; }
+.cs-result:empty { visibility: hidden; }
+.cs-result b { font-family: var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.cs-result em { font: 700 18px var(--display); font-style: normal; }
+.cs-result.win b, .cs-result.win em { color: var(--lime); text-shadow: 0 0 14px rgba(182, 255, 59, .55); }
+.cs-result.big b { color: var(--gold); text-shadow: 0 0 18px rgba(255, 200, 61, .8); font-size: 20px; }
+.cs-result.lose b, .cs-result.lose em { color: var(--danger); }
+.cs-result.push b { color: var(--violet); }
+.cs-result.show { animation: pop-in .5s var(--ease-pop); }
+
+/* ---------- Machine à sous ---------- */
+.slot { --cell: 92px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 22px 20px;
+  background: linear-gradient(180deg, #2a1650, #130a22); border: 2px solid var(--gold); border-radius: 18px 18px 8px 8px;
+  box-shadow: 0 0 30px rgba(255, 200, 61, .25), inset 0 0 30px rgba(0, 0, 0, .5); }
+.slot-head { display: flex; align-items: center; gap: 12px; font: 700 20px var(--display); letter-spacing: .14em; }
+.slot-head span { color: var(--pink); }
+.slot-lights { width: 54px; height: 10px; background: radial-gradient(circle, #ffc83d 0 3px, transparent 4px) 0 0 / 13.5px 10px repeat-x;
+  filter: drop-shadow(0 0 4px #ffc83d); animation: lights .8s steps(2) infinite; }
+.slot.spinning .slot-lights { animation-duration: .2s; }
+@keyframes lights { 50% { opacity: .35; } }
+.slot-window { position: relative; display: flex; gap: 10px; padding: 10px; background: #08040f; border-radius: 10px; box-shadow: inset 0 0 0 2px rgba(185, 140, 255, .35); }
+.slot-reel { width: calc(var(--cell) * 1.05); height: calc(var(--cell) * 3); overflow: hidden; border-radius: 6px;
+  background: linear-gradient(180deg, #d8cff0, #fff 30% 70%, #d8cff0);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22% 78%, transparent); mask-image: linear-gradient(180deg, transparent, #000 22% 78%, transparent); }
+.slot-strip { will-change: transform; }
+.slot-cell { height: var(--cell); display: grid; place-items: center; font-size: calc(var(--cell) * .62); line-height: 1; }
+.slot.spinning .slot-strip { filter: blur(1.2px); }
+.slot-reel.stop { animation: reel-stop .3s var(--ease-pop); }
+@keyframes reel-stop { 40% { transform: translateY(4px); } }
+.slot-line { position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--pink); box-shadow: 0 0 10px var(--pink); opacity: .7; pointer-events: none; }
+.slot.won .slot-line { background: var(--lime); box-shadow: 0 0 16px var(--lime); opacity: 1; animation: blink .4s steps(2) 6; }
+.slot.jackpot { animation: jackpot-glow .6s ease-in-out 5 alternate; }
+@keyframes jackpot-glow { to { box-shadow: 0 0 60px rgba(255, 200, 61, .9), inset 0 0 30px rgba(0, 0, 0, .5); } }
+.slot-pay { min-width: 200px; padding: 14px 16px; background: rgba(11, 6, 20, .6); border: 1px solid var(--line); }
+.slot-pay-row { display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; font-size: 18px; }
+.slot-pay-row b { font: 700 16px var(--display); color: var(--gold); }
+.slot-pay-row.jackpot b { color: var(--pink); text-shadow: 0 0 10px var(--pink); }
+.slot-pay-row.two { font-size: 13px; color: var(--muted); }
+.slot-pay-row.two b { font-size: 13px; color: var(--violet); }
+
+/* ---------- Roulette ---------- */
+.rl-wheel { position: relative; width: min(320px, 100%); aspect-ratio: 1; flex-shrink: 0; }
+.rl-wheel canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .6)); }
+.rl-num { position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin: -37px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 34px var(--display); color: #fff; opacity: 0; transform: scale(.3); pointer-events: none; }
+.rl-num.show { opacity: 1; transform: none; transition: transform .5s var(--ease-pop), opacity .3s; box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgba(255, 200, 61, .7); }
+.rl-num.red { background: #e8295c; } .rl-num.black { background: #1b0f30; } .rl-num.green { background: #26c26b; }
+.rl-side { flex: 1; min-width: 0; max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
+.rl-history { display: flex; gap: 5px; flex-wrap: wrap; min-height: 26px; align-items: center; font-size: 13px; }
+.rl-h { min-width: 26px; height: 26px; padding: 0 4px; display: grid; place-items: center; font: 700 12px var(--display); border-radius: 50%; color: #fff; }
+.rl-h.red { background: #e8295c; } .rl-h.black { background: #1b0f30; box-shadow: inset 0 0 0 1px var(--line); } .rl-h.green { background: #26c26b; }
+.rl-h.last { box-shadow: 0 0 0 2px var(--gold); animation: pop-in .5s var(--ease-pop); }
+.rl-scroll { overflow-x: auto; padding-bottom: 4px; }
+.rl-table { display: grid; grid-template-columns: 38px repeat(12, minmax(30px, 1fr)) 40px; grid-auto-rows: 38px; gap: 3px; min-width: 520px;
+  padding: 6px; background: #0f5132; border: 2px solid var(--gold); border-radius: 6px; box-shadow: inset 0 0 24px rgba(0, 0, 0, .45); }
+.rl-cell { position: relative; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .25); cursor: pointer; color: #fff;
+  font: 700 14px var(--display); background: rgba(0, 0, 0, .12); transition: filter .15s, box-shadow .2s, transform .15s; padding: 0; }
+.rl-cell:hover { filter: brightness(1.35); box-shadow: inset 0 0 0 2px var(--gold); }
+.rl-cell.red { background: #c71f4c; } .rl-cell.black { background: #1b0f30; } .rl-cell.green { background: #1f9d55; }
+.rl-cell.out { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.rl-cell sup { font-size: 8px; }
+.rl-cell .dot { width: 18px; height: 18px; display: block; transform: rotate(45deg); }
+.rl-cell .dot.red { background: #e8295c; } .rl-cell .dot.black { background: #0b0614; box-shadow: 0 0 0 1px #fff; }
+.rl-chip { position: absolute; z-index: 2; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px; display: grid; place-items: center;
+  font: 700 10px var(--display); color: #241a00; background: var(--gold); box-shadow: 0 0 0 2px #fff6d6, 0 2px 6px rgba(0, 0, 0, .6); pointer-events: none; }
+.rl-chip.drop { animation: chip-drop .3s var(--ease-pop); }
+@keyframes chip-drop { from { transform: translateY(-14px) scale(1.4); opacity: 0; } }
+.rl-cell.hit { box-shadow: 0 0 0 3px var(--gold), 0 0 22px rgba(255, 200, 61, .9); z-index: 1; animation: pop-in .5s var(--ease-pop); }
+.rl-cell.won { box-shadow: inset 0 0 0 3px var(--lime), 0 0 16px rgba(182, 255, 59, .7); }
+.rl-cell.lost { opacity: .55; }
+.rl-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.rl-actions .btn.ghost { --cut: 8px; padding: 9px 14px; font-size: 12px; }
+.rl-total { margin-right: auto; color: var(--muted); }
+.rl-total b { font: 700 18px var(--display); color: var(--gold); }
+.rl-total.over b { color: var(--danger); }
+.rl-help, .bj-help { margin: 0; font-size: 12px; }
+
+/* ---------- Blackjack ---------- */
+.bj { width: min(760px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 120px 120px 14px 14px / 60px 60px 14px 14px;
+  background: radial-gradient(120% 100% at 50% 0%, #17784a, #0c3d27 70%); border: 3px solid #6b3f1a; box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 40px rgba(0, 0, 0, .5); }
+.bj-row { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 150px; }
+.bj-label { font: 700 13px var(--display); letter-spacing: .16em; text-transform: uppercase; color: #fff6d6; }
+.bj-total { margin-left: 6px; padding: 1px 8px; background: rgba(0, 0, 0, .45); color: var(--gold); }
+.bj-total:empty { display: none; }
+.bj-total.bust { color: var(--danger); }
+.bj-cards { display: flex; justify-content: center; min-height: 118px; padding-left: 34px; }
+.pcard { width: 82px; height: 116px; margin-left: -34px; perspective: 600px; }
+.pcard-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s var(--ease-out); }
+.pcard.back .pcard-in { transform: rotateY(180deg); }
+.pcard-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 8px;
+  background: linear-gradient(160deg, #ffffff, #ece6f7); color: #1b0f30; box-shadow: 0 4px 12px rgba(0, 0, 0, .45); font-family: var(--display); }
+.pcard.red .pcard-face:not(.back-face) { color: #d11c52; }
+.pc-corner { position: absolute; top: 6px; left: 8px; font-size: 15px; font-weight: 700; line-height: 1; text-align: center; }
+.pc-corner.br { top: auto; left: auto; bottom: 6px; right: 8px; transform: rotate(180deg); }
+.pc-suit { position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; }
+.back-face { transform: rotateY(180deg); display: grid; place-items: center; padding: 14px;
+  background: repeating-linear-gradient(45deg, #2a1650 0 6px, #1b0f30 6px 12px); box-shadow: inset 0 0 0 3px var(--violet), 0 4px 12px rgba(0, 0, 0, .45); }
+.back-face svg { width: 100%; height: auto; }
+.back-face .ln { fill: none; stroke: var(--violet); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.back-face .ln.accent { stroke: var(--pink); }
+.back-face .bell { fill: var(--gold); }
+.pcard.deal { animation: deal .45s var(--ease-out) backwards; }
+@keyframes deal { from { opacity: 0; transform: translate(260px, -160px) rotate(25deg); } }
+.pcard.flip .pcard-in { animation: flip .5s var(--ease-out); }
+@keyframes flip { from { transform: rotateY(180deg); } }
+.bj-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.bj .cs-result { min-height: 30px; }
+.bj .cs-result.lose b, .bj .cs-result.lose em { color: #ff8aa8; }
+
+/* ---------- Roue de la fortune ---------- */
+.wf { position: relative; width: min(360px, 100%); aspect-ratio: 1; flex-shrink: 0; }
+.wf canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 24px rgba(255, 200, 61, .35)); }
+.wf-pointer { position: absolute; left: 50%; top: -6px; z-index: 2; width: 0; height: 0; margin-left: -14px;
+  border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 30px solid var(--pink);
+  filter: drop-shadow(0 0 8px var(--pink)); transform-origin: 50% 0; }
+.wf-pointer.flick { animation: flick .12s ease-out; }
+@keyframes flick { 50% { transform: rotate(-14deg); } }
+.wf-side { flex: 1; min-width: 240px; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+.wf-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--muted); }
+.wf-legend li { display: flex; align-items: center; gap: 10px; }
+.wf-legend b { color: var(--text); font-family: var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.wf-legend i { width: 16px; height: 16px; flex-shrink: 0; transform: rotate(45deg); }
+.wf-legend .x2 { background: #b6ff3b; } .wf-legend .x1 { background: #b98cff; } .wf-legend .lose { background: #1b0f30; box-shadow: 0 0 0 1px var(--line); }
+.wf-legend .ticket { background: #ffc83d; } .wf-legend .gage { background: #ff4fd8; }
+.wf-side .cs-result { text-align: left; }
+
+/* ---------- Journal ---------- */
+.cs-feed { display: flex; flex-direction: column; gap: 6px; }
+.cs-feed-row { display: grid; grid-template-columns: 30px 1fr auto auto; align-items: center; gap: 12px; padding: 8px 14px;
+  background: rgba(19, 10, 34, .75); border-left: 3px solid var(--line); font-size: 14px; animation: rise .4s var(--ease-out) backwards; }
+.cs-feed-row.win { border-left-color: var(--lime); }
+.cs-feed-row.lose { border-left-color: var(--danger); }
+.cs-feed-row.mine { background: rgba(185, 140, 255, .1); }
+.cs-feed-game { font-size: 18px; }
+.cs-feed-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-feed-net { font: 700 16px var(--display); font-variant-numeric: tabular-nums; }
+.cs-feed-row.win .cs-feed-net { color: var(--lime); }
+.cs-feed-row.lose .cs-feed-net { color: var(--danger); }
+.cs-feed-when { font-size: 12px; white-space: nowrap; }
+
+/* ---------- Téléphone ---------- */
+@media (max-width: 760px) {
+  .cs-balance { flex: 1; }
+  .cs-picks { order: 3; flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .cs-pick { min-width: 0; font-size: 11px; padding: 9px 8px; gap: 6px; }
+  .cs-chip { width: 40px; height: 40px; font-size: 12px; }
+  .cs-bet { padding: 10px 12px; }
+  .cs-stage { padding: 14px 10px; }
+  .slot { --cell: 66px; padding: 14px 12px; }
+  .slot-head { font-size: 15px; }
+  .slot-lights { width: 30px; }
+  .slot-pay { width: 100%; }
+  .cs-go { width: 100%; min-width: 0; }
+  .rl-actions .cs-go { width: auto; flex: 1; }
+  .pcard { width: 64px; height: 92px; margin-left: -26px; }
+  .bj-cards { padding-left: 26px; min-height: 94px; }
+  .bj-row { min-height: 120px; }
+  .pc-suit { font-size: 30px; }
+  .bj { border-radius: 60px 60px 12px 12px / 30px 30px 12px 12px; padding: 14px 10px; }
+  .cs-feed-row { grid-template-columns: 24px 1fr auto; }
+  .cs-feed-when { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot.spinning .slot-strip { filter: none; }
+  .slot-lights { animation: none; }
+}
