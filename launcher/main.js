@@ -5,6 +5,7 @@ const settings = require('./src/settings');
 const { discoverServer } = require('./src/discovery');
 const Installer = require('./src/installer');
 const keyboard = require('./src/keyboard');
+const clicks = require('./src/clicks');
 
 const POLL_MS = 15000;
 let win = null;
@@ -117,6 +118,7 @@ async function checkNewForfeits() {
       countdown: inf.action === 'close-game' ? CLOSE_GAME_DELAY : 0,
     });
     if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
+    if (inf.action === 'fart-clicks') clicks.start();
   }
 }
 
@@ -296,6 +298,7 @@ app.on('window-all-closed', () => app.quit());
 // Gage « QWERTY surprise » en cours : on remet le clavier d'origine avant de quitter
 let restoringKeyboard = false;
 app.on('before-quit', (e) => {
+  clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
   if (restoringKeyboard || !keyboard.active()) return;
   e.preventDefault();
   restoringKeyboard = true;
