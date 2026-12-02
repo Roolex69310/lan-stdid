@@ -4,6 +4,7 @@ const { execFile } = require('child_process');
 const settings = require('./src/settings');
 const { discoverServer } = require('./src/discovery');
 const Installer = require('./src/installer');
+const keyboard = require('./src/keyboard');
 
 const POLL_MS = 15000;
 let win = null;
@@ -115,6 +116,7 @@ async function checkNewForfeits() {
       avatar: from && from.avatar ? serverUrl + from.avatar : '',
       countdown: inf.action === 'close-game' ? CLOSE_GAME_DELAY : 0,
     });
+    if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
   }
 }
 
@@ -248,6 +250,7 @@ function handle(channel, fn) {
 }
 
 app.whenReady().then(() => {
+  keyboard.resume(); // gage QWERTY interrompu (launcher fermé ou planté) : on reprend son minuteur
   installer = new Installer(path.join(app.getPath('userData'), 'installed.json'));
   installer.on('state', (state) => send('install-state', state));
 
@@ -289,3 +292,12 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+// Gage « QWERTY surprise » en cours : on remet le clavier d'origine avant de quitter
+let restoringKeyboard = false;
+app.on('before-quit', (e) => {
+  if (restoringKeyboard || !keyboard.active()) return;
+  e.preventDefault();
+  restoringKeyboard = true;
+  keyboard.restore().finally(() => app.quit());
+});

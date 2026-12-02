@@ -40,6 +40,10 @@ Choix importants :
 - Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime affiche
   un compte à rebours (`CLOSE_GAME_DELAY`, notify.js) puis `taskkill /F` des programmes listés dans le champ
   `process` de games.json (+ exe des jeux LAN) — jamais la fenêtre au premier plan.
+- Gage « QWERTY surprise » (`action: 'qwerty'`) : `launcher/src/keyboard.js` passe le clavier en QWERTY US
+  5 min via user32 (LoadKeyboardLayout + WM_INPUTLANGCHANGEREQUEST, PowerShell -EncodedCommand), puis remet
+  la disposition d'origine (état dans settings.qwerty : restauré avant de quitter / au redémarrage).
+  Pas de hook clavier (risque anti-triche, ex. BattlEye sur GTA).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 

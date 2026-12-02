@@ -944,7 +944,7 @@ function renderForfeits() {
           <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost">${f.cost} PTS</span></div>
           <div class="desc">${esc(f.description)}</div>
           ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
-          ${f.action === 'close-game' ? '<div class="f-note">💻 Marche seulement si la victime a le launcher ouvert</div>' : ''}
+          ${f.action ? '<div class="f-note">💻 Marche seulement si la victime a le launcher ouvert</div>' : ''}
           ${missing > 0
             ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
             : `<button class="btn primary" data-buy ${others ? '' : 'disabled title="Personne à qui infliger un gage"'}>😈 Infliger</button>`}

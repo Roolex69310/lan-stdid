@@ -48,7 +48,8 @@ if (!db.redemptions) db.redemptions = [];
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
 // notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
-// action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN).
+// action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
+//          'qwerty' = clavier en QWERTY pendant 5 minutes).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -63,6 +64,7 @@ const DEFAULT_FORFEITS = [
   { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
   // action « close-game » : le launcher de la victime ferme son jeu après un compte à rebours
   { icon: '💥', name: 'Alt+F4', description: 'Ton jeu se ferme tout seul dans 5 secondes. Sauvegarde vite !', cost: 50, action: 'close-game' },
+  { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés
