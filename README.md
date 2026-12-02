@@ -103,7 +103,8 @@ Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
 
 Dans la page admin, section « Récompenses » : une récompense se débloque toute seule dès qu'**une** de ses
 conditions est remplie — points ≥ X, trophées ≥ Y, ou place dans le top N du classement (0 = condition ignorée).
-Le « Ticket pour la douche » (100 points ou 5 trophées) est créé par défaut.
+Par défaut : « Ticket pour la douche » (100 points ou 5 trophées) et « Lancer de fromage » (50 points), dans
+`DEFAULT_REWARDS` (`server/server.js`) — ajoutés aussi aux bases existantes au démarrage du serveur.
 Quand un joueur utilise son ticket, clique sur son nom dans l'admin pour le marquer « utilisé » (tamponné sur le site).
 
 ### Gages

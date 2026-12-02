@@ -32,15 +32,21 @@ try {
   db = { profiles: [], trophies: [], awards: [] };
 }
 // Récompenses : débloquées automatiquement selon les points, le nombre de trophées ou la place au classement
-if (!db.rewards) {
-  db.rewards = [{
-    id: crypto.randomBytes(8).toString('hex'),
-    name: 'Ticket pour la douche',
-    description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.",
-    minPoints: 100,
-    minTrophies: 5,
-    maxRank: 0,
-  }];
+// Récompenses par défaut : ajoutées aussi aux bases existantes, une seule fois chacune
+// (une récompense supprimée dans l'admin ne revient pas au redémarrage)
+const DEFAULT_REWARDS = [
+  { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", minPoints: 100, minTrophies: 5, maxRank: 0 },
+  { name: 'Lancer de fromage', description: "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.", minPoints: 50, minTrophies: 0, maxRank: 0 },
+];
+// Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
+if (!db.seededRewards) db.seededRewards = db.rewards ? [DEFAULT_REWARDS[0].name] : [];
+if (!db.rewards) db.rewards = [];
+const newRewards = DEFAULT_REWARDS.filter((r) => !db.seededRewards.includes(r.name));
+if (newRewards.length) {
+  for (const r of newRewards) {
+    db.rewards.push({ id: crypto.randomBytes(8).toString('hex'), ...r });
+    db.seededRewards.push(r.name);
+  }
   saveDb();
 }
 if (!db.redemptions) db.redemptions = [];
