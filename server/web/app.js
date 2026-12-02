@@ -1209,7 +1209,7 @@ function setLiquid(pct, instant = false) {
   const tube = $('#xp-tube');
   tube.classList.toggle('instant', instant);
   tube.style.setProperty('--fill', pct);
-  tube.classList.toggle('empty', pct <= 0);
+  tube.classList.toggle('xp-empty', pct <= 0); // pas « empty » : déjà utilisé par les messages vides du site
   tube.setAttribute('aria-valuenow', Math.round(pct));
   // Les particules suivent le front du liquide pendant sa transition
   const id = ++xpAnim;
