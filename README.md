@@ -118,6 +118,12 @@ Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui on
 rembourse l'acheteur. Section « Organisateurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
 ne peuvent pas leur être infligés.
 
+### Points et trophées d'un joueur
+
+Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une
+raison que le joueur voit en notification), donne ou retire un trophée, et coche « Orga » pour les organisateurs.
+Un bonus/malus s'annule avec la petite croix.
+
 ### Trophées
 
 Ouvre `http://localhost:8765/admin/` : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)

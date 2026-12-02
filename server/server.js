@@ -77,6 +77,8 @@ for (const { previous = [], ...f } of DEFAULT_FORFEITS) {
 }
 if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
+// Bonus / malus de points donnés à la main par l'orga (avec une raison)
+if (!db.adjustments) db.adjustments = [];
 
 function saveDb() {
   const tmp = DB_FILE + '.tmp';
@@ -139,13 +141,15 @@ function saveAvatar(id, dataUrl) {
 
 function publicProfile(p) {
   const awards = db.awards.filter((a) => a.profileId === p.id);
-  const points = awards.reduce((sum, a) => {
+  const trophyPoints = awards.reduce((sum, a) => {
     const t = db.trophies.find((t) => t.id === a.trophyId);
     return sum + (t ? t.points : 0);
   }, 0);
+  const bonus = db.adjustments.filter((a) => a.profileId === p.id).reduce((sum, a) => sum + a.delta, 0);
+  const points = trophyPoints + bonus;
   // points = points gagnés (classement, récompenses) ; balance = ce qu'il reste à dépenser en gages
   const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0);
-  return { ...p, points, balance: points - spent, trophyIds: awards.map((a) => a.trophyId) };
+  return { ...p, points, bonus, balance: points - spent, trophyIds: awards.map((a) => a.trophyId) };
 }
 
 function findProfile(id) {
@@ -261,6 +265,26 @@ app.post('/api/awards', requireAdmin, (req, res) => {
 
 app.delete('/api/awards/:id', requireAdmin, (req, res) => {
   db.awards = db.awards.filter((a) => a.id !== req.params.id);
+  saveDb();
+  res.json({ ok: true });
+});
+
+// ---------- Bonus / malus de points ----------
+app.get('/api/adjustments', (req, res) => res.json(db.adjustments));
+
+app.post('/api/adjustments', requireAdmin, (req, res) => {
+  const profile = findProfile(req.body.profileId);
+  const delta = Math.round(Number(req.body.delta) || 0);
+  if (!delta) throw new HttpError(400, 'Indique un nombre de points (ex. 20 ou -10)');
+  const adj = { id: newId(), profileId: profile.id, delta, reason: String(req.body.reason || '').trim(), at: new Date().toISOString() };
+  db.adjustments.push(adj);
+  saveDb();
+  console.log(`${delta > 0 ? '➕' : '➖'} ${profile.name} : ${delta > 0 ? '+' : ''}${delta} pts${adj.reason ? ` (${adj.reason})` : ''}`);
+  res.status(201).json(adj);
+});
+
+app.delete('/api/adjustments/:id', requireAdmin, (req, res) => {
+  db.adjustments = db.adjustments.filter((a) => a.id !== req.params.id);
   saveDb();
   res.json({ ok: true });
 });

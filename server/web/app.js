@@ -31,7 +31,7 @@ for (const el of document.querySelectorAll('[data-logo]')) el.innerHTML = LOGO;
 
 const state = {
   me: null, games: null, profiles: [], trophies: [], awards: [],
-  rewards: [], unlocked: {}, used: [], forfeits: [], inflictions: [], install: {},
+  rewards: [], unlocked: {}, used: [], forfeits: [], inflictions: [], adjustments: [], install: {},
   tab: 'games', screen: 'boot', keys: {}, shownPoints: null,
 };
 
@@ -327,6 +327,7 @@ $('#existing-list').addEventListener('click', (e) => {
   store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
   store.set('seenRewards', myRewardIds());
   store.set('seenForfeits', myInflictionIds());
+  store.set('seenAdjustments', myAdjustmentIds());
   enterMain();
 });
 
@@ -386,6 +387,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
       store.set('seenAwards', []);
       store.set('seenRewards', []);
       store.set('seenForfeits', []);
+      store.set('seenAdjustments', []);
       setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
     }
     rememberProfile(state.me.id);
@@ -410,6 +412,7 @@ async function enterMain() {
   // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
   if (store.get('seenRewards', null) === null) store.set('seenRewards', myRewardIds());
   if (store.get('seenForfeits', null) === null) store.set('seenForfeits', myInflictionIds());
+  if (store.get('seenAdjustments', null) === null) store.set('seenAdjustments', myAdjustmentIds());
   renderAll();
   await show('main');
   setTab(state.tab);
@@ -511,11 +514,11 @@ for (const btn of $$('.tabs button')) {
 
 // Récupère toutes les données du serveur d'un coup
 async function loadAll() {
-  const [games, profiles, t, rw, fo] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits'].map((u) => api('GET', u)));
+  const [games, profiles, t, rw, fo, adjustments] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits', '/api/adjustments'].map((u) => api('GET', u)));
   Object.assign(state, {
     games, profiles, trophies: t.trophies, awards: t.awards,
     rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used,
-    forfeits: fo.forfeits, inflictions: fo.inflictions,
+    forfeits: fo.forfeits, inflictions: fo.inflictions, adjustments,
   });
 }
 
@@ -529,6 +532,7 @@ async function refresh() {
     checkNewTrophies();
     checkNewRewards();
     checkNewForfeits();
+    checkNewAdjustments();
   } catch {
     $('#offline').hidden = false;
   }
@@ -1045,6 +1049,26 @@ function checkNewForfeits() {
     unlockQueue.push({ gage: true, icon: inf.icon, name: inf.name, description: inf.description, from: state.profiles.find((p) => p.id === inf.fromId) });
   }
   if (!unlocking) nextUnlock();
+}
+
+// ---------- Bonus / malus de points donnés par l'orga ----------
+function myAdjustmentIds() {
+  return state.me ? state.adjustments.filter((a) => a.profileId === state.me.id).map((a) => a.id) : [];
+}
+
+function checkNewAdjustments() {
+  if (!state.me) return;
+  const seen = store.get('seenAdjustments', []);
+  const fresh = state.adjustments.filter((a) => a.profileId === state.me.id && !seen.includes(a.id));
+  if (!fresh.length) return;
+  store.set('seenAdjustments', myAdjustmentIds());
+  for (const a of fresh) {
+    const why = a.reason ? ` — ${esc(a.reason)}` : '';
+    if (a.delta > 0) toast(`🎁 L'orga t'offre <b>+${a.delta} pts</b>${why}`);
+    else toast(`💀 L'orga te retire <b>${-a.delta} pts</b>${why}`, 'error');
+  }
+  const r = $('#me .me-points').getBoundingClientRect();
+  if (fresh.some((a) => a.delta > 0)) fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 40, power: 6, colors: ['#ffc83d', '#b6ff3b', '#ffffff'] });
 }
 
 renderGames();
