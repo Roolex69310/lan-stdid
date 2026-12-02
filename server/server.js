@@ -53,24 +53,29 @@ const DEFAULT_FORFEITS = [
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
   { icon: '🖱️', name: "Souris à l'envers", description: "Ta prochaine partie se joue avec la souris dans l'autre main.", cost: 30 },
   { icon: '🎤', name: 'Karaoké imposé', description: 'Chante un refrain choisi par ton bourreau, devant toute la LAN.', cost: 40 },
-  { icon: '🥙', name: 'Un petit kebab', description: 'Ta prochaine vidange se fera aux toilettes du dehors. Prévois une lampe.', cost: 25 },
+  { icon: '🥙', name: 'Un petit kebab', description: 'Ta prochaine vidange se fera dehors, dans les toilettes turques. Bon équilibre !', cost: 25,
+    previous: ['Ta prochaine vidange se fera aux toilettes du dehors. Prévois une lampe.'] },
   { icon: '🥶', name: 'Dormir sans couette cette nuit', description: 'Couette confisquée jusqu\'à demain matin. Superpose les pulls.', cost: 50 },
   { icon: '📢', name: 'Dodo bruyant', description: 'Cette nuit, tu dors dans la même pièce qu\'Emilien. Bouchons d\'oreilles non fournis.', cost: 60, notForOrga: true },
   { icon: '🛒', name: 'Réapprovisionnement', description: 'Ravitaille celui qui t\'a infligé ce gage : à boire et à manger, servi avec le sourire.', cost: 20 },
   { icon: '🌶️', name: "Un p'tit tenders ?", description: 'Mange un tenders recouvert de sauce extra-forte. En entier, sans rien boire avant la dernière bouchée.', cost: 35 },
   { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
 ];
+// previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés
 if (!db.seededForfeits) db.seededForfeits = db.forfeits ? DEFAULT_FORFEITS.slice(0, 4).map((f) => f.name) : [];
 if (!db.forfeits) db.forfeits = [];
-const newDefaults = DEFAULT_FORFEITS.filter((f) => !db.seededForfeits.includes(f.name));
-if (newDefaults.length) {
-  for (const f of newDefaults) {
+let forfeitsChanged = false;
+for (const { previous = [], ...f } of DEFAULT_FORFEITS) {
+  if (!db.seededForfeits.includes(f.name)) {
     db.forfeits.push({ id: crypto.randomBytes(8).toString('hex'), ...f });
     db.seededForfeits.push(f.name);
+    forfeitsChanged = true;
   }
-  saveDb();
+  const existing = db.forfeits.find((x) => x.name === f.name && previous.includes(x.description));
+  if (existing) { existing.description = f.description; forfeitsChanged = true; }
 }
+if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
 
 function saveDb() {
