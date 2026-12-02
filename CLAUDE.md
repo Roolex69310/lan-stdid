@@ -37,6 +37,9 @@ Choix importants :
   Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
   (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
   (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
+- Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime affiche
+  un compte à rebours (`CLOSE_GAME_DELAY`, notify.js) puis `taskkill /F` des programmes listés dans le champ
+  `process` de games.json (+ exe des jeux LAN) — jamais la fenêtre au premier plan.
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 

@@ -89,6 +89,7 @@ Les données (profils, trophées, gages…) sont dans `server/data/` du dossier 
 | `exe` | chemin de l'exécutable **à l'intérieur du zip** (affiché aux joueurs) |
 | `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
 | `url` | pour `externe` : lien de téléchargement affiché aux joueurs |
+| `process` | nom(s) du programme du jeu (ex. `["GTA5_Enhanced.exe"]`) : fermé par le gage « Alt+F4 ». Pour les jeux LAN, l'exe est pris en compte automatiquement |
 | `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
 | `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
 
@@ -115,8 +116,13 @@ conseille le mode « plein écran fenêtré » / « sans bordure ».
 Les gages par défaut sont dans `DEFAULT_FORFEITS` (`server/server.js`) : un gage ajouté à cette liste apparaît
 au prochain démarrage du serveur, même sur une base existante (et un gage retiré dans l'admin ne revient pas).
 Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui ont été faits, et « Annuler »
-rembourse l'acheteur. Section « Organisateurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
+rembourse l'acheteur. Section « Joueurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
 ne peuvent pas leur être infligés.
+
+**Gage « Alt+F4 »** (50 pts) : le launcher de la victime affiche un compte à rebours de 5 s puis **ferme son jeu**
+(fermeture forcée : ce qui n'est pas sauvegardé est perdu). Seuls les jeux de la LAN sont fermés : les programmes
+listés dans le champ `process` de `games.json` (et l'exe des jeux LAN). Sans le launcher ouvert, rien ne se passe.
+Si un jeu n'est pas fermé, vérifie le nom de son programme dans le Gestionnaire des tâches (onglet Détails).
 
 ### Points et trophées d'un joueur
 
