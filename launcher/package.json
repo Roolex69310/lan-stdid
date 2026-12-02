@@ -40,7 +40,16 @@
     },
     "portable": {
       "artifactName": "LAN-STDID-portable.exe"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "assets/sounds",
+        "to": "sounds",
+        "filter": [
+          "*.wav"
+        ]
+      }
+    ]
   },
   "allowScripts": {
     "electron@33.2.1": true

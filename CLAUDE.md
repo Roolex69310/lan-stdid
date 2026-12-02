@@ -44,6 +44,9 @@ Choix importants :
   5 min via user32 (LoadKeyboardLayout + WM_INPUTLANGCHANGEREQUEST, PowerShell -EncodedCommand), puis remet
   la disposition d'origine (état dans settings.qwerty : restauré avant de quitter / au redémarrage).
   Pas de hook clavier (risque anti-triche, ex. BattlEye sur GTA).
+- Gage « Clic clic pan pan » (`action: 'fart-clicks'`) : `launcher/src/clicks.js` lance un PowerShell qui lit
+  GetAsyncKeyState (clics gauche/droit, lecture seule) et joue un des 5 prouts (`launcher/assets/sounds/*.wav`,
+  synthétisés par `generer.py`, livrés via `extraResources` car PowerShell ne lit pas dans l'asar) pendant 2 min.
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 

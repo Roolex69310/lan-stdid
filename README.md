@@ -128,6 +128,9 @@ Si un jeu n'est pas fermé, vérifie le nom de son programme dans le Gestionnair
 puis remet sa disposition d'origine (même si le launcher est fermé entre-temps). Efficace dans les jeux qui lisent
 les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discord). La victime peut annuler avec Win+Espace.
 
+**Gage « Clic clic pan pan »** (35 pts) : pendant 2 minutes, chaque clic de souris (gauche ou droit) de la victime
+joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrivent normalement au jeu.
+
 ### Points et trophées d'un joueur
 
 Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une
