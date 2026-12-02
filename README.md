@@ -101,8 +101,11 @@ Il dépense son **solde** (points gagnés − points dépensés) : son score au 
 La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
 de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
 conseille le mode « plein écran fenêtré » / « sans bordure ».
-Quelques gages sont créés par défaut ; dans l'admin, section « Gages », tu en ajoutes/retires, tu valides
-ceux qui ont été faits, et « Annuler » rembourse l'acheteur.
+Les gages par défaut sont dans `DEFAULT_FORFEITS` (`server/server.js`) : un gage ajouté à cette liste apparaît
+au prochain démarrage du serveur, même sur une base existante (et un gage retiré dans l'admin ne revient pas).
+Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui ont été faits, et « Annuler »
+rembourse l'acheteur. Section « Organisateurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
+ne peuvent pas leur être infligés.
 
 ### Trophées
 

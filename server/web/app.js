@@ -939,6 +939,7 @@ function renderForfeits() {
         <div class="f-body">
           <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost">${f.cost} PTS</span></div>
           <div class="desc">${esc(f.description)}</div>
+          ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
           ${missing > 0
             ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
             : `<button class="btn primary" data-buy ${others ? '' : 'disabled title="Personne à qui infliger un gage"'}>😈 Infliger</button>`}
@@ -985,8 +986,11 @@ $('#forfeits').addEventListener('click', (e) => {
   $('#pick-ok').disabled = true;
   $('#pick-ok').textContent = `Infliger · −${f.cost} pts`;
   const others = [...state.profiles].filter((p) => p.id !== state.me.id).sort((a, b) => a.name.localeCompare(b.name));
-  $('#pick-list').innerHTML = others.map((p, i) =>
-    `<button type="button" data-id="${esc(p.id)}" style="--i:${i}"><img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span></button>`).join('');
+  $('#pick-list').innerHTML = others.map((p, i) => {
+    const immune = f.notForOrga && p.orga; // certains gages ne peuvent pas viser un orga
+    return `<button type="button" data-id="${esc(p.id)}" style="--i:${i}" ${immune ? 'disabled title="Les orgas sont épargnés par ce gage"' : ''}>
+      <img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span>${immune ? '<em>ORGA</em>' : ''}</button>`;
+  }).join('');
   $('#pick').classList.remove('closing');
   $('#pick').hidden = false;
 });

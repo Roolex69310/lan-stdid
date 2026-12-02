@@ -44,14 +44,31 @@ if (!db.rewards) {
   saveDb();
 }
 if (!db.redemptions) db.redemptions = [];
-// Gages : achetés avec des points et infligés à un autre joueur
-if (!db.forfeits) {
-  db.forfeits = [
-    { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
-    { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
-    { icon: '🖱️', name: 'Souris à l\'envers', description: 'Ta prochaine partie se joue avec la souris dans l\'autre main.', cost: 30 },
-    { icon: '🎤', name: 'Karaoké imposé', description: 'Chante un refrain choisi par ton bourreau, devant toute la LAN.', cost: 40 },
-  ].map((f) => ({ id: crypto.randomBytes(8).toString('hex'), ...f }));
+// Gages : achetés avec des points et infligés à un autre joueur.
+// Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
+// (un gage retiré dans l'admin ne revient pas au redémarrage).
+// notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
+const DEFAULT_FORFEITS = [
+  { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
+  { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
+  { icon: '🖱️', name: "Souris à l'envers", description: "Ta prochaine partie se joue avec la souris dans l'autre main.", cost: 30 },
+  { icon: '🎤', name: 'Karaoké imposé', description: 'Chante un refrain choisi par ton bourreau, devant toute la LAN.', cost: 40 },
+  { icon: '🥙', name: 'Un petit kebab', description: 'Ta prochaine vidange se fera aux toilettes du dehors. Prévois une lampe.', cost: 25 },
+  { icon: '🥶', name: 'Dormir sans couette cette nuit', description: 'Couette confisquée jusqu\'à demain matin. Superpose les pulls.', cost: 50 },
+  { icon: '📢', name: 'Dodo bruyant', description: 'Cette nuit, tu dors dans la même pièce qu\'Emilien. Bouchons d\'oreilles non fournis.', cost: 60, notForOrga: true },
+  { icon: '🛒', name: 'Réapprovisionnement', description: 'Ravitaille celui qui t\'a infligé ce gage : à boire et à manger, servi avec le sourire.', cost: 20 },
+  { icon: '🌶️', name: "Un p'tit tenders ?", description: 'Mange un tenders recouvert de sauce extra-forte. En entier, sans rien boire avant la dernière bouchée.', cost: 35 },
+  { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
+];
+// Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés
+if (!db.seededForfeits) db.seededForfeits = db.forfeits ? DEFAULT_FORFEITS.slice(0, 4).map((f) => f.name) : [];
+if (!db.forfeits) db.forfeits = [];
+const newDefaults = DEFAULT_FORFEITS.filter((f) => !db.seededForfeits.includes(f.name));
+if (newDefaults.length) {
+  for (const f of newDefaults) {
+    db.forfeits.push({ id: crypto.randomBytes(8).toString('hex'), ...f });
+    db.seededForfeits.push(f.name);
+  }
   saveDb();
 }
 if (!db.inflictions) db.inflictions = [];
@@ -176,6 +193,14 @@ app.put('/api/profiles/:id', (req, res) => {
     profile.name = name;
   }
   if (req.body.avatar) profile.avatar = saveAvatar(profile.id, req.body.avatar);
+  saveDb();
+  res.json(publicProfile(profile));
+});
+
+// L'orga marque les organisateurs (certains gages ne peuvent pas leur être infligés)
+app.put('/api/admin/profiles/:id', requireAdmin, (req, res) => {
+  const profile = findProfile(req.params.id);
+  profile.orga = !!req.body.orga;
   saveDb();
   res.json(publicProfile(profile));
 });
@@ -314,6 +339,7 @@ app.post('/api/forfeits', requireAdmin, (req, res) => {
   if (!String(name || '').trim()) throw new HttpError(400, 'Nom du gage manquant');
   const cost = Math.max(1, Math.round(Number(req.body.cost) || 0));
   const forfeit = { id: newId(), icon: String(icon || '😈'), name: String(name).trim(), description: String(description), cost };
+  if (req.body.notForOrga) forfeit.notForOrga = true;
   db.forfeits.push(forfeit);
   saveDb();
   res.status(201).json(forfeit);
@@ -331,6 +357,7 @@ app.post('/api/forfeits/:id/buy', (req, res) => {
   const from = findProfile(req.body.fromId);
   const to = findProfile(req.body.toId);
   if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
+  if (forfeit.notForOrga && to.orga) throw new HttpError(400, `Ce gage ne peut pas être infligé à un orga (${to.name})`);
   const { balance } = publicProfile(from);
   if (balance < forfeit.cost) throw new HttpError(409, `Pas assez de points : il te manque ${forfeit.cost - balance} pts`);
   const infliction = {

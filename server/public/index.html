@@ -91,9 +91,14 @@
       <input name="cost" type="number" value="20" min="1" title="Prix en points">
       <span class="muted" style="align-self:center">points</span>
       <textarea name="description" rows="2" placeholder="Ce que la victime doit faire"></textarea>
+      <label class="muted" style="grid-column: 1 / -1"><input type="checkbox" name="notForOrga" value="1"> Ne peut pas être infligé aux orgas</label>
       <button style="grid-column: 1 / -1">Ajouter le gage</button>
     </form>
     <div id="forfeits" class="card" style="margin-top:12px"></div>
+
+    <h2>👑 Organisateurs</h2>
+    <p class="muted">Coche les orgas : les gages marqués « pas pour les orgas » ne peuvent pas leur être infligés.</p>
+    <div id="orgas" class="card holders"></div>
 
     <h2>Gages infligés</h2>
     <p class="muted">Valide un gage quand il a été fait. « Annuler » rembourse l'acheteur.</p>
@@ -192,11 +197,14 @@ function renderForfeits({ forfeits, inflictions }) {
   $('#forfeits').innerHTML = forfeits.length ? forfeits.map((f) => `<div class="trophy">
       <div class="icon">${esc(f.icon)}</div>
       <div class="grow">
-        <strong>${esc(f.name)}</strong> <span class="pts">${f.cost} pts</span>
+        <strong>${esc(f.name)}</strong> <span class="pts">${f.cost} pts</span>${f.notForOrga ? '<span class="tag">pas pour les orgas</span>' : ''}
         <div class="muted">${esc(f.description)}</div>
       </div>
       <button type="button" class="danger" data-delforfeit="${f.id}">Retirer</button>
     </div>`).join('') : '<p class="muted">Aucun gage en boutique.</p>';
+
+  $('#orgas').innerHTML = profiles.length ? profiles.map((p) => `<label class="holder clickable">
+      <input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}>${esc(p.name)}</label>`).join('') : '<p class="muted">Aucun joueur.</p>';
 
   const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
   $('#inflictions').innerHTML = inflictions.length ? [...inflictions].reverse().map((i) => `<div class="trophy" style="align-items:center">
@@ -216,6 +224,12 @@ $('#newForfeit').addEventListener('submit', async (e) => {
   const body = Object.fromEntries(new FormData(e.target));
   try { await api('POST', '/api/forfeits', body); e.target.reset(); e.target.icon.value = '😈'; e.target.cost.value = 20; refresh(); }
   catch (err) { showErr(err); }
+});
+
+$('#orgas').addEventListener('change', async (e) => {
+  const id = e.target.dataset.orga;
+  if (!id) return;
+  try { await api('PUT', `/api/admin/profiles/${id}`, { orga: e.target.checked }); refresh(); } catch (err) { showErr(err); }
 });
 
 $('#forfeits').addEventListener('click', async (e) => {

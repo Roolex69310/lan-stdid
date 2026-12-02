@@ -518,6 +518,7 @@ h1 { font-size: 30px; line-height: 1.1; }
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
 .forfeit.poor .cost { background: rgba(255, 255, 255, .1); color: var(--muted); }
 .forfeit .desc { color: var(--muted); font-size: 13.5px; flex: 1; }
+.f-note { font: 700 10px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--violet); }
 .forfeit .btn { align-self: flex-start; margin-top: 4px; padding: 9px 18px; }
 .btn:disabled { opacity: .45; pointer-events: none; }
 
@@ -549,6 +550,8 @@ h1 { font-size: 30px; line-height: 1.1; }
 .pick-list button:hover { border-color: var(--violet); transform: translateY(-3px); }
 .pick-list button.selected { border-color: var(--pink); background: rgba(255, 79, 216, .16); box-shadow: 0 0 22px rgba(255, 79, 216, .35), inset 0 0 0 1px var(--pink); }
 .pick-list button.selected .avatar { box-shadow: 0 0 0 2px var(--pink), 0 0 16px var(--pink); }
+.pick-list button:disabled { opacity: .4; cursor: not-allowed; transform: none; border-color: var(--line); filter: grayscale(1); }
+.pick-list button em { font: 700 9px var(--display); font-style: normal; letter-spacing: .18em; color: #16062a; background: var(--violet); padding: 1px 6px; margin-top: -4px; }
 .pick-list button.chosen { animation: chosen .45s var(--ease-pop); }
 @keyframes chosen { 40% { transform: scale(1.1) rotate(-3deg); } }
 

@@ -34,6 +34,9 @@ Choix importants :
   (`balance` = points − dépensés, dans `publicProfile()`), le classement reste sur `points`.
   Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
   (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).
+  Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
+  (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
+  (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
 
 ## Lancer / tester
 
