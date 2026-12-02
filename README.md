@@ -31,13 +31,24 @@ lan-launcher/
 
 ## Mise en route (organisateur)
 
-Pré-requis : [Node.js LTS](https://nodejs.org) sur le PC de l'orga. Les joueurs n'ont besoin que d'un navigateur.
+Pré-requis sur le PC de l'orga : [Node.js LTS](https://nodejs.org) et [Git](https://git-scm.com/download/win).
+Les joueurs n'ont besoin que du launcher ou d'un navigateur.
 
-```bash
-cd server
-npm install
-npm start
-```
+1. Une seule fois, récupère le projet avec Git (pas en .zip, sinon pas de mise à jour automatique) :
+
+   ```bash
+   git clone https://github.com/Roolex69310/lan-stdid
+   ```
+
+2. Double-clique sur **`Lancer le serveur.bat`** (à la racine du projet). À chaque lancement, il :
+   - récupère la dernière version de `main` (`git pull`) ;
+   - installe les dépendances (`npm install`) ;
+   - propose d'arrêter un ancien serveur resté ouvert en arrière-plan ;
+   - démarre le serveur et affiche l'adresse du site. **Garde la fenêtre ouverte** pendant la LAN.
+
+   (À la main : `cd server`, `npm install`, `npm start`.)
+
+Les données (profils, trophées, gages…) sont dans `server/data/` du dossier d'où le serveur est lancé.
 
 - **Pare-feu** : au premier lancement, Windows demande d'autoriser Node.js → coche **« Réseaux privés »**,
   sinon les autres PC ne verront pas le site.

@@ -44,6 +44,10 @@ Choix importants :
 cd server && npm install && npm start      # http://localhost:8765 , admin : /admin/
 ```
 
+- Côté orga (Windows) : `Lancer le serveur.bat` à la racine = git pull + npm install + arrêt d'un ancien
+  serveur sur le port + démarrage. Il se relance depuis une copie dans %TEMP% (le pull peut le modifier).
+  Fichier en UTF-8 + CRLF (`.gitattributes`), pas d'expansion différée (elle mangerait les « ! »).
+
 - Le site se teste dans un navigateur ; recharger suffit après une modif de `server/web/`.
 - Pour tester sans abîmer de vraies données : copier `server/` ailleurs avec un `config.json`
   sur un autre port (ex. 8799), un `data/` vide, et y faire les essais.
