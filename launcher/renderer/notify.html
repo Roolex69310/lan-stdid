@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self'">
+<title>Gage reçu — LAN STDID</title>
+<link rel="stylesheet" href="notify.css">
+</head>
+<body>
+<!-- Pop-up « gage reçu » affiché en bas à droite de l'écran, par-dessus le jeu -->
+<div id="card" class="card" title="Clique pour fermer">
+  <div class="flash"></div>
+  <div class="icon-wrap"><div id="icon" class="icon"></div></div>
+  <div class="body">
+    <div class="kicker"><i></i>GAGE REÇU<span>LAN STDID</span></div>
+    <div id="name" class="name"></div>
+    <div class="from"><img id="avatar" alt="" hidden><span>de la part de <b id="from"></b></span></div>
+    <div id="desc" class="desc"></div>
+  </div>
+  <div class="timer"><i id="timer"></i></div>
+</div>
+<script src="notify.js"></script>
+</body>
+</html>

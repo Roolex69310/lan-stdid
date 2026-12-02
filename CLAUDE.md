@@ -17,7 +17,7 @@ launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
   src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
-  renderer/       uniquement l'écran de connexion local (avant de trouver le serveur)
+  renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
 
 Choix importants :
@@ -30,6 +30,13 @@ Choix importants :
 - Récompenses (`/api/rewards`) : débloquées si **une** condition est remplie
   (minPoints, minTrophies, maxRank ; 0 = ignorée). Une récompense « utilisée » reste acquise.
   Calcul côté serveur (`rewardsState()`), classement trié par points puis nom.
+- Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec le **solde**
+  (`balance` = points − dépensés, dans `publicProfile()`), le classement reste sur `points`.
+  Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
+  (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).
+  Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
+  (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
+  (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
 
 ## Lancer / tester
 

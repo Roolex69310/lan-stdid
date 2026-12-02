@@ -1,6 +1,8 @@
 // Installation automatique des jeux :
 // - type "lan"   : téléchargement du .zip depuis le serveur (avec reprise) puis extraction
-// - type "steam" : demande d'installation à Steam (steam://install/<appid>)
+// - type "steam" : on détecte seulement si le jeu est installé ; Steam n'est ouvert
+//   (steam://install/<appid>) que si le joueur clique lui-même sur « Installer »
+// - type "externe" : rien à faire, le joueur l'installe de son côté (lien `url`)
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -22,9 +24,6 @@ class Installer extends EventEmitter {
     this.games = [];
     this.queue = [];
     this.running = false;
-    this.steamQueue = [];
-    this.steamRunning = false;
-    this.steamRequested = new Set();
     this.lastEmit = 0;
   }
 
@@ -47,6 +46,7 @@ class Installer extends EventEmitter {
     this.games = games;
     for (const g of games) {
       if (g.type === 'steam') await this.checkSteam(g, false);
+      else if (g.type === 'externe') this.setStatus(g.id, { status: 'external', message: '' });
       else this.checkLan(g, false);
     }
     this.pump();
@@ -56,8 +56,8 @@ class Installer extends EventEmitter {
   async install(id) {
     const g = this.games.find((x) => x.id === id);
     if (!g) return;
+    if (g.type === 'externe') return;
     if (g.type === 'steam') {
-      this.steamRequested.delete(id);
       await this.checkSteam(g, true);
     } else {
       this.checkLan(g, true);
@@ -135,36 +135,26 @@ class Installer extends EventEmitter {
     this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
   }
 
+  // Le launcher n'ouvre jamais Steam tout seul : seulement quand le joueur clique sur « Installer »
   async checkSteam(g, manual) {
     const st = await steam.status(g.steamAppId);
     if (st === 'installed') return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
     if (st === 'no-steam') return this.setStatus(g.id, { status: 'error', message: 'Steam introuvable sur ce PC' });
     if (st === 'downloading') return this.setStatus(g.id, { status: 'steam', message: 'Téléchargement en cours dans Steam' });
-    if (!g.autoInstall && !manual) return this.setStatus(g.id, { status: 'available', message: 'Optionnel (via Steam)' });
-    if (!this.steamRequested.has(g.id)) {
-      this.steamRequested.add(g.id);
-      this.steamQueue.push(g);
-      this.pumpSteam();
+    if (!manual) {
+      // On ne repasse pas en « à installer » si le joueur vient de cliquer (Steam n'a pas encore créé le manifeste)
+      if (this.state[g.id] && this.state[g.id].status === 'steam') return;
+      return this.setStatus(g.id, { status: 'missing', message: 'À installer via Steam' });
     }
+    await shell.openExternal(`steam://install/${g.steamAppId}`);
     this.setStatus(g.id, { status: 'steam', message: 'Installation demandée à Steam — valide la fenêtre Steam' });
-  }
-
-  // On espace les demandes pour ne pas ouvrir 10 fenêtres Steam d'un coup
-  async pumpSteam() {
-    if (this.steamRunning) return;
-    this.steamRunning = true;
-    while (this.steamQueue.length) {
-      const g = this.steamQueue.shift();
-      await shell.openExternal(`steam://install/${g.steamAppId}`);
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-    this.steamRunning = false;
   }
 
   launch(id) {
     const g = this.games.find((x) => x.id === id);
     if (!g) throw new Error('Jeu inconnu');
     if (g.type === 'steam') return shell.openExternal(`steam://rungameid/${g.steamAppId}`);
+    if (g.type === 'externe') throw new Error('Lance ce jeu depuis son propre launcher');
     const local = this.installed[id];
     if (!local) throw new Error("Le jeu n'est pas installé");
     const exe = path.join(local.dir, g.exe);

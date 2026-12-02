@@ -31,7 +31,7 @@ for (const el of document.querySelectorAll('[data-logo]')) el.innerHTML = LOGO;
 
 const state = {
   me: null, games: null, profiles: [], trophies: [], awards: [],
-  rewards: [], unlocked: {}, used: [], install: {},
+  rewards: [], unlocked: {}, used: [], forfeits: [], inflictions: [], install: {},
   tab: 'games', screen: 'boot', keys: {}, shownPoints: null,
 };
 
@@ -219,10 +219,10 @@ async function boot() {
     for (const el of $$('[data-dates]')) el.textContent = info.dates || '';
     log(`&gt; serveur <b>${esc(info.name)}</b> en ligne`);
     fill.style.width = '55%';
-    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
-    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
+    await loadAll();
+    const { games, profiles, trophies } = state;
     await wait(200);
-    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${t.trophies.length} trophée${t.trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
+    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${trophies.length} trophée${trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
     fill.style.width = '85%';
   } catch {
     log('<em>&gt; serveur injoignable — nouvel essai dans 3 s</em>');
@@ -326,6 +326,7 @@ $('#existing-list').addEventListener('click', (e) => {
   // Pas d'animation pour les trophées et récompenses obtenus avant
   store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
   store.set('seenRewards', myRewardIds());
+  store.set('seenForfeits', myInflictionIds());
   enterMain();
 });
 
@@ -384,6 +385,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
       state.me = await api('POST', '/api/profiles', { name, avatar: pendingAvatar || generatedAvatar(name) });
       store.set('seenAwards', []);
       store.set('seenRewards', []);
+      store.set('seenForfeits', []);
       setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
     }
     rememberProfile(state.me.id);
@@ -407,6 +409,7 @@ async function enterMain() {
   await initLauncher();
   // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
   if (store.get('seenRewards', null) === null) store.set('seenRewards', myRewardIds());
+  if (store.get('seenForfeits', null) === null) store.set('seenForfeits', myInflictionIds());
   renderAll();
   await show('main');
   setTab(state.tab);
@@ -421,6 +424,7 @@ function renderAll() {
   renderPlayers();
   renderTrophies();
   renderRewards();
+  renderForfeits();
   $('#player-count').textContent = `· ${state.profiles.length} joueur${state.profiles.length > 1 ? 's' : ''}`;
 }
 
@@ -505,16 +509,26 @@ for (const btn of $$('.tabs button')) {
   btn.addEventListener('click', () => { if (btn.dataset.tab !== state.tab) setTab(btn.dataset.tab); });
 }
 
+// Récupère toutes les données du serveur d'un coup
+async function loadAll() {
+  const [games, profiles, t, rw, fo] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits'].map((u) => api('GET', u)));
+  Object.assign(state, {
+    games, profiles, trophies: t.trophies, awards: t.awards,
+    rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used,
+    forfeits: fo.forfeits, inflictions: fo.inflictions,
+  });
+}
+
 async function refresh() {
   try {
-    const [games, profiles, t, rw] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles'), api('GET', '/api/trophies'), api('GET', '/api/rewards')]);
+    await loadAll();
     $('#offline').hidden = true;
-    Object.assign(state, { games, profiles, trophies: t.trophies, awards: t.awards, rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used });
-    const me = profiles.find((p) => p.id === state.me?.id);
+    const me = state.profiles.find((p) => p.id === state.me?.id);
     if (me) state.me = me;
     renderAll();
     checkNewTrophies();
     checkNewRewards();
+    checkNewForfeits();
   } catch {
     $('#offline').hidden = false;
   }
@@ -529,18 +543,23 @@ function changed(name, data) {
 }
 
 // ---------- Jeux ----------
+const TYPE_LABEL = { steam: 'Steam', lan: 'LAN', externe: 'Externe' };
+const typeBadge = (g) => `<span class="badge">${TYPE_LABEL[g.type] || esc(g.type)}</span>`;
+
 function renderGames() {
   const box = $('#games');
   if (!state.games) {
     box.innerHTML = Array.from({ length: 6 }, () => '<div class="skel"></div>').join('');
     return;
   }
+  // Rappel : les jeux Steam ne se téléchargent que si Steam est lancé
+  $('#steam-reminder').hidden = !state.games.some((g) => g.type === 'steam');
   if (LAUNCHER) return renderLauncherGames();
   const downloaded = store.get('downloaded', {});
   if (!changed('games', [state.games, downloaded])) return;
 
   box.innerHTML = state.games.length ? state.games.map((g, i) => {
-    const badges = [`<span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span>`];
+    const badges = [typeBadge(g)];
     let actions = '';
     let hint = '';
     if (g.type === 'lan') {
@@ -551,6 +570,8 @@ function renderGames() {
         ? `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
+    } else if (g.type === 'externe') {
+      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '';
     } else {
       actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
@@ -620,14 +641,15 @@ $('#games').addEventListener('click', (e) => {
 // ---------- Jeux en mode launcher : installation automatique ----------
 const INSTALL_LABEL = {
   installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
-  steam: 'Via Steam', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  steam: 'Via Steam', missing: 'À installer', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  external: 'À part',
 };
 
 function renderLauncherGames() {
   const box = $('#games');
   const statusOf = (g) => state.install[g.id] || { status: 'queued', message: 'Vérification…' };
 
-  const required = state.games.filter((g) => g.autoInstall !== false);
+  const required = state.games.filter((g) => g.autoInstall !== false && g.type !== 'externe');
   const ready = required.filter((g) => statusOf(g).status === 'installed').length;
   const sum = $('#install-summary');
   sum.hidden = false;
@@ -644,7 +666,8 @@ function renderLauncherGames() {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
           + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
-      else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
       const busy = s.status === 'downloading' || s.status === 'extracting';
@@ -652,7 +675,7 @@ function renderLauncherGames() {
         <div class="game-in">
           <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
             ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
-            <div class="badges"><span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span><span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
+            <div class="badges">${typeBadge(g)}<span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
           </div>
           <div class="body">
             <div class="title">${esc(g.name)}</div>
@@ -865,18 +888,22 @@ function nextUnlock() {
   if (!t) { unlocking = false; return; }
   unlocking = true;
   const el = $('#unlock');
-  // Deux variantes : trophée (emoji + points) ou récompense (ticket d'or)
-  el.querySelector('.unlock-kicker').textContent = t.ticket ? 'RÉCOMPENSE DÉBLOQUÉE' : 'TROPHÉE DÉBLOQUÉ';
+  // Trois variantes : trophée (emoji + points), récompense (ticket d'or) ou gage reçu
+  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? 'RÉCOMPENSE DÉBLOQUÉE' : 'TROPHÉE DÉBLOQUÉ';
+  el.classList.toggle('gage', !!t.gage);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
   if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
   el.querySelector('.unlock-desc').textContent = t.description;
-  el.querySelector('.unlock-points').textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
+  const pts = el.querySelector('.unlock-points');
+  if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">de la part de <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
+  else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true }), 450);
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: ['#ffc83d', '#ffffff'] }), 700);
+  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : undefined;
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
 
   let timer;
   const close = () => {
@@ -886,7 +913,138 @@ function nextUnlock() {
     setTimeout(() => { el.hidden = true; nextUnlock(); }, 400);
   };
   el.addEventListener('click', close);
-  timer = setTimeout(close, 6000);
+  timer = setTimeout(close, t.gage ? 9000 : 6000);
+}
+
+// ---------- Gages ----------
+function myInflictionIds() {
+  return state.me ? state.inflictions.filter((i) => i.toId === state.me.id).map((i) => i.id) : [];
+}
+
+function renderForfeits() {
+  if (!state.me) return;
+  const balance = state.me.balance ?? state.me.points ?? 0;
+  const bal = $('#balance');
+  const shown = Number(bal.dataset.value);
+  bal.innerHTML = `Solde <b>${shown >= 0 ? shown : balance}</b> pts`;
+  if (shown >= 0 && shown !== balance) countUp(bal.querySelector('b'), shown, balance, 900);
+  bal.dataset.value = balance;
+
+  if (changed('forfeits', [state.forfeits, balance, state.profiles.length])) {
+    const others = state.profiles.length > 1;
+    $('#forfeits').innerHTML = state.forfeits.length ? state.forfeits.map((f, i) => {
+      const missing = f.cost - balance;
+      return `<div class="forfeit item ${missing > 0 ? 'poor' : ''}" style="--i:${i}" data-id="${esc(f.id)}">
+        <div class="f-icon">${esc(f.icon)}</div>
+        <div class="f-body">
+          <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost">${f.cost} PTS</span></div>
+          <div class="desc">${esc(f.description)}</div>
+          ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
+          ${missing > 0
+            ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
+            : `<button class="btn primary" data-buy ${others ? '' : 'disabled title="Personne à qui infliger un gage"'}>😈 Infliger</button>`}
+        </div>
+      </div>`;
+    }).join('') : '<div class="empty item">Pas de gage en boutique pour l\'instant.</div>';
+  }
+
+  const list = [...state.inflictions].reverse().slice(0, 40);
+  const who = (id) => state.profiles.find((p) => p.id === id);
+  if (!changed('inflictions', [list, state.profiles.map((p) => [p.id, p.name, p.avatar]), state.me.id])) return;
+  $('#inflictions').innerHTML = list.length ? list.map((inf, i) => {
+    const from = who(inf.fromId), to = who(inf.toId);
+    const mine = inf.toId === state.me.id;
+    return `<div class="infliction item ${mine ? 'mine' : ''} ${inf.done ? 'done' : ''}" style="--i:${i}">
+      <img class="avatar sm" src="${esc(avatarUrl(from))}" alt="" title="${esc(from?.name || '?')}">
+      <span class="arrow">➜</span>
+      <img class="avatar sm" src="${esc(avatarUrl(to))}" alt="" title="${esc(to?.name || '?')}">
+      <div class="grow"><b>${esc(from?.name || '?')}</b> inflige <span class="f-name">${esc(inf.icon)} ${esc(inf.name)}</span> à <b>${mine ? 'TOI' : esc(to?.name || '?')}</b>
+        <div class="when">${timeAgo(inf.at)}</div></div>
+      <span class="state">${inf.done ? '✔ Fait' : 'À faire'}</span>
+    </div>`;
+  }).join('') : '<div class="empty item">Aucun gage infligé… pour l\'instant.</div>';
+}
+
+function timeAgo(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `il y a ${h} h` : new Date(iso).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+}
+
+// Fenêtre de choix de la victime
+let picking = null;
+$('#forfeits').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-buy]');
+  if (!btn) return;
+  const f = state.forfeits.find((x) => x.id === btn.closest('.forfeit').dataset.id);
+  picking = { forfeit: f, target: null };
+  $('#pick-title').textContent = `${f.icon} ${f.name}`;
+  $('#pick-desc').textContent = f.description;
+  $('#pick-error').textContent = '';
+  $('#pick-ok').disabled = true;
+  $('#pick-ok').textContent = `Infliger · −${f.cost} pts`;
+  const others = [...state.profiles].filter((p) => p.id !== state.me.id).sort((a, b) => a.name.localeCompare(b.name));
+  $('#pick-list').innerHTML = others.map((p, i) => {
+    const immune = f.notForOrga && p.orga; // certains gages ne peuvent pas viser un orga
+    return `<button type="button" data-id="${esc(p.id)}" style="--i:${i}" ${immune ? 'disabled title="Les orgas sont épargnés par ce gage"' : ''}>
+      <img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span>${immune ? '<em>ORGA</em>' : ''}</button>`;
+  }).join('');
+  $('#pick').classList.remove('closing');
+  $('#pick').hidden = false;
+});
+
+function closePick() {
+  picking = null;
+  $('#pick').classList.add('closing');
+  setTimeout(() => { $('#pick').hidden = true; }, REDUCED ? 0 : 300);
+}
+
+$('#pick-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-id]');
+  if (!btn || !picking) return;
+  picking.target = btn.dataset.id;
+  for (const b of $$('#pick-list button')) b.classList.toggle('selected', b === btn);
+  $('#pick-ok').disabled = false;
+  replay(btn, 'chosen');
+});
+
+$('#pick-cancel').addEventListener('click', closePick);
+$('#pick').addEventListener('click', (e) => { if (e.target === $('#pick')) closePick(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#pick').hidden) closePick(); });
+
+$('#pick-ok').addEventListener('click', async (e) => {
+  if (!picking || !picking.target) return;
+  const { forfeit, target } = picking;
+  const btn = $('#pick-ok');
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/forfeits/${forfeit.id}/buy`, { fromId: state.me.id, toId: target });
+    const victim = state.profiles.find((p) => p.id === target);
+    const r = btn.getBoundingClientRect();
+    fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 90, power: 10, colors: ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] });
+    closePick();
+    toast(`😈 <b>${esc(forfeit.name)}</b> infligé à <b>${esc(victim?.name || '?')}</b> ! Il va le recevoir sur son écran.`);
+    refresh();
+  } catch (err) {
+    $('#pick-error').textContent = err.message;
+    replay($('#pick-error'), 'bump');
+    btn.disabled = false;
+  }
+});
+
+// Animation plein écran quand on reçoit un gage
+function checkNewForfeits() {
+  if (!state.me) return;
+  const seen = store.get('seenForfeits', []);
+  const fresh = state.inflictions.filter((i) => i.toId === state.me.id && !seen.includes(i.id));
+  if (!fresh.length) return;
+  store.set('seenForfeits', myInflictionIds());
+  for (const inf of fresh) {
+    unlockQueue.push({ gage: true, icon: inf.icon, name: inf.name, description: inf.description, from: state.profiles.find((p) => p.id === inf.fromId) });
+  }
+  if (!unlocking) nextUnlock();
 }
 
 renderGames();
