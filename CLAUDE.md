@@ -12,6 +12,9 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
   web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
+    arcade.js/.css  arcade secrète (Démineur, Blocs néon, Crypte) : 6 clics sur l'église puis 7 sur « LAN STDID »
+                    (barre du haut) → « 6 7 » plein écran, puis bouton Arcade dans l'onglet Jeux
+                    son : web/sons/six-seven.mp3 s'il existe, sinon voix de synthèse + klaxon (Web Audio)
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
@@ -118,3 +121,28 @@ Thème « HUD esport » **violet foncé**, beaucoup de motion design.
   Se lance par l'onglet Actions (« Run workflow » + version, crée le tag lui-même) ou en poussant
   un tag `vX.Y.Z`. Les sessions Claude cloud ne peuvent pas pousser de tag (403) : utiliser
   « Run workflow ». Ne pas committer de .exe.
+
+## Travailler à deux
+
+Deux personnes (et leurs sessions Claude) modifient le projet en même temps, sur des sujets
+différents. Pour ne pas se gêner :
+
+- **Une branche par tâche**, jamais de commit direct sur `main`. Une PR = une fonctionnalité,
+  petite et fusionnée vite (une branche qui traîne s'éloigne de ce que fait l'autre).
+- **Partir d'un `main` à jour** : au début d'une tâche, `git fetch origin main` puis travailler
+  depuis `origin/main` (ou le fusionner dans la branche si elle existe déjà).
+- **Avant d'ouvrir ou de fusionner une PR** : refaire `git fetch origin main && git merge origin/main`
+  dans la branche, régler les conflits éventuels, puis **retester** le site (`npm start`, recharger
+  la page, vérifier que la console n'a pas d'erreur). Une fusion sans conflit peut quand même casser
+  le code si les deux changements ne vont pas ensemble.
+- **Conflit** : ne jamais écraser le travail de l'autre. Garder les deux changements quand c'est
+  possible ; en cas de doute, demander à l'utilisateur au lieu de choisir à sa place.
+- **Fichiers à risque** (touchés par presque toutes les tâches) : `server/web/app.js`,
+  `server/web/style.css`, `server/server.js`, `server/public/index.html`. Y faire des modifs
+  ciblées, sans reformater ni déplacer du code qui ne concerne pas la tâche.
+- **Ne pas renommer ni changer le fonctionnement** d'une fonction, d'une route `/api/...`, d'une
+  variable CSS ou de la structure de `data/db.json` sans le signaler dans la PR : l'autre peut
+  s'en servir dans son travail en cours. Pour `db.json`, prévoir que les anciennes données
+  (champs absents) continuent de marcher.
+- Ne jamais forcer un push (`--force`) ni réécrire l'historique d'une branche qui n'est pas la sienne.
+- Tester sur un port à soi (ex. 8799, voir « Lancer / tester ») si on partage le même PC.

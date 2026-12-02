@@ -20,3 +20,6 @@ server/games/*
 *.log
 .DS_Store
 Thumbs.db
+
+# Sorties de graphify (graphe de connaissances, régénérable)
+graphify-out/

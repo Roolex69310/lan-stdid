@@ -1,0 +1,144 @@
+/* =========================================================
+   Arcade secrète (arcade.js) — même thème HUD esport que le site
+   ========================================================= */
+body.arcade-open { overflow: hidden; }
+
+#arcade { position: fixed; inset: 0; z-index: 72; display: grid; place-items: center; padding: 16px; overflow: auto;
+  background: radial-gradient(circle at 50% 30%, rgba(60, 20, 110, .55), rgba(6, 3, 12, .92) 70%);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fade-in .3s ease-out both; }
+#arcade.closing { animation: fade-out .3s ease-in both; }
+
+.arcade-panel { width: min(980px, 100%); padding: 22px 26px 20px; display: flex; flex-direction: column; gap: 16px; }
+.arcade-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.arcade-head .kicker { animation: track-in .9s var(--ease-out) both; }
+.arcade-head h1 { margin-top: 4px; }
+.arcade-x { --cut: 8px; padding: 9px 14px; }
+
+/* ---------- Menu : cartes des jeux ---------- */
+.arcade-menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.arcade-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 18px 16px; text-align: left; cursor: pointer;
+  background: linear-gradient(160deg, rgba(185, 140, 255, .10), rgba(19, 10, 34, .9) 55%); border: 1px solid var(--line); color: var(--text);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  transition: transform .25s var(--ease-out), border-color .2s, box-shadow .25s; }
+.arcade-card:hover, .arcade-card:focus-visible { transform: translateY(-4px); border-color: var(--pink); outline: none;
+  box-shadow: inset 0 0 0 1px var(--pink), 0 10px 40px rgba(255, 79, 216, .18); }
+.arcade-menu.entering .arcade-card { animation: rise .6s var(--ease-out) backwards; animation-delay: calc(120ms + var(--i, 0) * 80ms); }
+.arcade-icon { width: 58px; height: 58px; margin-bottom: 4px; filter: drop-shadow(0 0 8px rgba(185, 140, 255, .7)); }
+.arcade-icon svg { width: 100%; height: 100%; overflow: visible; }
+.arcade-icon path, .arcade-icon circle { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.arcade-icon .a-ln { stroke: var(--violet); }
+.arcade-icon .a-pk { stroke: var(--pink); }
+.arcade-icon .a-lm { stroke: var(--lime); }
+.arcade-icon .a-gd { stroke: var(--gold); fill: rgba(255, 200, 61, .25); }
+.arcade-card:hover .arcade-icon { animation: arcade-wiggle .5s var(--ease-pop); }
+.arcade-card-name { font: 700 22px var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.arcade-card-tag { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.arcade-card-best { margin-top: auto; padding-top: 8px; font: 600 11px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+@keyframes arcade-wiggle { 30% { transform: rotate(-8deg) scale(1.08); } 60% { transform: rotate(6deg); } }
+
+/* ---------- Jeu ---------- */
+.arcade-game { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.arcade-hud { width: 100%; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; }
+.arcade-hud .btn { --cut: 8px; padding: 8px 14px; font-size: 12px; }
+.arcade-name { font: 700 20px var(--display); text-transform: uppercase; letter-spacing: .06em;
+  background: linear-gradient(90deg, var(--violet), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.arcade-stats { display: flex; gap: 18px; margin-left: auto; }
+.arcade-stats span { display: flex; flex-direction: column; line-height: 1.1; min-width: 48px; }
+.arcade-stats small { font: 600 10px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--violet); }
+.arcade-stats b { font: 700 20px var(--display); font-variant-numeric: tabular-nums; }
+
+.arcade-stage { position: relative; width: 100%; display: flex; justify-content: center; }
+.arcade-stage canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  box-shadow: 0 0 0 1px var(--line), 0 0 50px rgba(124, 58, 237, .25); }
+.arcade-stage.shaking { animation: shake .45s; }
+
+.arcade-msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; pointer-events: none; }
+.arcade-msg-box { pointer-events: auto; max-width: min(420px, 100%); padding: 22px 26px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  background: rgba(11, 6, 20, .9); border: 1px solid var(--line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  animation: rise .45s var(--ease-out) both; }
+.arcade-msg-box h2 { font-size: 26px; }
+.arcade-msg-box p { margin: 0; }
+.arcade-msg-box .row { justify-content: center; margin-top: 6px; }
+.arcade-msg-box .btn { --cut: 8px; padding: 10px 16px; font-size: 12px; }
+.arcade-final { display: flex; flex-direction: column; align-items: center; }
+.arcade-final small { font: 600 11px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.arcade-final b { font: 700 42px/1.1 var(--display); color: var(--lime); text-shadow: 0 0 20px rgba(182, 255, 59, .55); }
+.arcade-record { font: 700 13px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); text-shadow: 0 0 14px rgba(255, 200, 61, .7);
+  animation: pop-in .6s .2s var(--ease-pop) both; }
+
+.arcade-help { margin: 0; max-width: 640px; text-align: center; font-size: 13px; color: var(--muted); }
+.arcade-help b { color: var(--text); font-weight: 600; }
+
+/* Boutons tactiles (téléphone) */
+.arcade-pad { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; touch-action: none; user-select: none; -webkit-user-select: none; }
+.arcade-pad .btn { --cut: 8px; min-width: 58px; min-height: 52px; font-size: 22px; padding: 6px 12px; }
+.arcade-pad .btn.wide { font-size: 13px; padding: 6px 20px; }
+.arcade-pad .btn.on { background: rgba(255, 79, 216, .2); box-shadow: inset 0 0 0 1px var(--pink); color: var(--pink); }
+.arcade-pad:has(.pad-up) { display: grid; grid-template-columns: repeat(3, 62px); grid-template-areas: ". up ." "left down right"; gap: 8px; }
+.arcade-pad .pad-up { grid-area: up; } .arcade-pad .pad-left { grid-area: left; }
+.arcade-pad .pad-down { grid-area: down; } .arcade-pad .pad-right { grid-area: right; }
+
+/* Code secret : petits retours visuels sur l'église et sur « LAN STDID » */
+.topbar .brand .mark, .topbar .brand .logo { cursor: default; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.mark .bell.arcade-ding { animation: ring .18s ease-in-out 2 alternate; }
+.logo.arcade-tap { animation: arcade-tap .2s var(--ease-out); }
+@keyframes arcade-tap { 50% { transform: scale(.94); } }
+
+/* Bouton Arcade dans l'onglet Jeux (une fois débloqué) */
+.tab-head .arcade-open-btn { align-self: center; margin-right: auto; }
+.arcade-open-btn.arcade-new { animation: pop-in .7s var(--ease-pop) both, arcade-glow 1s .7s ease-in-out 4, shift 5s ease-in-out infinite alternate; }
+@keyframes arcade-glow { 50% { box-shadow: 0 0 34px rgba(255, 79, 216, .9); filter: brightness(1.3); } }
+
+/* ---------- Le gros « 6 7 » ---------- */
+#sixseven { position: fixed; inset: 0; z-index: 86; display: grid; place-items: center; overflow: hidden; cursor: pointer; padding: 16px;
+  background: radial-gradient(circle, rgba(110, 10, 90, .85), rgba(9, 4, 18, .95) 65%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: fade-in .3s ease-out both; }
+#sixseven.closing { animation: fade-out .4s ease-in both; }
+.ss-rays { position: absolute; width: 170vmax; height: 170vmax; left: 50%; top: 50%; margin: -85vmax 0 0 -85vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 79, 216, .2) 0 6deg, transparent 6deg 12deg, rgba(185, 140, 255, .16) 12deg 18deg, transparent 18deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 50%); mask-image: radial-gradient(circle, #000 0, transparent 50%);
+  animation: spin 18s linear infinite, fade-in 1s ease-out; }
+.ss-card { position: relative; text-align: center; max-width: 640px; animation: shake .45s .62s both; }
+.ss-card::before { content: ""; position: absolute; left: 50%; top: 38%; width: 40px; height: 40px; margin: -20px; border-radius: 50%;
+  border: 3px solid var(--pink); opacity: 0; animation: ss-wave .9s .6s ease-out both; }
+@keyframes ss-wave { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(18); } }
+.ss-digits { display: flex; justify-content: center; align-items: flex-end; gap: clamp(16px, 6vw, 80px); margin-bottom: 10px; }
+.ss-side { display: flex; flex-direction: column; align-items: center; }
+.ss-side b { display: block; position: relative; z-index: 1; font: 700 clamp(120px, 27vw, 260px)/.9 var(--display);
+  background: linear-gradient(180deg, #fff 8%, var(--violet) 48%, var(--pink) 92%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 28px rgba(255, 79, 216, .75)) drop-shadow(0 6px 0 rgba(60, 10, 90, .9)); }
+/* Main paume vers le haut, doigts vers l'extérieur ; celle de droite est la même en miroir */
+.ss-hand { display: block; position: relative; width: clamp(150px, 30vw, 290px); margin-top: calc(-.25 * clamp(150px, 30vw, 290px)); overflow: visible; filter: drop-shadow(0 0 16px rgba(255, 79, 216, .7)); }
+.ss-6 .ss-hand { left: 18%; }
+.ss-7 .ss-hand { left: -18%; transform: scaleX(-1); }
+.ss-palm { fill: url(#ss-skin); stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.ss-fold { fill: none; stroke: rgba(120, 20, 120, .55); stroke-width: 2.5; stroke-linecap: round; }
+.ss-sleeve { fill: var(--bg-2); stroke: var(--violet); stroke-width: 3; }
+#sixseven.run .ss-6 { animation: ss-drop .55s .2s var(--ease-pop) both, ss-weigh .9s 1.1s ease-in-out infinite; }
+#sixseven.run .ss-7 { animation: ss-drop .55s .5s var(--ease-pop) both, ss-weigh .9s 1.55s ease-in-out infinite; }
+@keyframes ss-drop { 0% { opacity: 0; transform: translateY(-110vh) rotate(-25deg) scale(1.5); } 70% { opacity: 1; transform: translateY(4%) scale(.95, 1.06); } 100% { transform: none; } }
+/* Les deux mains montent et descendent chacune leur tour, comme une balance : le geste « six seven » */
+@keyframes ss-weigh { 0%, 100% { transform: translateY(8%) rotate(3deg); } 50% { transform: translateY(-14%) rotate(-4deg); } }
+.ss-kicker { margin-top: 10px; font: 700 clamp(16px, 3.4vw, 24px) var(--display); color: var(--gold); letter-spacing: .5em; text-shadow: 0 0 18px rgba(255, 200, 61, .8);
+  animation: track-in .9s 1s var(--ease-out) both; }
+.ss-desc { margin-top: 10px; color: var(--text); animation: rise .6s 1.3s var(--ease-out) both; }
+.ss-hint { margin-top: 24px; font: 600 11px var(--display); letter-spacing: .3em; text-transform: uppercase; color: var(--muted); animation: fade-in .5s 1.8s both, blink 1.6s 2.3s steps(2) infinite; }
+
+@media (max-width: 760px) {
+  #arcade { padding: 10px; place-items: start center; }
+  .arcade-panel { padding: 18px 14px 16px; gap: 12px; }
+  .arcade-menu { grid-template-columns: 1fr; }
+  .arcade-card { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+  .arcade-icon { width: 44px; height: 44px; margin: 0; }
+  .arcade-card-tag { flex-basis: 100%; }
+  .arcade-hud { gap: 8px 12px; }
+  .arcade-name { font-size: 16px; }
+  .arcade-stats { gap: 12px; }
+  .arcade-stats b { font-size: 17px; }
+  .arcade-hud [data-act="menu"] { order: -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-card:hover .arcade-icon, .arcade-stage.shaking { animation: none; }
+}
