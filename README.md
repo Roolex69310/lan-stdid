@@ -124,6 +124,10 @@ ne peuvent pas leur être infligés.
 listés dans le champ `process` de `games.json` (et l'exe des jeux LAN). Sans le launcher ouvert, rien ne se passe.
 Si un jeu n'est pas fermé, vérifie le nom de son programme dans le Gestionnaire des tâches (onglet Détails).
 
+**Gage « QWERTY surprise »** (40 pts) : le launcher de la victime passe son clavier en QWERTY pendant 5 minutes,
+puis remet sa disposition d'origine (même si le launcher est fermé entre-temps). Efficace dans les jeux qui lisent
+les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discord). La victime peut annuler avec Win+Espace.
+
 ### Points et trophées d'un joueur
 
 Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une
