@@ -20,9 +20,10 @@ const GAMES_DIR = path.join(ROOT, 'games');
 const COVERS_DIR = path.join(GAMES_DIR, 'covers');
 const DATA_DIR = path.join(ROOT, 'data');
 const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
+const WALLPAPER_DIR = path.join(DATA_DIR, 'wallpapers'); // images du gage « Fond d'écran piégé »
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-for (const dir of [COVERS_DIR, AVATAR_DIR]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [COVERS_DIR, AVATAR_DIR, WALLPAPER_DIR]) fs.mkdirSync(dir, { recursive: true });
 
 // ---------- Mini base de données JSON ----------
 let db;
@@ -42,6 +43,10 @@ const DEFAULT_REWARDS = [
       "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.",
       "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.",
     ] },
+  // effect : ticket qui agit tout seul (pas besoin de le présenter à l'orga)
+  { name: 'Double XP', description: "Ton XP compte double pendant 1 h, dès l'achat.", cost: 70, effect: 'double-xp' },
+  { name: 'Uno Reverse', description: "Le prochain gage qu'on t'inflige repart direct chez celui qui l'a envoyé.", cost: 100, effect: 'reverse' },
+  { name: 'Bouclier', description: "Bloque le prochain gage qu'on t'inflige. L'envoyeur perd ses points.", cost: 60, effect: 'shield' },
 ];
 // Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
 if (!db.seededRewards) db.seededRewards = db.rewards ? [DEFAULT_REWARDS[0].name] : [];
@@ -65,6 +70,12 @@ for (const { previous = [], ...r } of DEFAULT_REWARDS) {
   const old = db.rewards.find((x) => x.name === r.name && previous.includes(x.description));
   if (old) { old.description = r.description; rewardsChanged = true; }
 }
+// Le Bouclier remplace l'ancien ticket « immunité » (retiré de la vente une seule fois ; les achats restent)
+if (!db.immunityReplaced) {
+  db.rewards = db.rewards.filter((r) => !/immunit/i.test(r.name));
+  db.immunityReplaced = true;
+  rewardsChanged = true;
+}
 if (rewardsChanged) saveDb();
 // Gages : achetés avec des points et infligés à un autre joueur.
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
@@ -87,6 +98,9 @@ const DEFAULT_FORFEITS = [
   // action « close-game » : le launcher de la victime ferme son jeu après un compte à rebours
   { icon: '💥', name: 'Alt+F4', description: 'Ton jeu se ferme tout seul dans 5 secondes. Sauvegarde vite !', cost: 50, action: 'close-game' },
   { icon: '💨', name: 'Clic clic pan pan', description: 'Pendant 2 minutes, chaque clic de souris lâche un prout dans tes oreilles. Discrétion zéro.', cost: 35, action: 'fart-clicks' },
+  { icon: '🖼️', name: "Fond d'écran piégé", description: "Ton fond d'écran Windows devient l'image choisie par ton bourreau pendant 1 h.", cost: 45, action: 'wallpaper', input: 'image' },
+  { icon: '📢', name: 'Message en pleine face', description: "Ton bourreau t'envoie un message qui s'affiche en énorme sur ton écran.", cost: 25, action: 'message', input: 'message' },
+  { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
@@ -105,6 +119,12 @@ for (const { previous = [], ...f } of DEFAULT_FORFEITS) {
 }
 if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
+// Happy hour : l'orga la lance depuis l'admin, tous les gages sont moins chers pendant quelques minutes
+const HAPPY = { discount: 0.2, minutes: 10 };
+if (!db.happyHour) db.happyHour = { until: 0, startedAt: 0 };
+const happyActive = () => Date.now() < db.happyHour.until;
+const priceOf = (f) => (happyActive() ? Math.ceil(f.cost * (1 - HAPPY.discount)) : f.cost);
+const happyState = () => ({ active: happyActive(), until: db.happyHour.until, startedAt: db.happyHour.startedAt, discount: HAPPY.discount });
 // Bonus / malus de points donnés à la main par l'orga (avec une raison)
 if (!db.adjustments) db.adjustments = [];
 // XP : temps de jeu envoyé par le launcher (1 XP par minute de jeu active)
@@ -217,7 +237,16 @@ function publicProfile(p) {
     ...p, points, balance: points, earned, spent, bonus, trophyIds: awards.map((a) => a.trophyId),
     xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
     nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,
+    // Tickets à effet en cours : double XP (jusqu'à quand), boucliers et Uno Reverse en réserve
+    doubleXpUntil: play.doubleUntil > Date.now() ? play.doubleUntil : 0,
+    shields: activeCharges(p.id, 'shield').length,
+    reverses: activeCharges(p.id, 'reverse').length,
   };
+}
+
+// Tickets « Bouclier » / « Uno Reverse » achetés et pas encore déclenchés
+function activeCharges(profileId, effect) {
+  return db.ticketPurchases.filter((u) => u.profileId === profileId && u.effect === effect && !u.used && !u.refunded);
 }
 
 function findProfile(id) {
@@ -226,12 +255,83 @@ function findProfile(id) {
   return p;
 }
 
+// ---------- Trophées automatiques ----------
+// Décernés tout seuls dès que la condition est remplie (vérifié après chaque événement + chaque minute).
+// first : un seul gagnant pour toute la LAN.
+const DEFAULT_TROPHIES = [
+  { icon: '🩸', name: 'Premier sang', description: 'Infliger le tout premier gage de la LAN.', points: 15, auto: 'first-gage' },
+  { icon: '🥇', name: 'Premier niveau 5', description: 'Être le premier à atteindre le niveau 5.', points: 20, auto: 'first-level-5' },
+  { icon: '🕹️', name: 'Accro', description: 'Cumuler 10 h de jeu.', points: 25, auto: 'playtime-10h' },
+  { icon: '🦉', name: 'Nuit blanche', description: 'Jouer 30 min entre 3 h et 6 h du matin.', points: 20, auto: 'night-owl' },
+  { icon: '😈', name: 'Bourreau', description: 'Infliger 5 gages.', points: 15, auto: 'gages-given-5' },
+  { icon: '🎯', name: 'Souffre-douleur', description: 'Recevoir 5 gages.', points: 15, auto: 'gages-received-5' },
+  { icon: '🛒', name: 'Client fidèle', description: "Acheter 3 tickets d'or.", points: 10, auto: 'tickets-3' },
+];
+
+function stats(p) {
+  const play = db.playtime[p.id] || {};
+  return {
+    level: levelInfo(play.xp || 0).level,
+    minutes: play.minutes || 0,
+    night: play.nightMinutes || 0,
+    given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy).length,
+    received: db.inflictions.filter((i) => i.toId === p.id && !i.blocked).length,
+    tickets: db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).length,
+  };
+}
+
+const AUTO_RULES = {
+  'first-gage': { first: true, test: (s) => s.given >= 1 },
+  'first-level-5': { first: true, test: (s) => s.level >= 5 },
+  'playtime-10h': { test: (s) => s.minutes >= 600 },
+  'night-owl': { test: (s) => s.night >= 30 },
+  'gages-given-5': { test: (s) => s.given >= 5 },
+  'gages-received-5': { test: (s) => s.received >= 5 },
+  'tickets-3': { test: (s) => s.tickets >= 3 },
+};
+
+if (!db.trophies) db.trophies = [];
+if (!db.awards) db.awards = [];
+if (!db.autoSkip) db.autoSkip = [];
+if (!db.seededTrophies) db.seededTrophies = [];
+{
+  const fresh = DEFAULT_TROPHIES.filter((t) => !db.seededTrophies.includes(t.auto));
+  for (const t of fresh) {
+    db.trophies.push({ id: crypto.randomBytes(8).toString('hex'), category: 'auto', game: '', ...t });
+    db.seededTrophies.push(t.auto);
+  }
+  if (fresh.length) saveDb();
+}
+
+function checkAutoTrophies() {
+  let changed = false;
+  for (const t of db.trophies) {
+    const rule = t.auto && AUTO_RULES[t.auto];
+    if (!rule) continue;
+    const holders = db.awards.filter((a) => a.trophyId === t.id);
+    if (rule.first && holders.length) continue;
+    for (const p of db.profiles) {
+      if (holders.some((a) => a.profileId === p.id)) continue;
+      if (db.autoSkip.some((x) => x.trophyId === t.id && x.profileId === p.id)) continue;
+      if (!rule.test(stats(p))) continue;
+      db.awards.push({ id: newId(), trophyId: t.id, profileId: p.id, note: 'automatique', at: new Date().toISOString() });
+      console.log(`🏆 ${p.name} débloque « ${t.name} » (automatique)`);
+      changed = true;
+      if (rule.first) break;
+    }
+  }
+  if (changed) saveDb();
+}
+checkAutoTrophies();
+setInterval(checkAutoTrophies, 60000);
+
 // ---------- Serveur HTTP ----------
 const app = express();
 app.use(express.json({ limit: '3mb' }));
 
 app.use('/covers', express.static(COVERS_DIR));
 app.use('/avatars', express.static(AVATAR_DIR));
+app.use('/wallpapers', express.static(WALLPAPER_DIR));
 app.use('/admin', express.static(path.join(ROOT, 'public')));
 app.use('/', express.static(path.join(ROOT, 'web')));
 
@@ -301,7 +401,7 @@ app.post('/api/trophies', requireAdmin, (req, res) => {
     description: String(description),
     icon: String(icon || '🏆'),
     points: Number(points) || 0,
-    category: category === 'irl' ? 'irl' : 'jeu',
+    category: ['irl', 'auto'].includes(category) ? category : 'jeu',
     game: String(game),
   };
   db.trophies.push(trophy);
@@ -332,6 +432,10 @@ app.post('/api/awards', requireAdmin, (req, res) => {
 });
 
 app.delete('/api/awards/:id', requireAdmin, (req, res) => {
+  const award = db.awards.find((a) => a.id === req.params.id);
+  const trophy = award && db.trophies.find((t) => t.id === award.trophyId);
+  // Trophée automatique retiré par l'orga : il ne sera pas redonné tout seul à ce joueur
+  if (trophy && trophy.auto) db.autoSkip.push({ trophyId: trophy.id, profileId: award.profileId });
   db.awards = db.awards.filter((a) => a.id !== req.params.id);
   saveDb();
   res.json({ ok: true });
@@ -347,10 +451,13 @@ app.post('/api/xp/tick', (req, res) => {
   const now = Date.now();
   if (now - play.lastTick < XP.tickMinMs) return res.status(429).json({ error: 'Trop tôt' });
   play.lastTick = now;
-  play.xp += XP.perTick;
+  play.xp += XP.perTick * (play.doubleUntil > now ? 2 : 1); // ticket « Double XP »
   play.minutes += 1;
+  const hour = new Date(now).getHours();
+  if (hour >= 3 && hour < 6) play.nightMinutes = (play.nightMinutes || 0) + 1; // trophée « Nuit blanche »
   if (game) play.games[game.id] = (play.games[game.id] || 0) + 1;
   saveDb();
+  checkAutoTrophies();
   const { level, xp, levelPoints: pts } = publicProfile(profile);
   res.json({ xp, level, levelPoints: pts });
 });
@@ -365,6 +472,7 @@ app.post('/api/admin/xp', requireAdmin, (req, res) => {
   const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
   play.xp = Math.max(0, play.xp + delta);
   saveDb();
+  checkAutoTrophies();
   console.log(`✨ ${profile.name} : ${delta > 0 ? '+' : ''}${delta} XP (total ${play.xp})`);
   res.json(publicProfile(profile));
 });
@@ -424,8 +532,16 @@ app.post('/api/rewards/:id/buy', (req, res) => {
     id: newId(), rewardId: reward.id, name: reward.name, cost: reward.cost,
     profileId: profile.id, used: false, refunded: false, at: new Date().toISOString(),
   };
+  if (reward.effect) purchase.effect = reward.effect;
+  // Double XP : appliqué tout de suite (1 h, cumulable) ; Bouclier / Uno Reverse : en réserve jusqu'au prochain gage
+  if (reward.effect === 'double-xp') {
+    const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
+    play.doubleUntil = Math.max(Date.now(), play.doubleUntil || 0) + 60 * 60000;
+    purchase.used = true;
+  }
   db.ticketPurchases.push(purchase);
   saveDb();
+  checkAutoTrophies();
   console.log(`🎫 ${profile.name} achète « ${reward.name} »`);
   res.status(201).json({ purchase, points: points - reward.cost });
 });
@@ -443,7 +559,30 @@ app.post('/api/ticket-purchases/:id', requireAdmin, (req, res) => {
 // ---------- Gages ----------
 // Un joueur dépense ses points (retirés de son score) pour infliger un gage à un autre joueur.
 // Le gage est copié dans l'achat : il reste affiché même si l'orga le retire ensuite de la boutique.
-app.get('/api/forfeits', (req, res) => res.json({ forfeits: db.forfeits, inflictions: db.inflictions }));
+app.get('/api/forfeits', (req, res) => res.json({
+  forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+}));
+
+app.get('/api/happy-hour', (req, res) => res.json(happyState()));
+
+app.post('/api/admin/happy-hour', requireAdmin, (req, res) => {
+  const now = Date.now();
+  db.happyHour = req.body.start === false ? { until: 0, startedAt: 0 } : { until: now + HAPPY.minutes * 60000, startedAt: now };
+  saveDb();
+  console.log(req.body.start === false ? '🍻 Happy hour arrêtée' : `🍻 Happy hour : gages à -${HAPPY.discount * 100} % pendant ${HAPPY.minutes} min`);
+  res.json(happyState());
+});
+
+// Image du gage « Fond d'écran piégé » (envoyée par l'acheteur, déjà réduite par le site)
+function saveWallpaper(id, dataUrl) {
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(dataUrl || '');
+  if (!m) throw new HttpError(400, "Choisis une image pour le fond d'écran (png, jpg ou webp)");
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 4 * 1024 * 1024) throw new HttpError(400, 'Image trop lourde (4 Mo max)');
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  fs.writeFileSync(path.join(WALLPAPER_DIR, `${id}.${ext}`), buf);
+  return `/wallpapers/${id}.${ext}`;
+}
 
 app.post('/api/forfeits', requireAdmin, (req, res) => {
   const { name, description = '', icon = '😈' } = req.body;
@@ -470,16 +609,42 @@ app.post('/api/forfeits/:id/buy', (req, res) => {
   if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
   if (forfeit.notForOrga && to.orga) throw new HttpError(400, `Ce gage ne peut pas être infligé à un orga (${to.name})`);
   const { points: balance } = publicProfile(from);
-  if (balance < forfeit.cost) throw new HttpError(409, `Pas assez de points : il te manque ${forfeit.cost - balance} pts`);
+  const cost = priceOf(forfeit); // -20 % pendant la happy hour
+  if (balance < cost) throw new HttpError(409, `Pas assez de points : il te manque ${cost - balance} pts`);
   const infliction = {
     id: newId(), forfeitId: forfeit.id, icon: forfeit.icon, name: forfeit.name, description: forfeit.description,
-    cost: forfeit.cost, fromId: from.id, toId: to.id, done: false, at: new Date().toISOString(),
+    cost, fromId: from.id, toId: to.id, done: false, at: new Date().toISOString(),
   };
   if (forfeit.action) infliction.action = forfeit.action;
+  if (forfeit.input === 'message') {
+    const message = String(req.body.message || '').trim().slice(0, 140);
+    if (!message) throw new HttpError(400, 'Écris le message à envoyer');
+    infliction.message = message;
+  }
+  if (forfeit.input === 'image') infliction.image = saveWallpaper(infliction.id, req.body.image);
+
+  // Protections de la cible : Uno Reverse (le gage repart chez l'envoyeur), sinon Bouclier (gage bloqué).
+  // L'envoyeur paie dans tous les cas.
+  let outcome = 'ok';
+  const reverse = activeCharges(to.id, 'reverse')[0];
+  const shield = activeCharges(to.id, 'shield')[0];
+  if (reverse && !(forfeit.notForOrga && from.orga)) {
+    reverse.used = true;
+    infliction.toId = from.id;
+    infliction.reversedBy = to.id;
+    outcome = 'reversed';
+    const senderShield = activeCharges(from.id, 'shield')[0]; // l'envoyeur peut encore se protéger avec un bouclier
+    if (senderShield) { senderShield.used = true; infliction.blocked = true; outcome = 'reversed-blocked'; }
+  } else if (shield) {
+    shield.used = true;
+    infliction.blocked = true;
+    outcome = 'blocked';
+  }
   db.inflictions.push(infliction);
   saveDb();
-  console.log(`😈 ${from.name} inflige « ${forfeit.name} » à ${to.name}`);
-  res.status(201).json({ infliction, balance: balance - forfeit.cost });
+  checkAutoTrophies();
+  console.log(`😈 ${from.name} inflige « ${forfeit.name} » à ${to.name}${outcome === 'ok' ? '' : ` (${outcome})`}`);
+  res.status(201).json({ infliction, outcome, balance: balance - cost });
 });
 
 // L'orga valide un gage accompli (ou le remet à faire)

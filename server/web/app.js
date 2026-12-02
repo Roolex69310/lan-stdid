@@ -436,6 +436,7 @@ function renderAll() {
   renderTrophies();
   renderRewards();
   renderForfeits();
+  renderHappy();
   renderXp();
   $('#player-count').textContent = `· ${state.profiles.length} joueur${state.profiles.length > 1 ? 's' : ''}`;
 }
@@ -529,7 +530,7 @@ async function loadAll() {
   Object.assign(state, {
     games, profiles, trophies: t.trophies, awards: t.awards,
     rewards: rw.rewards, purchases: rw.purchases,
-    forfeits: fo.forfeits, inflictions: fo.inflictions, adjustments,
+    forfeits: fo.forfeits, inflictions: fo.inflictions, happyHour: fo.happyHour || null, adjustments,
   });
 }
 
@@ -544,6 +545,7 @@ async function refresh() {
     checkTicketChanges();
     checkNewForfeits();
     checkNewAdjustments();
+    checkHappyHour();
     checkLevelUp();
   } catch {
     $('#offline').hidden = false;
@@ -792,6 +794,7 @@ function renderRewards() {
         <div class="reward-head"><span class="name">${esc(r.name)}</span><span class="cost-chip">${r.cost} PTS</span>
           ${ready ? `<span class="reward-state ok">🎟️ ${ready > 1 ? `×${ready} ` : ''}à utiliser</span>` : ''}</div>
         <div class="desc">${esc(r.description)}</div>
+        ${r.effect ? `<div class="f-note">⚡ Agit tout seul${r.effect === 'double-xp' ? " dès l'achat" : ' au prochain gage reçu'}, pas besoin de l'orga</div>` : ''}
         ${missing > 0
           ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
           : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}
@@ -803,7 +806,12 @@ function renderRewards() {
   const mine = myTickets().reverse();
   $('#my-tickets-title').hidden = !mine.length;
   $('#my-tickets').innerHTML = mine.map((u, i) => {
-    const [cls, label] = u.refunded ? ['ok', '↩ Remboursé'] : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
+    const EFFECT = { shield: '🛡️ En réserve', reverse: '🔄 En réserve', 'double-xp': '⚡ Activé' };
+    const [cls, label] = u.refunded ? ['ok', '↩ Remboursé']
+      : u.effect === 'double-xp' ? ['done', EFFECT['double-xp']]
+        : u.effect && u.used ? ['done', '✔ Déclenché']
+          : u.effect ? ['wait', EFFECT[u.effect]]
+            : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
     return `<div class="infliction ticket-row item ${cls}" style="--i:${i}">
       <span class="t-mini">${ticketSvg('mini')}</span>
       <div class="grow"><span class="f-name">${esc(u.name)}</span> · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
@@ -903,7 +911,7 @@ function renderTrophies() {
     return `<div class="trophy item ${owned ? 'owned' : ''}" style="--i:${i}">
       <div class="icon">${esc(t.icon)}</div>
       <div class="grow">
-        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.category === 'irl' ? 'irl' : ''}">${t.category === 'irl' ? 'IRL' : 'EN JEU'}</span></div>
+        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.category}">${t.category === 'irl' ? 'IRL' : t.category === 'auto' ? 'AUTO' : 'EN JEU'}</span></div>
         <div class="desc">${esc(t.description)}</div>
         <div class="holders">${holders.map((p) => `<img class="avatar xs" title="${esc(p.name)}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>
       </div>
@@ -934,7 +942,7 @@ function nextUnlock() {
   unlocking = true;
   const el = $('#unlock');
   // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
-  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ';
+  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
   el.classList.toggle('gage', !!t.gage);
   el.classList.toggle('level', !!t.level);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
@@ -943,8 +951,9 @@ function nextUnlock() {
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
   el.querySelector('.unlock-desc').textContent = t.description;
+  el.querySelector('.unlock-desc').classList.toggle('big-msg', !!t.message); // gage « Message en pleine face »
   const pts = el.querySelector('.unlock-points');
-  if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">de la part de <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
+  if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">${esc(t.fromLabel || 'de la part de')} <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
   else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
@@ -964,8 +973,9 @@ function nextUnlock() {
 }
 
 // ---------- Gages ----------
+// Gages qui me concernent : reçus, ou renvoyés par mon Uno Reverse
 function myInflictionIds() {
-  return state.me ? state.inflictions.filter((i) => i.toId === state.me.id).map((i) => i.id) : [];
+  return state.me ? state.inflictions.filter((i) => i.toId === state.me.id || i.reversedBy === state.me.id).map((i) => i.id) : [];
 }
 
 function renderForfeits() {
@@ -977,14 +987,20 @@ function renderForfeits() {
   if (shown >= 0 && shown !== balance) countUp(bal.querySelector('b'), shown, balance, 900);
   bal.dataset.value = balance;
 
+  // Boucliers / Uno Reverse en réserve : visibles seulement par leur propriétaire (les autres ne savent pas)
+  const prot = [state.me.shields ? `🛡️ Bouclier ×${state.me.shields}` : '', state.me.reverses ? `🔄 Uno Reverse ×${state.me.reverses}` : ''].filter(Boolean);
+  $('#protect').hidden = !prot.length;
+  $('#protect').innerHTML = prot.map((t) => `<span>${t}</span>`).join('');
+
   if (changed('forfeits', [state.forfeits, balance, state.profiles.length])) {
     const others = state.profiles.length > 1;
     $('#forfeits').innerHTML = state.forfeits.length ? state.forfeits.map((f, i) => {
-      const missing = f.cost - balance;
+      const price = f.price ?? f.cost;
+      const missing = price - balance;
       return `<div class="forfeit item ${missing > 0 ? 'poor' : ''}" style="--i:${i}" data-id="${esc(f.id)}">
         <div class="f-icon">${esc(f.icon)}</div>
         <div class="f-body">
-          <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost">${f.cost} PTS</span></div>
+          <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost ${price < f.cost ? 'promo' : ''}">${price < f.cost ? `<s>${f.cost}</s> ` : ''}${price} PTS</span></div>
           <div class="desc">${esc(f.description)}</div>
           ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
           ${f.action ? '<div class="f-note">💻 Marche seulement si la victime a le launcher ouvert</div>' : ''}
@@ -1002,13 +1018,14 @@ function renderForfeits() {
   $('#inflictions').innerHTML = list.length ? list.map((inf, i) => {
     const from = who(inf.fromId), to = who(inf.toId);
     const mine = inf.toId === state.me.id;
-    return `<div class="infliction item ${mine ? 'mine' : ''} ${inf.done ? 'done' : ''}" style="--i:${i}">
+    const state_ = inf.blocked ? '🛡️ Bloqué' : inf.reversedBy ? `🔄 Renvoyé par ${esc(who(inf.reversedBy)?.name || '?')}` : inf.done ? '✔ Fait' : 'À faire';
+    return `<div class="infliction item ${mine ? 'mine' : ''} ${inf.done || inf.blocked ? 'done' : ''}" style="--i:${i}">
       <img class="avatar sm" src="${esc(avatarUrl(from))}" alt="" title="${esc(from?.name || '?')}">
       <span class="arrow">➜</span>
       <img class="avatar sm" src="${esc(avatarUrl(to))}" alt="" title="${esc(to?.name || '?')}">
       <div class="grow"><b>${esc(from?.name || '?')}</b> inflige <span class="f-name">${esc(inf.icon)} ${esc(inf.name)}</span> à <b>${mine ? 'TOI' : esc(to?.name || '?')}</b>
         <div class="when">${timeAgo(inf.at)}</div></div>
-      <span class="state">${inf.done ? '✔ Fait' : 'À faire'}</span>
+      <span class="state">${state_}</span>
     </div>`;
   }).join('') : '<div class="empty item">Aucun gage infligé… pour l\'instant.</div>';
 }
@@ -1032,7 +1049,15 @@ $('#forfeits').addEventListener('click', (e) => {
   $('#pick-desc').textContent = f.description;
   $('#pick-error').textContent = '';
   $('#pick-ok').disabled = true;
-  $('#pick-ok').textContent = `Infliger · −${f.cost} pts`;
+  $('#pick-ok').textContent = `Infliger · −${f.price ?? f.cost} pts`;
+  // Gages qui demandent quelque chose à l'acheteur : un message, ou une image (fond d'écran)
+  picking.image = null;
+  $('#pick-input').innerHTML = f.input === 'message'
+    ? `<label class="pick-field"><span>Ton message (140 caractères max)</span><textarea id="pick-message" maxlength="140" rows="2" placeholder="GG EZ"></textarea><small id="pick-count">0 / 140</small></label>`
+    : f.input === 'image'
+      ? `<label class="pick-field pick-image"><span>L'image qui deviendra son fond d'écran</span>
+          <input id="pick-file" type="file" accept="image/*"><img id="pick-preview" alt="" hidden></label>`
+      : '';
   const others = [...state.profiles].filter((p) => p.id !== state.me.id).sort((a, b) => a.name.localeCompare(b.name));
   $('#pick-list').innerHTML = others.map((p, i) => {
     const immune = f.notForOrga && p.orga; // certains gages ne peuvent pas viser un orga
@@ -1058,6 +1083,37 @@ $('#pick-list').addEventListener('click', (e) => {
   replay(btn, 'chosen');
 });
 
+$('#pick-input').addEventListener('input', (e) => {
+  if (e.target.id === 'pick-message') $('#pick-count').textContent = `${e.target.value.length} / 140`;
+});
+$('#pick-input').addEventListener('change', async (e) => {
+  if (e.target.id !== 'pick-file' || !picking) return;
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    picking.image = await shrinkImage(file, 1920);
+    $('#pick-preview').src = picking.image;
+    $('#pick-preview').hidden = false;
+  } catch (err) { $('#pick-error').textContent = err.message; }
+});
+
+// Réduit une image (max 1920 px de large) en JPEG, pour un envoi léger
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 $('#pick-cancel').addEventListener('click', closePick);
 $('#pick').addEventListener('click', (e) => { if (e.target === $('#pick')) closePick(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#pick').hidden) closePick(); });
@@ -1068,12 +1124,19 @@ $('#pick-ok').addEventListener('click', async (e) => {
   const btn = $('#pick-ok');
   btn.disabled = true;
   try {
-    await api('POST', `/api/forfeits/${forfeit.id}/buy`, { fromId: state.me.id, toId: target });
+    const body = { fromId: state.me.id, toId: target };
+    if (forfeit.input === 'message') body.message = $('#pick-message').value;
+    if (forfeit.input === 'image') body.image = picking.image;
+    const { outcome } = await api('POST', `/api/forfeits/${forfeit.id}/buy`, body);
     const victim = state.profiles.find((p) => p.id === target);
+    const name = esc(victim?.name || '?');
     const r = btn.getBoundingClientRect();
     fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 90, power: 10, colors: ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] });
     closePick();
-    toast(`😈 <b>${esc(forfeit.name)}</b> infligé à <b>${esc(victim?.name || '?')}</b> ! Il va le recevoir sur son écran.`);
+    if (outcome === 'blocked') toast(`🛡️ <b>${name}</b> avait un bouclier : gage bloqué, tes points sont perdus !`, 'error');
+    else if (outcome === 'reversed') toast(`🔄 <b>UNO REVERSE !</b> ${name} te renvoie <b>${esc(forfeit.name)}</b> en pleine face.`, 'error');
+    else if (outcome === 'reversed-blocked') toast(`🔄 ${name} t'a renvoyé le gage… mais ton bouclier l'a bloqué. Ouf !`);
+    else toast(`😈 <b>${esc(forfeit.name)}</b> infligé à <b>${name}</b> ! Il va le recevoir sur son écran.`);
     refresh();
   } catch (err) {
     $('#pick-error').textContent = err.message;
@@ -1086,13 +1149,35 @@ $('#pick-ok').addEventListener('click', async (e) => {
 function checkNewForfeits() {
   if (!state.me) return;
   const seen = store.get('seenForfeits', []);
-  const fresh = state.inflictions.filter((i) => i.toId === state.me.id && !seen.includes(i.id));
+  const mineIds = myInflictionIds();
+  const fresh = state.inflictions.filter((i) => mineIds.includes(i.id) && !seen.includes(i.id));
   if (!fresh.length) return;
-  store.set('seenForfeits', myInflictionIds());
+  store.set('seenForfeits', mineIds);
+  const who = (id) => state.profiles.find((p) => p.id === id);
+  let overlay = false;
   for (const inf of fresh) {
-    unlockQueue.push({ gage: true, icon: inf.icon, name: inf.name, description: inf.description, from: state.profiles.find((p) => p.id === inf.fromId) });
+    // Mon Uno Reverse a renvoyé un gage
+    if (inf.reversedBy === state.me.id) {
+      toast(`🔄 Ton <b>Uno Reverse</b> a renvoyé <b>${esc(inf.name)}</b> à ${esc(who(inf.toId)?.name || '?')} !`);
+      continue;
+    }
+    if (inf.blocked) {
+      toast(`🛡️ Ton bouclier a bloqué <b>${esc(inf.name)}</b>${inf.reversedBy ? '' : ` de ${esc(who(inf.fromId)?.name || '?')}`} !`);
+      const r = $('#me').getBoundingClientRect();
+      fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 50, power: 7, colors: ['#9ad8ff', '#ffffff', '#b98cff'] });
+      continue;
+    }
+    unlockQueue.push({
+      gage: true, icon: inf.icon, name: inf.name,
+      description: inf.message ? `« ${inf.message} »` : inf.description,
+      message: !!inf.message,
+      kicker: inf.reversedBy ? 'UNO REVERSE !' : null,
+      from: who(inf.reversedBy || inf.fromId),
+      fromLabel: inf.reversedBy ? 'renvoyé par' : 'de la part de',
+    });
+    overlay = true;
   }
-  if (!unlocking) nextUnlock();
+  if (overlay && !unlocking) nextUnlock();
 }
 
 // ---------- Bonus / malus de points donnés par l'orga ----------
@@ -1285,7 +1370,9 @@ function fmtPlayed(min) {
 function renderXpStatus() {
   const el = $('#xp-status');
   if (!state.me) return;
-  const played = fmtPlayed(state.me.minutesPlayed);
+  let played = fmtPlayed(state.me.minutesPlayed);
+  const dbl = state.me.doubleXpUntil - Date.now();
+  if (dbl > 0) played += ` · <span class="xp-double">⚡ Double XP : ${Math.ceil(dbl / 60000)} min</span>`;
   const p = state.playing;
   el.className = 'xp-status';
   if (!LAUNCHER) el.innerHTML = `<i></i>L'XP se gagne en jouant, launcher ouvert${played}`;
@@ -1305,6 +1392,34 @@ function checkLevelUp() {
   if (seen === null || me.level <= seen) return;
   unlockQueue.push({ level: me.level, name: `Niveau ${me.level}`, description: 'Ton temps de jeu paie !', points: me.levelPoints - seenPts });
   if (!unlocking) { unlocking = true; setTimeout(nextUnlock, REDUCED ? 0 : 1500); } // après l'animation du tube
+}
+
+// ---------- Happy hour : bandeau + compte à rebours ----------
+let happyTimer = null;
+function renderHappy() {
+  const h = state.happyHour;
+  const left = h && h.active ? h.until - Date.now() : 0;
+  $('#happy').hidden = left <= 0;
+  clearInterval(happyTimer);
+  if (left <= 0) return;
+  $('#happy-discount').textContent = `−${Math.round(h.discount * 100)} %`;
+  const tick = () => {
+    const ms = h.until - Date.now();
+    if (ms <= 0) { clearInterval(happyTimer); $('#happy').hidden = true; refresh(); return; }
+    const s = Math.ceil(ms / 1000);
+    $('#happy-timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  tick();
+  happyTimer = setInterval(tick, 1000);
+}
+
+// Annonce une seule fois chaque happy hour
+function checkHappyHour() {
+  const h = state.happyHour;
+  if (!h || !h.active || store.get('seenHappy', 0) === h.startedAt) return;
+  store.set('seenHappy', h.startedAt);
+  toast(`🍻 <b>HAPPY HOUR !</b> Tous les gages à −${Math.round(h.discount * 100)} % pendant ${Math.round((h.until - h.startedAt) / 60000)} min !`);
+  fx.burst(innerWidth / 2, 120, { count: 140, power: 12, confetti: true, colors: ['#ffc83d', '#ff4fd8', '#fff3b0', '#ffffff'] });
 }
 
 renderGames();

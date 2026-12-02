@@ -16,7 +16,7 @@ function soundFiles() {
     ? path.join(process.resourcesPath, 'sounds')
     : path.join(__dirname, '..', 'assets', 'sounds');
   try {
-    return fs.readdirSync(dir).filter((f) => /\.wav$/i.test(f)).map((f) => path.join(dir, f));
+    return fs.readdirSync(dir).filter((f) => /^prout.*\.wav$/i.test(f)).map((f) => path.join(dir, f));
   } catch {
     return [];
   }

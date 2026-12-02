@@ -56,6 +56,17 @@ Choix importants :
   5 niveaux, `levelInfo()` / `levelPoints()`), points des niveaux comptés dans `earned`. Site : barre « tube
   de verre » `#xp` (canvas `xpFx` : bulles + étincelles, masque CSS en vague), overlay `#unlock.level` ;
   launcher : pop-up `theme: 'level'` (`checkLevelUp()`), état « en jeu » envoyé au site (canal `playing`).
+- **Tickets à effet** (`effect` sur la récompense, copié dans l'achat) : `double-xp` (appliqué à l'achat,
+  `playtime.doubleUntil`), `shield` / `reverse` (« charges » = achats non utilisés, `activeCharges()`) consommées
+  à l'achat d'un gage : reverse → `infliction.toId` = envoyeur + `reversedBy`, shield → `blocked: true`.
+  Le launcher ignore les gages `blocked` ; l'envoyeur paie toujours.
+- **Happy hour** : `db.happyHour` (`POST /api/admin/happy-hour`), `priceOf()` = −20 % pendant 10 min ;
+  `price` exposé dans `/api/forfeits` ; bandeau `#happy` sur le site, pop-up `theme: 'happy'` dans le launcher.
+- **Trophées automatiques** : `DEFAULT_TROPHIES` (champ `auto`, catégorie `auto`) + `AUTO_RULES` / `stats()`,
+  `checkAutoTrophies()` après chaque événement et chaque minute ; un retrait par l'orga est mémorisé (`db.autoSkip`).
+- Gages launcher en plus : `wallpaper` (`src/wallpaper.js`, image envoyée à l'achat → `data/wallpapers/`,
+  fond d'origine copié puis restauré après 1 h / à la fermeture), `message` (fenêtre plein écran
+  `renderer/message.*`, transparente et non cliquable), `ghost-notif` (`src/ghost.js`, sons `notif*.wav`).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
