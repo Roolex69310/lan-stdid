@@ -6,7 +6,7 @@
 <title>Admin — LAN STDID</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
-  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; }
+  :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; --ok:#7dff9b; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
   main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -33,6 +33,12 @@
   #login { max-width: 360px; margin: 80px auto; }
   form.reward-form { grid-template-columns: repeat(3, 1fr); }
   form.reward-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .player-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; background:#333; flex-shrink:0; }
+  .adj.plus { color: var(--ok); } .adj.minus { color: var(--danger); }
+  .holder.adj { padding-left: 10px; }
+  form.points input[name=amount] { width: 110px; }
+  button.minus { background: var(--danger); }
   .holder.used { opacity: .5; text-decoration: line-through; }
   .holder.clickable { cursor: pointer; }
   .holder.clickable:hover { outline: 1px solid var(--gold); }
@@ -43,7 +49,7 @@
 <body>
 <main>
   <div id="login" class="card">
-    <h1>Admin trophées</h1>
+    <h1>Admin LAN STDID</h1>
     <p class="muted">Mot de passe défini dans <code>server/config.json</code>.</p>
     <form id="loginForm" class="row">
       <input id="pwd" type="password" placeholder="Mot de passe" autofocus style="flex:1">
@@ -52,8 +58,8 @@
   </div>
 
   <div id="app" hidden>
-    <h1>LAN STDID — Admin trophées</h1>
-    <p class="muted">Crée des trophées (quêtes en jeu ou IRL) et décerne-les aux joueurs. Les launchers sont notifiés en direct.</p>
+    <h1>LAN STDID — Admin</h1>
+    <p class="muted">Trophées, points des joueurs, récompenses et gages. Les joueurs voient les changements en direct.</p>
     <p id="err"></p>
 
     <h2>Nouveau trophée</h2>
@@ -68,6 +74,11 @@
 
     <h2>Trophées</h2>
     <div id="trophies" class="card"><p class="muted">Aucun trophée pour l'instant.</p></div>
+
+    <h2>👥 Joueurs</h2>
+    <p class="muted">Ajoute ou retire des points (bonus / malus, avec une raison) et des trophées à chaque joueur.
+      Coche « Orga » pour les organisateurs : les gages marqués « pas pour les orgas » ne peuvent pas leur être infligés.</p>
+    <div id="players" class="card"><p class="muted">Aucun joueur pour l'instant.</p></div>
 
     <h2>🎫 Récompenses (tickets d'or)</h2>
     <p class="muted">Débloquées automatiquement dès qu'<b>une</b> des conditions est remplie (laisse 0 pour ignorer une condition).
@@ -96,10 +107,6 @@
     </form>
     <div id="forfeits" class="card" style="margin-top:12px"></div>
 
-    <h2>👑 Organisateurs</h2>
-    <p class="muted">Coche les orgas : les gages marqués « pas pour les orgas » ne peuvent pas leur être infligés.</p>
-    <div id="orgas" class="card holders"></div>
-
     <h2>Gages infligés</h2>
     <p class="muted">Valide un gage quand il a été fait. « Annuler » rembourse l'acheteur.</p>
     <div id="inflictions" class="card"></div>
@@ -126,7 +133,13 @@ async function login(p) {
     await api('POST', '/api/admin/check');
     sessionStorage.setItem('adminPwd', pwd);
     $('#login').hidden = true; $('#app').hidden = false;
-    refresh(); setInterval(refresh, 10000);
+    refresh();
+    // Rafraîchissement auto, sauf pendant que tu tapes (sinon ton texte serait effacé)
+    setInterval(() => {
+      const a = document.activeElement;
+      if (a && a.matches('input:not([type=checkbox]), select, textarea')) return;
+      refresh();
+    }, 10000);
   } catch (e) { alert(e.message); }
 }
 
@@ -135,6 +148,7 @@ async function refresh() {
     profiles = await api('GET', '/api/profiles');
     const { trophies, awards } = await api('GET', '/api/trophies');
     render(trophies, awards);
+    renderPlayers(trophies, awards, await api('GET', '/api/adjustments'));
     renderRewards(await api('GET', '/api/rewards'));
     renderForfeits(await api('GET', '/api/forfeits'));
     showErr(null);
@@ -168,6 +182,73 @@ function render(trophies, awards) {
     </div>`;
   }).join('');
 }
+
+// Fiche de chaque joueur : points, trophées, bonus/malus, case orga
+function renderPlayers(trophies, awards, adjustments) {
+  const box = $('#players');
+  if (!profiles.length) { box.innerHTML = '<p class="muted">Aucun joueur pour l\'instant.</p>'; return; }
+  const sorted = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  box.innerHTML = sorted.map((p) => {
+    const mine = awards.filter((a) => a.profileId === p.id);
+    const trophyChips = mine.map((a) => {
+      const t = trophies.find((t) => t.id === a.trophyId);
+      return t ? `<span class="holder" style="padding-left:8px">${esc(t.icon)} ${esc(t.name)} <span class="pts">${t.points}</span><button title="Retirer ce trophée" data-revoke="${a.id}">✕</button></span>` : '';
+    }).join('');
+    const adjChips = adjustments.filter((a) => a.profileId === p.id).map((a) =>
+      `<span class="holder adj" title="${new Date(a.at).toLocaleString('fr-FR')}"><b class="adj ${a.delta > 0 ? 'plus' : 'minus'}">${a.delta > 0 ? '+' : ''}${a.delta}</b>${a.reason ? ` ${esc(a.reason)}` : ''}<button title="Annuler ce bonus/malus" data-deladj="${a.id}">✕</button></span>`).join('');
+    const missing = trophies.filter((t) => !mine.some((a) => a.trophyId === t.id));
+    const img = p.avatar ? `<img class="avatar" src="${esc(p.avatar)}">` : '<span class="avatar"></span>';
+    return `<div class="trophy">
+      ${img}
+      <div class="grow">
+        <div class="player-head">
+          <strong>${esc(p.name)}</strong> <span class="pts">${p.points} pts</span>
+          <span class="tag" title="Points restants pour acheter des gages">solde ${p.balance}</span>
+          <label class="tag" style="cursor:pointer"><input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}> Orga</label>
+        </div>
+        <div class="holders">${trophyChips || '<span class="muted">Aucun trophée</span>'}</div>
+        ${adjChips ? `<div class="holders">${adjChips}</div>` : ''}
+        <form class="row points" data-points="${p.id}">
+          <input name="amount" type="number" min="1" placeholder="Points" required>
+          <input name="reason" placeholder="Raison (optionnel, visible par le joueur)" style="flex:1; min-width:160px">
+          <button name="sign" value="1">+ Ajouter</button>
+          <button name="sign" value="-1" class="minus">− Retirer</button>
+        </form>
+        ${missing.length ? `<form class="row" data-give="${p.id}">
+          <select name="trophyId" required><option value="">Donner un trophée…</option>${missing.map((t) => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)} (${t.points} pts)</option>`).join('')}</select>
+          <button>Donner</button>
+        </form>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('#players').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    if (f.dataset.points) {
+      const sign = Number(e.submitter?.value || 1);
+      await api('POST', '/api/adjustments', { profileId: f.dataset.points, delta: sign * Number(f.amount.value), reason: f.reason.value });
+    }
+    if (f.dataset.give) await api('POST', '/api/awards', { trophyId: f.trophyId.value, profileId: f.dataset.give });
+    refresh();
+  } catch (err) { showErr(err); }
+});
+
+$('#players').addEventListener('click', async (e) => {
+  const { revoke, deladj } = e.target.dataset;
+  try {
+    if (revoke && confirm('Retirer ce trophée à ce joueur ?')) { await api('DELETE', '/api/awards/' + revoke); refresh(); }
+    if (deladj && confirm('Annuler ce bonus/malus ?')) { await api('DELETE', '/api/adjustments/' + deladj); refresh(); }
+  } catch (err) { showErr(err); }
+});
+
+$('#players').addEventListener('change', async (e) => {
+  const id = e.target.dataset.orga;
+  if (!id) return;
+  try { await api('PUT', `/api/admin/profiles/${id}`, { orga: e.target.checked }); refresh(); } catch (err) { showErr(err); }
+});
 
 function renderRewards({ rewards, unlocked, used }) {
   const box = $('#rewards');
@@ -203,9 +284,6 @@ function renderForfeits({ forfeits, inflictions }) {
       <button type="button" class="danger" data-delforfeit="${f.id}">Retirer</button>
     </div>`).join('') : '<p class="muted">Aucun gage en boutique.</p>';
 
-  $('#orgas').innerHTML = profiles.length ? profiles.map((p) => `<label class="holder clickable">
-      <input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}>${esc(p.name)}</label>`).join('') : '<p class="muted">Aucun joueur.</p>';
-
   const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
   $('#inflictions').innerHTML = inflictions.length ? [...inflictions].reverse().map((i) => `<div class="trophy" style="align-items:center">
       <div class="icon">${esc(i.icon)}</div>
@@ -224,12 +302,6 @@ $('#newForfeit').addEventListener('submit', async (e) => {
   const body = Object.fromEntries(new FormData(e.target));
   try { await api('POST', '/api/forfeits', body); e.target.reset(); e.target.icon.value = '😈'; e.target.cost.value = 20; refresh(); }
   catch (err) { showErr(err); }
-});
-
-$('#orgas').addEventListener('change', async (e) => {
-  const id = e.target.dataset.orga;
-  if (!id) return;
-  try { await api('PUT', `/api/admin/profiles/${id}`, { orga: e.target.checked }); refresh(); } catch (err) { showErr(err); }
 });
 
 $('#forfeits').addEventListener('click', async (e) => {
