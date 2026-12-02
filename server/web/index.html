@@ -98,13 +98,23 @@
   <main class="content">
     <!-- Barre d'XP : tube de verre rempli de liquide vert fluo (niveau à gauche) -->
     <section id="xp" class="xp" aria-label="Expérience" hidden>
+      <!-- Filtre de distorsion « liquide » : fait onduler le reflet et les taches de lumière du gel -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="xp-wobble" x="-10%" y="-40%" width="120%" height="180%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7">
+            <animate attributeName="baseFrequency" dur="9s" values="0.012 0.09;0.018 0.12;0.012 0.09" repeatCount="indefinite"/>
+          </feTurbulence>
+          <feDisplacementMap in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </svg>
       <div class="xp-level" title="Ton niveau">
         <div class="xp-hex"><small>NIV</small><b id="xp-level">1</b></div>
       </div>
       <div class="xp-main">
         <div class="xp-tube-wrap">
           <div class="xp-tube" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="xp-tube">
-            <div class="xp-liquid" id="xp-liquid"><i class="xp-flow"></i><i class="xp-surface"></i></div>
+            <div class="xp-glowbar"></div>
+            <div class="xp-liquid" id="xp-liquid"><i class="xp-caustics"></i><i class="xp-flow"></i><i class="xp-gloss"></i><i class="xp-bounce"></i></div>
             <canvas id="xp-canvas"></canvas>
             <div class="xp-glass"></div>
             <div class="xp-text"><span><b id="xp-cur">0</b> / <span id="xp-need">0</span> XP</span></div>
