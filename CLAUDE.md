@@ -70,6 +70,11 @@ Choix importants :
 - Gages launcher en plus : `wallpaper` (`src/wallpaper.js`, image envoyée à l'achat → `data/wallpapers/`,
   fond d'origine copié puis restauré après 1 h / à la fermeture), `message` (fenêtre plein écran
   `renderer/message.*`, transparente et non cliquable), `ghost-notif` (`src/ghost.js`, sons `notif*.wav`).
+- Gages launcher « réglage Windows temporaire » : `src/effect.js` (`ps()` + `timedEffect()` : état d'origine dans
+  settings, remis à la fin / avant de quitter / au redémarrage) → `swap-mouse` (`src/mouse.js`, SwapMouseButton 2 min),
+  `flip-screen` (`src/flip.js`, ChangeDisplaySettingsEx 180° 30 s, non enregistré), `mute-mic` (`src/mic.js`, Core Audio :
+  tous les micros actifs en muet 2 min — persistant dans Windows, d'où la restauration au redémarrage).
+  `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas + bourdonnement Web Audio, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
