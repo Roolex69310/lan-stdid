@@ -397,7 +397,7 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: err.message || 'Erreur serveur' });
 });
 
-app.listen(config.port, '0.0.0.0', () => {
+const httpServer = app.listen(config.port, '0.0.0.0', () => {
   console.log(`\n=== ${config.lanName} — serveur démarré ===`);
   for (const list of Object.values(os.networkInterfaces())) {
     for (const i of list || []) {
@@ -406,6 +406,13 @@ app.listen(config.port, '0.0.0.0', () => {
   }
   console.log(`  Admin trophées : http://localhost:${config.port}/admin/`);
   console.log(`  Jeux partagés depuis : ${GAMES_DIR}\n`);
+});
+
+httpServer.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  console.error(`\n[X] Le port ${config.port} est déjà utilisé : un autre serveur LAN STDID tourne sans doute déjà`);
+  console.error('    (Gestionnaire des tâches → « Node.js JavaScript Runtime »). Ferme-le, ou utilise « Lancer le serveur.bat ».\n');
+  process.exit(1);
 });
 
 // ---------- Découverte automatique (UDP broadcast) ----------
