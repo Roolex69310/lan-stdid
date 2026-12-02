@@ -12,7 +12,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
   web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
-    arcade.js/.css  arcade secrète (Démineur, Blocs néon, Crypte) : ↑↑↓↓←→←→BA ou 7 clics sur le logo
+    arcade.js/.css  arcade secrète (Démineur, Blocs néon, Crypte) : 6 clics sur l'église puis 7 sur « LAN STDID »
+                    (barre du haut) → « 6 7 » plein écran, puis bouton Arcade dans l'onglet Jeux
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)

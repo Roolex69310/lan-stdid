@@ -1,6 +1,7 @@
 // =========================================================
 // Arcade secrète : 3 mini-jeux cachés (Démineur, Blocs néon, Crypte)
-// Pour l'ouvrir : code ↑ ↑ ↓ ↓ ← → ← → B A au clavier, ou 7 clics rapides sur le logo du haut.
+// Pour la débloquer : 6 clics sur l'église puis 7 clics sur « LAN STDID » (barre du haut) → gros « 6 7 »,
+// puis le bouton Arcade apparaît dans l'onglet Jeux.
 // Fichier à part (chargé après app.js) pour ne pas toucher au reste du site ; il utilise
 // les outils globaux d'app.js : $, esc, REDUCED, fx, store, toast, state, replay.
 // Marche dans le navigateur comme dans le launcher (rien de spécifique à window.lan).
@@ -261,19 +262,12 @@
   canvas.addEventListener('pointerleave', (e) => pointer('leave', e));
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // ---------- Clavier (ouverture secrète + commandes des jeux) ----------
-  const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
-  let konami = 0;
+  // ---------- Clavier (commandes des jeux) ----------
   const GAME_KEYS = new Set(['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ']);
 
   addEventListener('keydown', (e) => {
+    if (root.hidden) return;
     const k = e.key.toLowerCase();
-    if (root.hidden) {
-      if (e.target.closest?.('input, textarea, select, [contenteditable]')) { konami = 0; return; }
-      konami = k === KONAMI[konami] ? konami + 1 : (k === KONAMI[0] ? 1 : 0);
-      if (konami === KONAMI.length) { konami = 0; discover(); }
-      return;
-    }
     if (k === 'escape') { e.preventDefault(); back(); return; }
     if (!current) return;
     if (k === 'p' && current.realtime && (paused || msgEl.hidden)) { setPause(!paused); return; }
@@ -288,25 +282,92 @@
     current.key(k, false);
   });
 
-  // 7 clics rapides sur le logo de la barre du haut (pratique sur téléphone)
-  let clicks = [];
-  document.querySelector('.topbar .brand')?.addEventListener('click', (e) => {
+  // =========================================================
+  // Code secret : 6 clics sur l'église, puis 7 clics sur « LAN STDID » (barre du haut)
+  // → gros « 6 7 » + confettis, et le bouton Arcade apparaît dans l'onglet Jeux
+  // =========================================================
+  const brand = document.querySelector('.topbar .brand');
+  const church = brand?.querySelector('.mark');
+  const word = brand?.querySelector('.logo');
+  let six = 0, seven = 0, lastClick = 0;
+
+  function tick() {
     const t = now();
-    clicks = clicks.filter((c) => t - c < 2500).concat(t);
-    const bells = e.currentTarget.querySelectorAll('.bell');
-    bells.forEach((b) => replay(b, 'arcade-ding'));
-    if (clicks.length >= 7) { clicks = []; discover(); }
+    if (t - lastClick > 2500) { six = 0; seven = 0; } // trop lent : on recommence
+    lastClick = t;
+  }
+  church?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tick();
+    if (seven) { six = 0; seven = 0; } // retour sur l'église en plein milieu : on recommence
+    six++;
+    church.querySelectorAll('.bell').forEach((b) => replay(b, 'arcade-ding'));
+  });
+  word?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    tick();
+    if (six !== 6) { six = 0; seven = 0; return; }
+    seven++;
+    replay(word, 'arcade-tap');
+    if (seven === 7) { six = 0; seven = 0; sixSeven(); }
   });
 
-  function discover() {
-    const first = !store.get('arcade.found', false);
+  // Bouton Arcade dans l'onglet Jeux (visible une fois le code trouvé, mémorisé sur ce PC)
+  const arcadeBtn = document.createElement('button');
+  arcadeBtn.type = 'button';
+  arcadeBtn.className = 'btn primary arcade-open-btn';
+  arcadeBtn.innerHTML = '<span aria-hidden="true">🕹️</span> Arcade';
+  arcadeBtn.hidden = !store.get('arcade.found', false);
+  arcadeBtn.addEventListener('click', open);
+  document.querySelector('#tab-games .tab-head .title-xl')?.after(arcadeBtn);
+
+  // Le gros « 6 7 »
+  const ss = document.createElement('div');
+  ss.id = 'sixseven';
+  ss.hidden = true;
+  ss.innerHTML = `
+    <div class="ss-rays"></div>
+    <div class="ss-card">
+      <div class="ss-digits"><b class="ss-6" data-text="6">6</b><b class="ss-7" data-text="7">7</b></div>
+      <div class="ss-kicker">ARCADE DÉBLOQUÉE</div>
+      <div class="ss-desc">Le bouton <b>🕹️ Arcade</b> t'attend dans l'onglet <b>Jeux</b>. Chut, ne le dis à personne…</div>
+      <div class="ss-hint">clique pour continuer</div>
+    </div>`;
+  document.body.append(ss);
+  let ssTimers = [];
+
+  function sixSeven() {
+    if (!ss.hidden) return;
     store.set('arcade.found', true);
-    if (first) {
-      fx.burst(innerWidth / 2, innerHeight / 2, { count: 140, power: 13, confetti: true });
-      toast('🕹️ Tu as trouvé la <b>salle d\'arcade secrète</b> ! Chut, ne le dis à personne…');
-    }
-    open();
+    ss.hidden = false;
+    ss.classList.remove('closing');
+    replay(ss, 'run');
+    const cx = innerWidth / 2, cy = innerHeight / 2;
+    const boom = (x, y, power = 13) => fx.burst(x, y, { count: 120, power, confetti: true });
+    ssTimers = [
+      setTimeout(() => boom(cx - 120, cy - 40), 350),  // le 6 tombe
+      setTimeout(() => boom(cx + 120, cy - 40), 650),  // le 7 tombe
+      setTimeout(() => { boom(innerWidth * 0.15, innerHeight * 0.85, 16); boom(innerWidth * 0.85, innerHeight * 0.85, 16); }, 1100),
+      setTimeout(() => boom(cx, cy, 18), 1700),
+      setTimeout(closeSixSeven, 6000),
+    ];
   }
+  function closeSixSeven() {
+    if (ss.hidden || ss.classList.contains('closing')) return;
+    ssTimers.forEach(clearTimeout);
+    ss.classList.add('closing');
+    setTimeout(() => {
+      ss.hidden = true;
+      // On emmène le joueur jusqu'au nouveau bouton
+      if (state.screen === 'main') setTab('games');
+      const reveal = arcadeBtn.hidden;
+      arcadeBtn.hidden = false;
+      if (reveal) replay(arcadeBtn, 'arcade-new');
+      arcadeBtn.scrollIntoView({ block: 'center', behavior: REDUCED ? 'auto' : 'smooth' });
+    }, REDUCED ? 0 : 400);
+  }
+  ss.addEventListener('click', closeSixSeven);
+  addEventListener('keydown', (e) => { if (!ss.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeSixSeven(); } });
 
   // =========================================================
   // DÉMINEUR
