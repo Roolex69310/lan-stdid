@@ -44,6 +44,7 @@ body { display: flex; align-items: flex-end; justify-content: flex-end; padding:
 .body { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .kicker { display: flex; align-items: center; gap: 8px; font: 700 12px var(--display); letter-spacing: .35em; color: var(--pink); text-shadow: 0 0 12px rgba(255, 79, 216, .8);
   animation: track .8s .25s var(--ease-out) both; }
+.kicker b { font: inherit; }
 .kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--pink); animation: ping 1.2s infinite; }
 .kicker span { margin-left: auto; font-size: 9px; letter-spacing: .2em; color: var(--muted); text-shadow: none; }
 @keyframes track { from { letter-spacing: 1em; opacity: 0; } }
@@ -68,6 +69,16 @@ body { display: flex; align-items: flex-end; justify-content: flex-end; padding:
 .timer { position: absolute; left: var(--cut); right: 14px; bottom: 7px; height: 3px; background: rgba(255, 255, 255, .08); }
 .timer i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--pink)); box-shadow: 0 0 10px var(--pink); transform-origin: left; animation: countdown linear both; }
 @keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Thème « niveau supérieur » : vert fluo, comme la barre d'XP */
+body.theme-level { --pink: #b6ff3b; --violet: #3dffa8; }
+body.theme-level .card { background: linear-gradient(120deg, rgba(20, 70, 10, .97), rgba(10, 24, 20, .97) 55%); }
+body.theme-level .kicker { text-shadow: 0 0 12px rgba(182, 255, 59, .8); }
+body.theme-level .icon { filter: drop-shadow(0 0 16px rgba(182, 255, 59, .9)); }
+body.theme-level #subtitle { color: #b6ff3b; }
+body.theme-level .icon-wrap::before { border-color: rgba(182, 255, 59, .55); }
+body.theme-level .kicker i { animation-name: ping-level; }
+@keyframes ping-level { 0% { box-shadow: 0 0 0 0 rgba(182, 255, 59, .8); } 100% { box-shadow: 0 0 0 9px rgba(182, 255, 59, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

@@ -6,6 +6,7 @@ const { discoverServer } = require('./src/discovery');
 const Installer = require('./src/installer');
 const keyboard = require('./src/keyboard');
 const clicks = require('./src/clicks');
+const playtime = require('./src/playtime');
 
 const POLL_MS = 15000;
 let win = null;
@@ -95,6 +96,7 @@ async function poll() {
   }
   await checkNewTrophies().catch(() => {});
   await checkNewForfeits().catch(() => {});
+  await checkLevelUp().catch(() => {});
 }
 
 // Gage reçu : pop-up en bas à droite de l'écran, au-dessus de tout (même d'un jeu en plein écran fenêtré),
@@ -127,13 +129,15 @@ async function checkNewForfeits() {
 // jamais la fenêtre au premier plan, qui pourrait être Discord, un navigateur, un document…
 const CLOSE_GAME_DELAY = 5; // secondes de compte à rebours affiché dans la pop-up
 
+// Programmes d'un jeu : champ « process » de games.json, plus l'exe des jeux LAN
+function processesOf(g) {
+  const names = [].concat(g.process || []);
+  if (g.type === 'lan' && g.exe) names.push(path.basename(g.exe));
+  return names.filter((n) => /^[\w .()+-]+\.exe$/i.test(n));
+}
+
 function gameProcesses() {
-  const names = new Set();
-  for (const g of lastGames) {
-    for (const name of [].concat(g.process || [])) names.add(name);
-    if (g.type === 'lan' && g.exe) names.add(path.basename(g.exe));
-  }
-  return [...names].filter((n) => /^[\w .()+-]+\.exe$/i.test(n));
+  return [...new Set(lastGames.flatMap(processesOf))];
 }
 
 function closeGames() {
@@ -182,6 +186,42 @@ function nextPopup() {
     clearTimeout(timer);
     popupWin = null;
     setTimeout(nextPopup, 400);
+  });
+}
+
+// ---------- XP : temps de jeu ----------
+// Une fois par minute, playtime.js donne les programmes lancés et le temps d'inactivité du joueur.
+// Si un jeu de la LAN tourne et que le joueur n'est pas AFK, on crédite une minute de jeu au serveur.
+const AFK_S = 300; // plus de 5 min sans toucher clavier, souris ni manette = AFK, pas d'XP
+
+async function onPlaySample({ procs = [], idle = 0 }) {
+  const running = new Set(procs.map((n) => String(n).toLowerCase()));
+  const game = lastGames.find((g) => processesOf(g).some((n) => running.has(n.toLowerCase().replace(/\.exe$/, ''))));
+  const afk = idle > AFK_S;
+  send('playing', game ? { id: game.id, name: game.name, afk } : null);
+  const { profileId } = settings.get();
+  if (!game || afk || !profileId || !serverUrl) return;
+  await api('POST', '/api/xp/tick', { profileId, game: game.id }).catch(() => {});
+  await checkLevelUp().catch(() => {});
+}
+
+// Pop-up en bas à droite quand le joueur passe un niveau (même en pleine partie)
+async function checkLevelUp() {
+  const { profileId, seenLevel, seenLevelPoints } = settings.get();
+  if (!profileId) return;
+  const me = await api('GET', `/api/profiles/${encodeURIComponent(profileId)}`);
+  if (typeof seenLevel !== 'number' || me.level <= seenLevel) {
+    if (me.level !== seenLevel) settings.set({ seenLevel: me.level, seenLevelPoints: me.levelPoints });
+    return;
+  }
+  settings.set({ seenLevel: me.level, seenLevelPoints: me.levelPoints });
+  queuePopup({
+    theme: 'level',
+    kicker: 'NIVEAU SUPÉRIEUR',
+    icon: '⬆️',
+    name: `Niveau ${me.level} !`,
+    subtitle: `+${me.levelPoints - (seenLevelPoints || 0)} pts ajoutés à ton compteur`,
+    description: `Prochain niveau dans ${me.xpForNext - me.xpInLevel} XP (+${me.nextLevelPoints} pts)`,
   });
 }
 
@@ -253,6 +293,7 @@ function handle(channel, fn) {
 
 app.whenReady().then(() => {
   keyboard.resume(); // gage QWERTY interrompu (launcher fermé ou planté) : on reprend son minuteur
+  playtime.start((sample) => onPlaySample(sample).catch(() => {})); // temps de jeu pour l'XP
   installer = new Installer(path.join(app.getPath('userData'), 'installed.json'));
   installer.on('state', (state) => send('install-state', state));
 
@@ -271,11 +312,15 @@ app.whenReady().then(() => {
   // Le site indique quel profil est utilisé ; les trophées et gages déjà reçus ne déclenchent pas de notification
   handle('set-profile', async (profileId) => {
     if (settings.get().profileId === profileId) return;
-    const [{ awards }, { inflictions }] = await Promise.all([api('GET', '/api/trophies'), api('GET', '/api/forfeits')]);
+    const [{ awards }, { inflictions }, me] = await Promise.all([
+      api('GET', '/api/trophies'), api('GET', '/api/forfeits'), api('GET', `/api/profiles/${encodeURIComponent(profileId)}`),
+    ]);
     settings.set({
       profileId,
       seenAwards: awards.filter((a) => a.profileId === profileId).map((a) => a.id),
       seenForfeits: inflictions.filter((i) => i.toId === profileId).map((i) => i.id),
+      seenLevel: me.level,
+      seenLevelPoints: me.levelPoints,
     });
   });
   handle('install-state', () => installer.state);
@@ -299,6 +344,7 @@ app.on('window-all-closed', () => app.quit());
 let restoringKeyboard = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
+  playtime.stop();
   if (restoringKeyboard || !keyboard.active()) return;
   e.preventDefault();
   restoringKeyboard = true;

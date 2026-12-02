@@ -5,7 +5,15 @@ const duration = data.duration || 10000;
 
 $('icon').textContent = data.icon || '😈';
 $('name').textContent = data.name || 'Gage';
-$('from').textContent = data.from || '???';
+// Pop-up générique : gage reçu (« de la part de ») ou autre annonce (sous-titre libre, ex. niveau supérieur)
+if (data.kicker) $('kicker').textContent = data.kicker;
+if (data.theme) document.body.classList.add(`theme-${data.theme}`);
+if (data.from) $('from').textContent = data.from;
+else {
+  $('from-line').hidden = true;
+  $('subtitle').hidden = false;
+  $('subtitle').textContent = data.subtitle || '';
+}
 $('desc').textContent = data.description || '';
 if (data.avatar) {
   $('avatar').src = data.avatar;
