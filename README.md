@@ -107,6 +107,17 @@ fromage » (100 pts chacun), dans `DEFAULT_REWARDS` (`server/server.js`), ajout�
 Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
 ticket **utilisé** ou **rembourse-le** (ex. lancer de fromage réussi : le joueur récupère ses points).
 
+### XP et niveaux (qui gagne la LAN ?)
+
+Le gagnant de la LAN est celui qui a le plus de **points** à la fin du week-end. Le temps de jeu en rapporte :
+- **1 XP par minute de jeu** (60 XP/h), comptée par le launcher quand un jeu de la LAN tourne (champ `process`
+  de `games.json`) et que le joueur n'est pas AFK (rien touché — clavier, souris ou manette — depuis 5 min) ;
+- passer du niveau n au niveau n+1 coûte `25 + 9 × n` XP : niveau 2 en ~35 min, 5 en ~3 h 20, 10 en ~11 h, 15 en ~23 h ;
+- chaque niveau rapporte **+10 pts**, avec **+20 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 130 pts, niveau 15 = 200 pts).
+
+Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
+Sans le launcher ouvert, pas d'XP.
+
 ### Gages
 
 Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).

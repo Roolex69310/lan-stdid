@@ -107,6 +107,36 @@ if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
 // Bonus / malus de points donnés à la main par l'orga (avec une raison)
 if (!db.adjustments) db.adjustments = [];
+// XP : temps de jeu envoyé par le launcher (1 XP par minute de jeu active)
+if (!db.playtime) db.playtime = {};
+
+// ---------- XP et niveaux ----------
+// Équilibrage : 60 XP/h. Passer du niveau n à n+1 coûte base + step × n XP (25 + 9n)
+// (≈ niv. 2 en 35 min, niv. 5 en 3 h 20, niv. 10 en 11 h, niv. 15 en 23 h).
+// Chaque niveau rapporte des points ajoutés au compteur, plus un bonus tous les 5 niveaux.
+const XP = {
+  perTick: 1,           // XP par minute de jeu
+  tickMinMs: 50000,     // au plus 1 minute créditée toutes les 50 s par joueur
+  base: 25,
+  step: 9,
+  pointsPerLevel: 10,
+  milestoneEvery: 5,
+  milestoneBonus: 20,
+};
+
+function levelInfo(xp) {
+  let level = 1;
+  let rest = xp;
+  let need = XP.base + XP.step * level;
+  while (rest >= need) {
+    rest -= need;
+    level += 1;
+    need = XP.base + XP.step * level;
+  }
+  return { level, xpInLevel: rest, xpForNext: need };
+}
+
+const levelPoints = (level) => (level - 1) * XP.pointsPerLevel + Math.floor(level / XP.milestoneEvery) * XP.milestoneBonus;
 
 function saveDb() {
   const tmp = DB_FILE + '.tmp';
@@ -174,13 +204,20 @@ function publicProfile(p) {
     return sum + (t ? t.points : 0);
   }, 0);
   const bonus = db.adjustments.filter((a) => a.profileId === p.id).reduce((sum, a) => sum + a.delta, 0);
-  const earned = trophyPoints + bonus;
+  const play = db.playtime[p.id] || { xp: 0, minutes: 0 };
+  const lvl = levelInfo(play.xp);
+  const lvlPoints = levelPoints(lvl.level);
+  const earned = trophyPoints + bonus + lvlPoints;
   // Les gages et les tickets d'or achetés sont retirés des points (un ticket remboursé ne compte plus)
   const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0)
     + db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).reduce((sum, u) => sum + u.cost, 0);
   const points = earned - spent;
   // balance = points (gardé pour compatibilité)
-  return { ...p, points, balance: points, earned, spent, bonus, trophyIds: awards.map((a) => a.trophyId) };
+  return {
+    ...p, points, balance: points, earned, spent, bonus, trophyIds: awards.map((a) => a.trophyId),
+    xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
+    nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,
+  };
 }
 
 function findProfile(id) {
@@ -299,6 +336,26 @@ app.delete('/api/awards/:id', requireAdmin, (req, res) => {
   saveDb();
   res.json({ ok: true });
 });
+
+// ---------- XP : minutes de jeu envoyées par le launcher ----------
+// Le launcher appelle cette route une fois par minute quand un jeu de la LAN tourne et que le joueur
+// n'est pas AFK. Au plus une minute créditée toutes les 50 s par joueur (deux launchers ne comptent pas double).
+app.post('/api/xp/tick', (req, res) => {
+  const profile = findProfile(req.body.profileId);
+  const game = loadGames().find((g) => g.id === req.body.game);
+  const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
+  const now = Date.now();
+  if (now - play.lastTick < XP.tickMinMs) return res.status(429).json({ error: 'Trop tôt' });
+  play.lastTick = now;
+  play.xp += XP.perTick;
+  play.minutes += 1;
+  if (game) play.games[game.id] = (play.games[game.id] || 0) + 1;
+  saveDb();
+  const { level, xp, levelPoints: pts } = publicProfile(profile);
+  res.json({ xp, level, levelPoints: pts });
+});
+
+app.get('/api/xp/config', (req, res) => res.json(XP));
 
 // ---------- Bonus / malus de points ----------
 app.get('/api/adjustments', (req, res) => res.json(db.adjustments));

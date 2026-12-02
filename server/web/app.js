@@ -328,6 +328,8 @@ $('#existing-list').addEventListener('click', (e) => {
   store.set('ticketStates', myTicketStates());
   store.set('seenForfeits', myInflictionIds());
   store.set('seenAdjustments', myAdjustmentIds());
+  store.set('seenLevel', state.me.level ?? null);
+  store.set('seenLevelPoints', state.me.levelPoints ?? 0);
   enterMain();
 });
 
@@ -386,6 +388,8 @@ $('#profile-form').addEventListener('submit', async (e) => {
       state.me = await api('POST', '/api/profiles', { name, avatar: pendingAvatar || generatedAvatar(name) });
       store.set('seenAwards', []);
       store.set('ticketStates', {});
+      store.set('seenLevel', 1);
+      store.set('seenLevelPoints', 0);
       store.set('seenForfeits', []);
       store.set('seenAdjustments', []);
       setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
@@ -411,6 +415,10 @@ async function enterMain() {
   await initLauncher();
   // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
   if (store.get('ticketStates', null) === null) store.set('ticketStates', myTicketStates());
+  if (store.get('seenLevel', null) === null && state.me.level !== undefined) {
+    store.set('seenLevel', state.me.level);
+    store.set('seenLevelPoints', state.me.levelPoints);
+  }
   if (store.get('seenForfeits', null) === null) store.set('seenForfeits', myInflictionIds());
   if (store.get('seenAdjustments', null) === null) store.set('seenAdjustments', myAdjustmentIds());
   renderAll();
@@ -428,6 +436,7 @@ function renderAll() {
   renderTrophies();
   renderRewards();
   renderForfeits();
+  renderXp();
   $('#player-count').textContent = `· ${state.profiles.length} joueur${state.profiles.length > 1 ? 's' : ''}`;
 }
 
@@ -460,6 +469,8 @@ async function initLauncher() {
     $('#install-dir').textContent = st.installDir;
     $('#server-url').textContent = st.serverUrl || location.origin;
   } catch {}
+  // Jeu en cours détecté par le launcher (pour l'XP)
+  LAUNCHER.on('playing', (p) => { state.playing = p; renderXpStatus(); });
   LAUNCHER.on('install-state', (next) => {
     celebrateInstalls(state.install, next);
     state.install = next;
@@ -533,6 +544,7 @@ async function refresh() {
     checkTicketChanges();
     checkNewForfeits();
     checkNewAdjustments();
+    checkLevelUp();
   } catch {
     $('#offline').hidden = false;
   }
@@ -849,7 +861,7 @@ function checkTicketChanges() {
 // ---------- Classement ----------
 function renderPlayers() {
   const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id]);
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -862,7 +874,7 @@ function renderPlayers() {
     return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
-      <div class="grow"><div class="name">${esc(p.name)}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
+      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
       <div class="pts"><b>${p.points}</b><small>PTS</small></div>
     </div>`;
   }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
@@ -921,11 +933,13 @@ function nextUnlock() {
   if (!t) { unlocking = false; return; }
   unlocking = true;
   const el = $('#unlock');
-  // Trois variantes : trophée (emoji + points), récompense (ticket d'or) ou gage reçu
-  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : 'TROPHÉE DÉBLOQUÉ';
+  // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
+  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ';
   el.classList.toggle('gage', !!t.gage);
+  el.classList.toggle('level', !!t.level);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
   if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
+  else if (t.level) el.querySelector('.unlock-icon').innerHTML = `<span class="unlock-lvl"><small>NIV</small>${t.level}</span>`;
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
   el.querySelector('.unlock-desc').textContent = t.description;
@@ -934,9 +948,9 @@ function nextUnlock() {
   else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : undefined;
+  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined;
   setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
 
   let timer;
   const close = () => {
@@ -1099,6 +1113,191 @@ function checkNewAdjustments() {
   }
   const r = $('#me .me-points').getBoundingClientRect();
   if (fresh.some((a) => a.delta > 0)) fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 40, power: 6, colors: ['#ffc83d', '#b6ff3b', '#ffffff'] });
+}
+
+// =========================================================
+// XP : barre en tube de verre (liquide vert fluo, bulles, étincelles)
+// =========================================================
+const xpFx = (() => {
+  const canvas = $('#xp-canvas');
+  const ctx = canvas.getContext('2d');
+  const tube = $('#xp-tube');
+  let W = 0, H = 0, fillPx = 0, running = false;
+  const bubbles = [];
+  const sparks = [];
+
+  function resize() {
+    const r = tube.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // Bulles qui montent dans le liquide en ondulant
+  function spawnBubble() {
+    if (fillPx < 14) return;
+    bubbles.push({ x: 4 + Math.random() * (fillPx - 14), y: H + 2, r: 0.8 + Math.random() * 2.4, vy: 0.2 + Math.random() * 0.5, ph: Math.random() * 6, life: 0 });
+  }
+  // Étincelles qui jaillissent du front de la vague
+  function spark(n = 1, power = 1) {
+    if (fillPx < 4) return;
+    for (let i = 0; i < n; i++) {
+      sparks.push({ x: fillPx - 4, y: 4 + Math.random() * (H - 8), vx: (0.3 + Math.random() * 1.4) * power, vy: (Math.random() - 0.5) * 0.9 * power,
+        life: 0, max: 25 + Math.random() * 35, r: 0.6 + Math.random() * 1.4, c: Math.random() < 0.7 ? '182,255,59' : '255,255,255' });
+    }
+  }
+
+  function frame() {
+    if (!running) return;
+    ctx.clearRect(0, 0, W, H);
+    if (Math.random() < Math.min(0.55, fillPx / 500)) spawnBubble();
+    if (Math.random() < 0.25) spark();
+    ctx.lineWidth = 0.8;
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i];
+      b.life++; b.y -= b.vy; b.x += Math.sin(b.life / 9 + b.ph) * 0.25;
+      if (b.y < 3 || b.x > fillPx - 8) { bubbles.splice(i, 1); continue; }
+      ctx.strokeStyle = 'rgba(240,255,210,.75)';
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.fillRect(b.x - b.r * 0.45, b.y - b.r * 0.45, b.r * 0.4, b.r * 0.4); // petit reflet
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowColor = 'rgba(182,255,59,.9)';
+    ctx.shadowBlur = 6;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life++; p.x += p.vx; p.y += p.vy; p.vx *= 0.97;
+      if (p.life > p.max || p.x > W) { sparks.splice(i, 1); continue; }
+      ctx.fillStyle = `rgba(${p.c},${1 - p.life / p.max})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+
+  function start() {
+    if (REDUCED || running || document.hidden || $('#xp').hidden) return;
+    running = true;
+    resize();
+    requestAnimationFrame(frame);
+  }
+  function stop() { running = false; }
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+  addEventListener('resize', () => { if (running) resize(); });
+
+  return {
+    start,
+    // Position du front du liquide (en % du tube), suivie pendant l'animation de remplissage
+    setFill(pct) { fillPx = (W || tube.getBoundingClientRect().width) * pct / 100; },
+    splash(power = 1) { spark(Math.round(18 * power), 1.6 * power); },
+  };
+})();
+
+let shownXp = null;
+let xpAnim = 0;
+
+function setLiquid(pct, instant = false) {
+  const liquid = $('#xp-liquid');
+  liquid.classList.toggle('instant', instant);
+  liquid.style.setProperty('--fill', pct);
+  liquid.classList.toggle('empty', pct <= 0);
+  $('#xp-tube').setAttribute('aria-valuenow', Math.round(pct));
+  // Les particules suivent le front du liquide pendant sa transition
+  const id = ++xpAnim;
+  const t0 = performance.now();
+  const from = instant ? pct : (shownXp ? shownXp.pct : pct);
+  const step = (t) => {
+    if (id !== xpAnim) return;
+    const k = instant || REDUCED ? 1 : Math.min(1, (t - t0) / 1200);
+    xpFx.setFill(from + (pct - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function floatXp(gain, pct) {
+  const wrap = $('.xp-tube-wrap');
+  const el = document.createElement('span');
+  el.className = 'xp-float';
+  el.textContent = `+${gain} XP`;
+  el.style.left = `${12 + (wrap.clientWidth - 24) * pct / 100}px`;
+  wrap.append(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+function renderXp() {
+  const me = state.me;
+  if (!me || me.level === undefined) { $('#xp').hidden = true; return; } // ancien serveur sans XP
+  const wasHidden = $('#xp').hidden;
+  $('#xp').hidden = false;
+  const pct = me.xpForNext ? Math.min(100, (me.xpInLevel / me.xpForNext) * 100) : 0;
+  const prev = shownXp;
+  if (prev && prev.xp === me.xp && prev.level === me.level) { renderXpStatus(); return; }
+  const curEl = $('#xp-cur');
+
+  if (prev && me.level > prev.level && !REDUCED) {
+    // Montée de niveau : le tube se remplit à fond, flash, puis se vide et repart
+    setLiquid(100);
+    setTimeout(() => {
+      replay($('#xp-tube'), 'flash');
+      replay($('.xp-level'), 'up');
+      xpFx.splash(3);
+      $('#xp-level').textContent = me.level;
+      setLiquid(0, true);
+      shownXp = { ...shownXp, pct: 0 };
+      setTimeout(() => setLiquid(pct), 80);
+    }, 1250);
+  } else {
+    $('#xp-level').textContent = me.level;
+    setLiquid(pct, !prev);
+  }
+  if (prev && me.xp > prev.xp) {
+    floatXp(me.xp - prev.xp, pct);
+    xpFx.splash();
+    countUp(curEl, prev.level === me.level ? prev.xpInLevel : 0, me.xpInLevel, 900);
+  } else {
+    curEl.textContent = me.xpInLevel;
+  }
+  $('#xp-need').textContent = me.xpForNext;
+  $('#xp-next').innerHTML = `Niveau ${me.level + 1} : <b>+${me.nextLevelPoints} pts</b>`;
+  shownXp = { level: me.level, xp: me.xp, xpInLevel: me.xpInLevel, pct: prev && me.level > prev.level ? 100 : pct };
+  renderXpStatus();
+  if (wasHidden) xpFx.start();
+}
+
+function fmtPlayed(min) {
+  if (!min) return '';
+  const h = Math.floor(min / 60);
+  return ` · ${h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`} de jeu`;
+}
+
+function renderXpStatus() {
+  const el = $('#xp-status');
+  if (!state.me) return;
+  const played = fmtPlayed(state.me.minutesPlayed);
+  const p = state.playing;
+  el.className = 'xp-status';
+  if (!LAUNCHER) el.innerHTML = `<i></i>L'XP se gagne en jouant, launcher ouvert${played}`;
+  else if (p && p.afk) { el.classList.add('afk'); el.innerHTML = `<i></i>💤 AFK sur ${esc(p.name)} : pas d'XP${played}`; }
+  else if (p) { el.classList.add('on'); el.innerHTML = `<i></i>En jeu : ${esc(p.name)} · +1 XP / min${played}`; }
+  else el.innerHTML = `<i></i>Lance un jeu de la LAN pour gagner de l'XP${played}`;
+}
+
+// Animation plein écran quand le joueur passe un niveau
+function checkLevelUp() {
+  const me = state.me;
+  if (!me || me.level === undefined) return;
+  const seen = store.get('seenLevel', null);
+  const seenPts = store.get('seenLevelPoints', 0);
+  store.set('seenLevel', me.level);
+  store.set('seenLevelPoints', me.levelPoints);
+  if (seen === null || me.level <= seen) return;
+  unlockQueue.push({ level: me.level, name: `Niveau ${me.level}`, description: 'Ton temps de jeu paie !', points: me.levelPoints - seenPts });
+  if (!unlocking) { unlocking = true; setTimeout(nextUnlock, REDUCED ? 0 : 1500); } // après l'animation du tube
 }
 
 renderGames();

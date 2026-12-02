@@ -49,6 +49,13 @@ Choix importants :
 - Gage « Clic clic pan pan » (`action: 'fart-clicks'`) : `launcher/src/clicks.js` lance un PowerShell qui lit
   GetAsyncKeyState (clics gauche/droit, lecture seule) et joue un des 5 prouts (`launcher/assets/sounds/*.wav`,
   synthétisés par `generer.py`, livrés via `extraResources` car PowerShell ne lit pas dans l'asar) pendant 2 min.
+- **XP / niveaux** : `launcher/src/playtime.js` (PowerShell permanent, lecture seule : processus lancés,
+  GetLastInputInfo + XInput pour les manettes) → `onPlaySample()` dans main.js envoie `POST /api/xp/tick`
+  une fois par minute si un jeu (champ `process` de games.json) tourne et que le joueur n'est pas AFK (5 min).
+  Serveur : `db.playtime`, constantes `XP` (60 XP/h, niveau n→n+1 = 25 + 9n XP, +10 pts/niveau, +20 tous les
+  5 niveaux, `levelInfo()` / `levelPoints()`), points des niveaux comptés dans `earned`. Site : barre « tube
+  de verre » `#xp` (canvas `xpFx` : bulles + étincelles, masque CSS en vague), overlay `#unlock.level` ;
+  launcher : pop-up `theme: 'level'` (`checkLevelUp()`), état « en jeu » envoyé au site (canal `playing`).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
