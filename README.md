@@ -154,7 +154,7 @@ tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en 
   Décernés tout seuls ; si l'orga en retire un, il n'est pas redonné.
 - **Gages via le launcher** : 🖼️ Fond d'écran piégé (image choisie par l'acheteur, 1 h), 📢 Message en pleine face,
   🔔 Notif fantôme (15 min de fausses notifications sonores).
-  🪰 La mouche (une mouche marche partout sur l'écran 5 min, les clics passent au travers), 🔀 Clic gauche ↔ droit
+  🪰 La mouche (une mouche marche et fait de petits vols partout sur l'écran 5 min, les clics passent au travers), 🔀 Clic gauche ↔ droit
   (boutons de la souris inversés 2 min ; sans effet dans les jeux qui lisent la souris en « raw input », beaucoup de FPS),
   🙃 Écran à l'envers (écran principal retourné 30 s ; un jeu en plein écran exclusif peut se réduire),
   🎙️ Micro coupé (tous les micros coupés dans Windows 2 min : Discord n'entend plus rien).
