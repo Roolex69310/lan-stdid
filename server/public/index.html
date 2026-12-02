@@ -214,6 +214,12 @@ function renderPlayers(trophies, awards, adjustments) {
           <button name="sign" value="1">+ Ajouter</button>
           <button name="sign" value="-1" class="minus">− Retirer</button>
         </form>
+        <form class="row points" data-xp="${p.id}">
+          <input name="amount" type="number" min="1" placeholder="XP" required>
+          <span class="muted" style="align-self:center">XP (60 XP = 1 h de jeu)</span>
+          <button name="sign" value="1">+ Ajouter de l'XP</button>
+          <button name="sign" value="-1" class="minus">− Retirer de l'XP</button>
+        </form>
         ${missing.length ? `<form class="row" data-give="${p.id}">
           <select name="trophyId" required><option value="">Donner un trophée…</option>${missing.map((t) => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)} (${t.points} pts)</option>`).join('')}</select>
           <button>Donner</button>
@@ -230,6 +236,10 @@ $('#players').addEventListener('submit', async (e) => {
     if (f.dataset.points) {
       const sign = Number(e.submitter?.value || 1);
       await api('POST', '/api/adjustments', { profileId: f.dataset.points, delta: sign * Number(f.amount.value), reason: f.reason.value });
+    }
+    if (f.dataset.xp) {
+      const sign = Number(e.submitter?.value || 1);
+      await api('POST', '/api/admin/xp', { profileId: f.dataset.xp, delta: sign * Number(f.amount.value) });
     }
     if (f.dataset.give) await api('POST', '/api/awards', { trophyId: f.trophyId.value, profileId: f.dataset.give });
     refresh();

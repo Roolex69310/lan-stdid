@@ -357,6 +357,18 @@ app.post('/api/xp/tick', (req, res) => {
 
 app.get('/api/xp/config', (req, res) => res.json(XP));
 
+// L'orga ajoute ou retire de l'XP à la main (correction, bonus, ou pour tester la barre)
+app.post('/api/admin/xp', requireAdmin, (req, res) => {
+  const profile = findProfile(req.body.profileId);
+  const delta = Math.round(Number(req.body.delta) || 0);
+  if (!delta) throw new HttpError(400, "Indique une quantité d'XP (ex. 100 ou -50)");
+  const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
+  play.xp = Math.max(0, play.xp + delta);
+  saveDb();
+  console.log(`✨ ${profile.name} : ${delta > 0 ? '+' : ''}${delta} XP (total ${play.xp})`);
+  res.json(publicProfile(profile));
+});
+
 // ---------- Bonus / malus de points ----------
 app.get('/api/adjustments', (req, res) => res.json(db.adjustments));
 

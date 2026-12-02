@@ -115,7 +115,7 @@ Le gagnant de la LAN est celui qui a le plus de **points** à la fin du week-end
 - passer du niveau n au niveau n+1 coûte `25 + 9 × n` XP : niveau 2 en ~35 min, 5 en ~3 h 20, 10 en ~11 h, 15 en ~23 h ;
 - chaque niveau rapporte **+10 pts**, avec **+20 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 130 pts, niveau 15 = 200 pts).
 
-Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
+L'orga peut aussi ajouter / retirer de l'XP à un joueur dans l'admin (section « Joueurs »). Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
 Sans le launcher ouvert, pas d'XP.
 
 ### Gages
