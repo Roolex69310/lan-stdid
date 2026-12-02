@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 215" width="460" height="215">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0a0f1f"/></linearGradient>
+    <linearGradient id="cube" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a5a"/><stop offset="1" stop-color="#c81e3a"/></linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)">
+      <rect width="28" height="28" fill="none" stroke="#3b5a9a" stroke-opacity=".25"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="215" fill="url(#bg)"/>
+  <rect width="460" height="215" fill="url(#grid)"/>
+  <!-- blocs façon briques de construction -->
+  <g transform="rotate(-15 360 100)">
+    <rect x="320" y="50" width="80" height="80" rx="6" fill="url(#cube)"/>
+    <rect x="346" y="76" width="28" height="28" rx="3" fill="#0a0f1f"/>
+    <rect x="300" y="145" width="34" height="34" rx="4" fill="#3ec1ff"/>
+    <rect x="410" y="150" width="26" height="26" rx="4" fill="#ffd23f"/>
+    <rect x="265" y="40" width="22" height="22" rx="3" fill="#7bff6b"/>
+  </g>
+  <text x="34" y="128" font-family="Arial Black, Impact, sans-serif" font-size="58" font-weight="900" fill="#ffffff" letter-spacing="2"
+        transform="skewX(-8)">ROBLOX</text>
+  <rect x="34" y="144" width="150" height="6" fill="#ff5a5a"/>
+</svg>

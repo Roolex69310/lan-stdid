@@ -30,5 +30,40 @@
       "GTA5.exe"
     ],
     "description": "GTA V Enhanced, installé via Steam."
+  },
+  {
+    "id": "roblox",
+    "name": "Roblox",
+    "type": "externe",
+    "cover": "roblox.svg",
+    "description": "Des millions de jeux créés par les joueurs. Compte Roblox requis."
+  },
+  {
+    "id": "meccha-chameleon",
+    "name": "Meccha Chameleon",
+    "type": "externe",
+    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/4704690/163e2a742e5fb8e1f5d1e3a890da98f04ab809d4/header.jpg",
+    "description": "Cache-cache où l'on se peint le corps pour se fondre dans le décor."
+  },
+  {
+    "id": "fortnite",
+    "name": "Fortnite",
+    "type": "externe",
+    "cover": "fortnite.svg",
+    "description": "Le battle royale gratuit d'Epic Games."
+  },
+  {
+    "id": "warzone",
+    "name": "Call of Duty: Warzone",
+    "type": "externe",
+    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/1962663/c5be0e42beb9bc881855e5d8cbac003576c0ab4c/header.jpg",
+    "description": "Le battle royale gratuit de Call of Duty."
+  },
+  {
+    "id": "dale-dawson",
+    "name": "Dale & Dawson Stationery Supplies",
+    "type": "externe",
+    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2920570/header.jpg",
+    "description": "Jeu de bluff au bureau : démasque les tire-au-flanc avant qu'ils coulent la boîte."
   }
 ]
