@@ -7,6 +7,8 @@ const Installer = require('./src/installer');
 const keyboard = require('./src/keyboard');
 const clicks = require('./src/clicks');
 const playtime = require('./src/playtime');
+const ghost = require('./src/ghost');
+const wallpaper = require('./src/wallpaper');
 
 const POLL_MS = 15000;
 let win = null;
@@ -97,6 +99,20 @@ async function poll() {
   await checkNewTrophies().catch(() => {});
   await checkNewForfeits().catch(() => {});
   await checkLevelUp().catch(() => {});
+  await checkHappyHour().catch(() => {});
+}
+
+// Happy hour lancée par l'orga : annonce en pop-up (même en jeu), une fois par happy hour
+async function checkHappyHour() {
+  const h = await api('GET', '/api/happy-hour');
+  if (!h.active || settings.get().seenHappy === h.startedAt) return;
+  settings.set({ seenHappy: h.startedAt });
+  queuePopup({
+    theme: 'happy', kicker: 'HAPPY HOUR', icon: '🍻',
+    name: `Gages à −${Math.round(h.discount * 100)} % !`,
+    subtitle: `Pendant ${Math.round((h.until - h.startedAt) / 60000)} minutes`,
+    description: "Fonce dans l'onglet Gages du launcher.",
+  });
 }
 
 // Gage reçu : pop-up en bas à droite de l'écran, au-dessus de tout (même d'un jeu en plein écran fenêtré),
@@ -105,23 +121,59 @@ async function checkNewForfeits() {
   const { profileId, seenForfeits } = settings.get();
   if (!profileId) return;
   const [{ inflictions }, profiles] = await Promise.all([api('GET', '/api/forfeits'), api('GET', '/api/profiles')]);
-  const mine = inflictions.filter((i) => i.toId === profileId);
+  // Gages qui me concernent : reçus, ou renvoyés par mon Uno Reverse
+  const mine = inflictions.filter((i) => i.toId === profileId || i.reversedBy === profileId);
   // Première fois (mise à jour du launcher) : pas de pop-up pour les anciens gages
   if (!Array.isArray(seenForfeits)) return settings.set({ seenForfeits: mine.map((i) => i.id) });
   const fresh = mine.filter((i) => !seenForfeits.includes(i.id));
   if (!fresh.length) return;
   settings.set({ seenForfeits: mine.map((i) => i.id) });
+  const nameOf = (id) => (profiles.find((p) => p.id === id) || { name: '???' }).name;
   for (const inf of fresh) {
-    const from = profiles.find((p) => p.id === inf.fromId);
+    // Mon Uno Reverse a renvoyé le gage à son envoyeur
+    if (inf.reversedBy === profileId) {
+      queuePopup({ theme: 'shield', kicker: 'UNO REVERSE', icon: '🔄', name: 'Gage renvoyé !', subtitle: `« ${inf.name} » repart chez ${nameOf(inf.toId)}`, description: inf.description });
+      continue;
+    }
+    // Mon bouclier a bloqué le gage : rien ne se passe
+    if (inf.blocked) {
+      queuePopup({ theme: 'shield', kicker: 'BOUCLIER', icon: '🛡️', name: 'Gage bloqué !', subtitle: `« ${inf.name} »${inf.reversedBy ? '' : ` de ${nameOf(inf.fromId)}`}`, description: 'Ton bouclier a encaissé à ta place.' });
+      continue;
+    }
+    const fromId = inf.reversedBy || inf.fromId;
+    const from = profiles.find((p) => p.id === fromId);
     queuePopup({
-      icon: inf.icon, name: inf.name, description: inf.description,
+      kicker: inf.reversedBy ? 'UNO REVERSE !' : undefined,
+      icon: inf.icon, name: inf.name,
+      description: inf.message ? `« ${inf.message} »` : inf.description,
       from: from ? from.name : '???',
       avatar: from && from.avatar ? serverUrl + from.avatar : '',
       countdown: inf.action === 'close-game' ? CLOSE_GAME_DELAY : 0,
     });
     if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
     if (inf.action === 'fart-clicks') clicks.start();
+    if (inf.action === 'ghost-notif') ghost.start();
+    if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
+    if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
   }
+}
+
+// ---------- Gage « Message en pleine face » ----------
+// Fenêtre transparente plein écran, au-dessus de tout, qui laisse passer les clics et ne prend pas le focus
+const MESSAGE_MS = 6000;
+function showMessage(message, from) {
+  const { bounds } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const w = new BrowserWindow({
+    ...bounds, frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false, alwaysOnTop: true,
+    webPreferences: { contextIsolation: true, sandbox: true },
+  });
+  w.setAlwaysOnTop(true, 'screen-saver');
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  w.setIgnoreMouseEvents(true);
+  w.loadFile(path.join(__dirname, 'renderer', 'message.html'), { query: { d: JSON.stringify({ message, from }) } });
+  w.once('ready-to-show', () => w.showInactive());
+  setTimeout(() => { if (!w.isDestroyed()) w.close(); }, MESSAGE_MS + 300);
 }
 
 // ---------- Gage « Alt+F4 » : fermeture des jeux de la LAN ----------
@@ -294,6 +346,7 @@ function handle(channel, fn) {
 app.whenReady().then(() => {
   keyboard.resume(); // gage QWERTY interrompu (launcher fermé ou planté) : on reprend son minuteur
   playtime.start((sample) => onPlaySample(sample).catch(() => {})); // temps de jeu pour l'XP
+  wallpaper.resume(); // gage « Fond d'écran piégé » interrompu : on reprend son minuteur
   installer = new Installer(path.join(app.getPath('userData'), 'installed.json'));
   installer.on('state', (state) => send('install-state', state));
 
@@ -340,13 +393,14 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit());
 
-// Gage « QWERTY surprise » en cours : on remet le clavier d'origine avant de quitter
-let restoringKeyboard = false;
+// Gages en cours (QWERTY, fond d'écran) : on remet tout comme avant de quitter
+let restoring = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
+  ghost.stop();  // gage « Notif fantôme »
   playtime.stop();
-  if (restoringKeyboard || !keyboard.active()) return;
+  if (restoring || !(keyboard.active() || wallpaper.active())) return;
   e.preventDefault();
-  restoringKeyboard = true;
-  keyboard.restore().finally(() => app.quit());
+  restoring = true;
+  Promise.allSettled([keyboard.restore(), wallpaper.restore()]).finally(() => app.quit());
 });
