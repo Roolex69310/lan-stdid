@@ -60,6 +60,12 @@
     <p class="muted">Trophées, points des joueurs, récompenses et gages. Les joueurs voient les changements en direct.</p>
     <p id="err"></p>
 
+    <div id="happyBox" class="card row" style="align-items:center; justify-content:space-between">
+      <span>🍻 <strong>Happy hour</strong> <span class="muted">— tous les gages à −20 % pendant 10 min, annoncée sur tous les écrans</span>
+        <span id="happyState" class="tag"></span></span>
+      <button type="button" id="happyBtn">Lancer une happy hour</button>
+    </div>
+
     <h2>Nouveau trophée</h2>
     <form id="newTrophy" class="card grid">
       <input name="icon" value="🏆" maxlength="4" title="Emoji">
@@ -149,7 +155,9 @@ async function refresh() {
     render(trophies, awards);
     renderPlayers(trophies, awards, await api('GET', '/api/adjustments'));
     renderRewards(await api('GET', '/api/rewards'));
-    renderForfeits(await api('GET', '/api/forfeits'));
+    const fo = await api('GET', '/api/forfeits');
+    renderForfeits(fo);
+    renderHappy(fo.happyHour);
     showErr(null);
   } catch (e) { showErr(e); }
 }
@@ -168,7 +176,7 @@ function render(trophies, awards) {
     return `<div class="trophy">
       <div class="icon">${esc(t.icon)}</div>
       <div class="grow">
-        <strong>${esc(t.name)}</strong> <span class="pts">${t.points} pts</span><span class="tag">${t.category === 'irl' ? 'IRL' : 'En jeu'}</span>
+        <strong>${esc(t.name)}</strong> <span class="pts">${t.points} pts</span><span class="tag">${t.category === 'irl' ? 'IRL' : t.category === 'auto' ? '🤖 automatique' : 'En jeu'}</span>
         <div class="muted">${esc(t.description)}</div>
         <div class="holders">${holders}</div>
         <form class="row" data-award="${t.id}">
@@ -263,7 +271,7 @@ $('#players').addEventListener('change', async (e) => {
 function renderRewards({ rewards, purchases }) {
   $('#rewards').innerHTML = rewards.length ? rewards.map((r) => `<div class="trophy">
       <div class="icon">🎫</div>
-      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span><div class="muted">${esc(r.description)}</div></div>
+      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span>${r.effect ? '<span class="tag">⚡ agit tout seul</span>' : ''}<div class="muted">${esc(r.description)}</div></div>
       <button type="button" class="danger" data-delreward="${r.id}">Retirer</button>
     </div>`).join('') : '<p class="muted">Aucun ticket en vente.</p>';
 
@@ -271,7 +279,7 @@ function renderRewards({ rewards, purchases }) {
   $('#ticketPurchases').innerHTML = purchases.length ? [...purchases].reverse().map((u) => `<div class="trophy" style="align-items:center">
       <div class="icon">🎫</div>
       <div class="grow">
-        <strong>${name(u.profileId)}</strong> : ${esc(u.name)} <span class="pts">${u.cost} pts</span>
+        <strong>${name(u.profileId)}</strong> : ${esc(u.name)} <span class="pts">${u.cost} pts</span>${u.effect ? `<span class="tag">⚡ ${u.effect === 'double-xp' ? 'activé' : u.used ? 'déclenché' : 'en réserve'}</span>` : ''}
         ${u.used ? '<span class="tag">✔ utilisé</span>' : '<span class="tag">à utiliser</span>'}${u.refunded ? '<span class="tag">↩ remboursé</span>' : ''}
         <div class="muted">${new Date(u.at).toLocaleString('fr-FR')}</div>
       </div>
@@ -295,7 +303,8 @@ function renderForfeits({ forfeits, inflictions }) {
       <div class="icon">${esc(i.icon)}</div>
       <div class="grow">
         <strong>${name(i.fromId)}</strong> ➜ <strong>${name(i.toId)}</strong> : ${esc(i.name)} <span class="pts">${i.cost} pts</span>
-        ${i.done ? '<span class="tag">✔ fait</span>' : ''}
+        ${i.done ? '<span class="tag">✔ fait</span>' : ''}${i.blocked ? '<span class="tag">🛡️ bloqué</span>' : ''}${i.reversedBy ? `<span class="tag">🔄 renvoyé par ${name(i.reversedBy)}</span>` : ''}
+        ${i.message ? `<div style="overflow-wrap:anywhere">« ${esc(i.message)} »</div>` : ''}${i.image ? `<a href="${esc(i.image)}" target="_blank"><img src="${esc(i.image)}" style="max-height:60px;margin-top:4px;border-radius:4px"></a>` : ''}
         <div class="muted">${new Date(i.at).toLocaleString('fr-FR')}</div>
       </div>
       <button type="button" class="ghost" data-done="${i.id}" data-val="${i.done ? '' : 1}">${i.done ? 'Remettre à faire' : '✔ Fait'}</button>
@@ -322,6 +331,24 @@ $('#inflictions').addEventListener('click', async (e) => {
     if (done) { await api('POST', `/api/inflictions/${done}/done`, { done: !!val }); refresh(); }
     if (cancel && confirm("Annuler ce gage ? L'acheteur récupère ses points.")) { await api('DELETE', '/api/inflictions/' + cancel); refresh(); }
   } catch (err) { showErr(err); }
+});
+
+// Happy hour : lancer / arrêter, avec le temps restant
+let happyTick = null;
+function renderHappy(h) {
+  clearInterval(happyTick);
+  const show = () => {
+    const left = h && h.active ? h.until - Date.now() : 0;
+    $('#happyState').textContent = left > 0 ? `en cours · ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'inactive';
+    $('#happyBtn').textContent = left > 0 ? 'Arrêter la happy hour' : 'Lancer une happy hour';
+    $('#happyBtn').dataset.active = left > 0 ? '1' : '';
+  };
+  show();
+  happyTick = setInterval(show, 1000);
+}
+$('#happyBtn').addEventListener('click', async () => {
+  const active = !!$('#happyBtn').dataset.active;
+  try { renderHappy(await api('POST', '/api/admin/happy-hour', { start: !active })); refresh(); } catch (err) { showErr(err); }
 });
 
 $('#newReward').addEventListener('submit', async (e) => {

@@ -96,6 +96,14 @@
     </nav>
   </header>
 
+  <!-- Happy hour : bandeau sur tous les onglets pendant que les gages sont en promo -->
+  <div id="happy" class="happy" hidden>
+    <span class="happy-beer" aria-hidden="true">🍻</span>
+    <b>Happy hour</b>
+    <span class="happy-txt">Tous les gages à <em id="happy-discount">−20 %</em></span>
+    <span class="happy-timer" id="happy-timer">10:00</span>
+  </div>
+
   <main class="content">
     <!-- Barre d'XP : tube de verre rempli de liquide vert fluo (niveau à gauche) -->
     <section id="xp" class="xp" aria-label="Expérience" hidden>
@@ -176,6 +184,7 @@
       <div class="tab-head">
         <h2 class="title-xl">Gages <span>à infliger</span></h2>
         <div id="balance" class="balance"></div>
+        <div id="protect" class="protect" hidden></div>
         <p class="muted">Dépense tes points pour infliger un gage à un pote : il le reçoit en direct sur son écran 😈
           (les points dépensés sont retirés de ton score).</p>
       </div>
@@ -223,6 +232,7 @@
     <div class="kicker">// CHOISIS TA VICTIME</div>
     <h1 id="pick-title"></h1>
     <p id="pick-desc" class="muted"></p>
+    <div id="pick-input"></div>
     <div id="pick-list" class="pick-list"></div>
     <p id="pick-error" class="error"></p>
     <div class="row end">

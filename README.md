@@ -143,6 +143,17 @@ les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discor
 **Gage « Clic clic pan pan »** (35 pts) : pendant 2 minutes, chaque clic de souris (gauche ou droit) de la victime
 joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrivent normalement au jeu.
 
+### Tickets spéciaux, happy hour, trophées automatiques
+
+- **Tickets qui agissent tout seuls** : ⚡ Double XP (1 h, dès l'achat), 🔄 Uno Reverse (le prochain gage reçu repart chez
+  son envoyeur), 🛡️ Bouclier (bloque le prochain gage reçu, l'envoyeur perd ses points). Personne ne voit qui en a.
+- **Happy hour** : bouton dans l'admin → tous les gages à −20 % pendant 10 min, bandeau sur le site + pop-up dans le launcher.
+- **Trophées automatiques** (catégorie « auto ») : Premier sang, Premier niveau 5, Accro (10 h de jeu), Nuit blanche
+  (30 min de jeu entre 3 h et 6 h), Bourreau (5 gages infligés), Souffre-douleur (5 reçus), Client fidèle (3 tickets).
+  Décernés tout seuls ; si l'orga en retire un, il n'est pas redonné.
+- **Gages via le launcher** : 🖼️ Fond d'écran piégé (image choisie par l'acheteur, 1 h), 📢 Message en pleine face,
+  🔔 Notif fantôme (15 min de fausses notifications sonores).
+
 ### Points et trophées d'un joueur
 
 Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une

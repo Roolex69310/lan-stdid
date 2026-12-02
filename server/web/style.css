@@ -775,3 +775,36 @@ h1 { font-size: 30px; line-height: 1.1; }
   .xp-glass::after { display: none; }
   .xp-gloss, .xp-caustics { filter: none; }
 }
+
+/* ---------- Happy hour ---------- */
+.happy { position: relative; z-index: 15; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+  padding: 8px 18px; font: 700 14px var(--display); letter-spacing: .14em; text-transform: uppercase; color: #2a1c00;
+  background: linear-gradient(100deg, #ffc83d, #ff9a5c 35%, #ff4fd8 65%, #ffc83d); background-size: 300% 100%;
+  box-shadow: 0 0 30px rgba(255, 200, 61, .5); animation: happy-shift 3s linear infinite, drop-in .5s var(--ease-out) both; }
+.happy b { font-size: 17px; letter-spacing: .2em; }
+.happy em { font-style: normal; background: #2a1c00; color: #ffc83d; padding: 1px 8px; }
+.happy-beer { font-size: 20px; display: inline-block; animation: cheers 1s ease-in-out infinite alternate; }
+.happy-timer { font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, .25); color: #fff; padding: 2px 10px; min-width: 64px; text-align: center; }
+@keyframes happy-shift { to { background-position: 300% 0; } }
+@keyframes cheers { from { transform: rotate(-12deg); } to { transform: rotate(12deg) scale(1.15); } }
+.cost.promo { background: linear-gradient(90deg, #ffc83d, #ff4fd8); color: #2a1c00; animation: badge-pulse 1.2s ease-in-out infinite; }
+.cost.promo s { opacity: .6; font-weight: 600; }
+
+/* Protections en réserve (bouclier, uno reverse) */
+.protect { display: flex; gap: 8px; }
+.protect span { font: 700 12px var(--display); letter-spacing: .1em; text-transform: uppercase; padding: 6px 12px; color: #9ad8ff;
+  background: rgba(154, 216, 255, .1); box-shadow: inset 0 0 0 1px rgba(154, 216, 255, .35); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+
+/* Fenêtre de choix : message / image */
+.pick-field { display: flex; flex-direction: column; gap: 6px; font: 600 12px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--violet); }
+.pick-field textarea { resize: none; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); color: var(--text); padding: 10px 12px; font: 600 16px var(--body); text-transform: none; letter-spacing: 0; outline: none; }
+.pick-field textarea:focus { border-color: var(--pink); }
+.pick-field small { align-self: flex-end; color: var(--muted); }
+.pick-image input { color: var(--muted); font: 500 13px var(--body); text-transform: none; letter-spacing: 0; }
+.pick-image img { max-height: 140px; max-width: 100%; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); }
+
+.xp-double { color: var(--gold); text-shadow: 0 0 8px rgba(255, 200, 61, .6); }
+.trophy .tag.auto { color: var(--lime); background: rgba(182, 255, 59, .12); }
+@media (max-width: 760px) { .happy { font-size: 11px; gap: 8px; } .happy b { font-size: 13px; } }
+.unlock-desc.big-msg { font: 700 clamp(24px, 4.5vw, 40px)/1.2 var(--display); color: #fff; overflow-wrap: anywhere; margin: 14px auto 6px; max-width: 90vw;
+  text-shadow: 0 0 18px rgba(255, 79, 216, .9), 0 2px 0 #000; }
