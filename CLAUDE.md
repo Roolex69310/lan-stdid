@@ -109,7 +109,8 @@ Thème « HUD esport » **violet foncé**, beaucoup de motion design.
 
 - Node 26 : l'installation d'Electron échoue en silence (binaire non extrait) → voir README.
 - Build du .exe (`npm run dist`) : échoue si le chemin du projet est trop long (NSIS) ;
-  `signAndEditExecutable: false` est voulu (sinon erreur de liens symboliques sans admin).
+  `signAndEditExecutable: false` est voulu (sinon erreur de liens symboliques sans admin) ; du coup l'icône
+  de l'église (`launcher/build/icon.ico`) et le nom sont mis dans le .exe par `launcher/build/after-pack.js` (rcedit).
 - Le .exe n'est pas signé : avertissement SmartScreen normal.
 - Ne jamais committer : `server/config.json`, `server/data/`, les zips de jeux, `launcher/dist/`.
 
