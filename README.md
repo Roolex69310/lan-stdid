@@ -24,7 +24,8 @@ lan-launcher/
 4. Onglet **Jeux** :
    - **jeux LAN** : bouton « Télécharger » (le .zip vient du PC de l'orga, donc rapide),
      puis on extrait et on lance le .exe indiqué sur la carte ;
-   - **jeux Steam** : « Installer via Steam » / « Jouer » ouvrent Steam directement.
+   - **jeux Steam** : « Installer » / « Jouer » ouvrent Steam (un rappel indique que Steam doit être lancé) ;
+   - **jeux externes** (ex. Minecraft) : lien vers leur page de téléchargement officielle.
    - Si tu remplaces un zip et changes sa `version`, ceux qui l'avaient téléchargé voient « Nouvelle version ».
 5. Onglets **Classement** et **Trophées** : mis à jour toutes les 15 s, avec une notification quand on gagne un trophée.
 
@@ -71,11 +72,12 @@ npm start
 | Champ | Rôle |
 |---|---|
 | `id` | identifiant unique, sans espaces |
-| `type` | `lan` (zip partagé par l'orga) ou `steam` |
+| `type` | `lan` (zip partagé par l'orga), `steam`, ou `externe` (jeu à installer soi-même, ex. Minecraft) |
 | `version` | pour les jeux LAN : **change-la** quand tu remplaces le zip |
 | `archive` | nom du .zip dans `server/games/` |
 | `exe` | chemin de l'exécutable **à l'intérieur du zip** (affiché aux joueurs) |
 | `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
+| `url` | pour `externe` : lien de téléchargement affiché aux joueurs |
 | `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
 | `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
 
@@ -101,7 +103,8 @@ et décerne-les. Le joueur reçoit une notification sur le site, et le classemen
 
 Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,
 puis **affiche le site de la LAN** dans sa fenêtre, avec en plus : installation et mises à jour **automatiques**
-des jeux (téléchargement + extraction, installations Steam déclenchées seules), bouton « Jouer » qui lance
+des jeux LAN (téléchargement + extraction), détection des jeux Steam déjà installés (Steam n'est ouvert que si
+le joueur clique sur « Installer »), bouton « Jouer » qui lance
 vraiment le jeu, et un onglet « Réglages » (dossier des jeux, serveur).
 Comme elle affiche le site du serveur, toute modification du site apparaît aussi dans le launcher, sans le reconstruire.
 

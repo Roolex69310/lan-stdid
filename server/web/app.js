@@ -529,18 +529,23 @@ function changed(name, data) {
 }
 
 // ---------- Jeux ----------
+const TYPE_LABEL = { steam: 'Steam', lan: 'LAN', externe: 'Externe' };
+const typeBadge = (g) => `<span class="badge">${TYPE_LABEL[g.type] || esc(g.type)}</span>`;
+
 function renderGames() {
   const box = $('#games');
   if (!state.games) {
     box.innerHTML = Array.from({ length: 6 }, () => '<div class="skel"></div>').join('');
     return;
   }
+  // Rappel : les jeux Steam ne se téléchargent que si Steam est lancé
+  $('#steam-reminder').hidden = !state.games.some((g) => g.type === 'steam');
   if (LAUNCHER) return renderLauncherGames();
   const downloaded = store.get('downloaded', {});
   if (!changed('games', [state.games, downloaded])) return;
 
   box.innerHTML = state.games.length ? state.games.map((g, i) => {
-    const badges = [`<span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span>`];
+    const badges = [typeBadge(g)];
     let actions = '';
     let hint = '';
     if (g.type === 'lan') {
@@ -551,6 +556,8 @@ function renderGames() {
         ? `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
+    } else if (g.type === 'externe') {
+      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '';
     } else {
       actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
@@ -620,14 +627,15 @@ $('#games').addEventListener('click', (e) => {
 // ---------- Jeux en mode launcher : installation automatique ----------
 const INSTALL_LABEL = {
   installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
-  steam: 'Via Steam', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  steam: 'Via Steam', missing: 'À installer', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  external: 'À part',
 };
 
 function renderLauncherGames() {
   const box = $('#games');
   const statusOf = (g) => state.install[g.id] || { status: 'queued', message: 'Vérification…' };
 
-  const required = state.games.filter((g) => g.autoInstall !== false);
+  const required = state.games.filter((g) => g.autoInstall !== false && g.type !== 'externe');
   const ready = required.filter((g) => statusOf(g).status === 'installed').length;
   const sum = $('#install-summary');
   sum.hidden = false;
@@ -644,7 +652,8 @@ function renderLauncherGames() {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
           + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
-      else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
       const busy = s.status === 'downloading' || s.status === 'extracting';
@@ -652,7 +661,7 @@ function renderLauncherGames() {
         <div class="game-in">
           <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
             ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
-            <div class="badges"><span class="badge">${g.type === 'steam' ? 'Steam' : 'LAN'}</span><span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
+            <div class="badges">${typeBadge(g)}<span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
           </div>
           <div class="body">
             <div class="title">${esc(g.name)}</div>

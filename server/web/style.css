@@ -478,6 +478,20 @@ h1 { font-size: 30px; line-height: 1.1; }
 .badge.st-downloading, .badge.st-extracting { background: var(--violet); color: #16062a; animation: badge-pulse 1.2s ease-in-out infinite; }
 .badge.st-error { background: var(--danger); color: #fff; }
 .badge.st-steam { background: var(--pink); color: #fff; }
+.badge.st-missing { background: var(--violet); color: #16062a; }
+
+/* Rappel « Steam doit être lancé » */
+.steam-reminder { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; padding: 12px 18px;
+  background: linear-gradient(90deg, rgba(255, 79, 216, .16), rgba(185, 140, 255, .06));
+  border-left: 3px solid var(--pink); box-shadow: inset 0 0 24px rgba(255, 79, 216, .08);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  animation: reminder-in .6s var(--ease-out) both; }
+.steam-reminder[hidden] { display: none; }
+.steam-reminder p { margin: 0; font-size: 14px; color: var(--muted); }
+.steam-reminder b { font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--pink); text-shadow: 0 0 10px rgba(255, 79, 216, .6); }
+.sr-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 0 rgba(255, 79, 216, .7); animation: sr-ping 1.6s ease-out infinite; }
+@keyframes sr-ping { to { box-shadow: 0 0 0 12px rgba(255, 79, 216, 0); } }
+@keyframes reminder-in { from { opacity: 0; transform: translateX(-16px); } }
 .game .actions .btn.icon { flex: 0 0 auto; padding-inline: 14px; }
 
 /* ---------- Réglages (launcher) ---------- */
