@@ -141,7 +141,8 @@ puis remet sa disposition d'origine (même si le launcher est fermé entre-temps
 les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discord). La victime peut annuler avec Win+Espace.
 
 **Gage « Clic clic pan pan »** (35 pts) : pendant 2 minutes, chaque clic de souris (gauche ou droit) de la victime
-joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrivent normalement au jeu.
+joue un prout (au plus un toutes les 0,15 s). Le son est `launcher/assets/sounds/prout.wav` :
+tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en a plusieurs). Les clics arrivent normalement au jeu.
 
 ### Tickets spéciaux, happy hour, trophées automatiques
 
