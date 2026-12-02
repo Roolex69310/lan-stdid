@@ -34,6 +34,7 @@
       "icon": "renderer/icon.png"
     },
     "nsis": {
+      "artifactName": "LAN-STDID-Setup-${version}.${ext}",
       "oneClick": true,
       "perMachine": false
     },

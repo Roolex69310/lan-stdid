@@ -40,8 +40,8 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "dist/LAN STDID Setup ${VERSION}.exe#LAN STDID - Installeur (Windows)" \
+            "dist/LAN-STDID-Setup-${VERSION}.exe#LAN STDID - Installeur (Windows)" \
             "dist/LAN-STDID-portable.exe#LAN STDID - Version portable (sans installation)" \
             --title "LAN STDID ${VERSION}" \
             --generate-notes \
-            --notes "Télécharge **LAN STDID Setup ${VERSION}.exe** et lance-le. Windows SmartScreen peut afficher un avertissement (le .exe n'est pas signé) : « Informations complémentaires » puis « Exécuter quand même »."
+            --notes "Télécharge **LAN-STDID-Setup-${VERSION}.exe** et lance-le. Windows SmartScreen peut afficher un avertissement (le .exe n'est pas signé) : « Informations complémentaires » puis « Exécuter quand même »."

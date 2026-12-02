@@ -126,7 +126,8 @@ Pièges connus :
 ## Télécharger / publier le launcher (Releases)
 
 **Joueurs** : page [Releases](https://github.com/Roolex69310/lan-stdid/releases) du dépôt →
-dernière version → **LAN STDID Setup x.y.z.exe** (ou la version portable).
+dernière version → **LAN-STDID-Setup-x.y.z.exe** (ou la version portable `LAN-STDID-portable.exe`).
+(Pour la v1.0.0, l'installeur s'appelle `LAN.STDID.Setup.1.0.0.exe`.)
 
 **Publier une nouvelle version** : c'est automatique. Il suffit de pousser un tag :
 
