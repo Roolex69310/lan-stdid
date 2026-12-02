@@ -141,7 +141,8 @@ puis remet sa disposition d'origine (même si le launcher est fermé entre-temps
 les lettres (Minecraft : Z n'avance plus) et partout où on écrit (chat, Discord). La victime peut annuler avec Win+Espace.
 
 **Gage « Clic clic pan pan »** (35 pts) : pendant 2 minutes, chaque clic de souris (gauche ou droit) de la victime
-joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrivent normalement au jeu.
+joue un prout (au plus un toutes les 0,15 s). Le son est `launcher/assets/sounds/prout.wav` :
+tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en a plusieurs). Les clics arrivent normalement au jeu.
 
 ### Tickets spéciaux, happy hour, trophées automatiques
 
@@ -153,6 +154,11 @@ joue un prout au hasard parmi 5 (au plus un toutes les 0,15 s). Les clics arrive
   Décernés tout seuls ; si l'orga en retire un, il n'est pas redonné.
 - **Gages via le launcher** : 🖼️ Fond d'écran piégé (image choisie par l'acheteur, 1 h), 📢 Message en pleine face,
   🔔 Notif fantôme (15 min de fausses notifications sonores).
+  🪰 La mouche (une mouche marche et fait de petits vols partout sur l'écran 5 min, les clics passent au travers), 🔀 Clic gauche ↔ droit
+  (boutons de la souris inversés 2 min ; sans effet dans les jeux qui lisent la souris en « raw input », beaucoup de FPS),
+  🙃 Écran à l'envers (écran principal retourné 30 s ; un jeu en plein écran exclusif peut se réduire),
+  🎙️ Micro coupé (tous les micros coupés dans Windows 2 min : Discord n'entend plus rien).
+  Tout est remis comme avant à la fin, à la fermeture du launcher, ou à son redémarrage s'il a planté.
 
 ### Points et trophées d'un joueur
 
