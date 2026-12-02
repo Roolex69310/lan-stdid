@@ -321,20 +321,111 @@
   arcadeBtn.addEventListener('click', open);
   document.querySelector('#tab-games .tab-head .title-xl')?.after(arcadeBtn);
 
-  // Le gros « 6 7 »
+  // Le gros « 6 7 » : chaque chiffre posé dans une main paume vers le haut, les mains « pèsent » chacune leur tour
+  // (le dégradé n'est défini qu'une fois, dans la 1re main, pour ne pas dupliquer son id)
+  const HAND = (defs) => `<svg class="ss-hand" viewBox="0 0 200 160" aria-hidden="true">
+    ${defs ? `<defs><linearGradient id="ss-skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd9f6"/><stop offset=".45" stop-color="#ff86e6"/><stop offset="1" stop-color="#a23ad0"/></linearGradient></defs>` : ''}
+    <path class="ss-palm" d="M118 160L122 96C122 84 118 76 104 74C80 76 50 76 26 70C10 66 8 53 20 51C40 49 62 51 82 49
+      C86 41 90 29 96 23C101 17 110 20 109 29C108 37 106 43 113 47C126 50 146 52 156 66L164 160Z"/>
+    <path class="ss-fold" d="M26 58C46 60 62 61 82 60M28 64C48 67 64 68 86 67M110 52C122 56 132 60 140 70"/>
+    <path class="ss-sleeve" d="M113 122H167L171 162H110Z"/>
+  </svg>`;
   const ss = document.createElement('div');
   ss.id = 'sixseven';
   ss.hidden = true;
   ss.innerHTML = `
     <div class="ss-rays"></div>
     <div class="ss-card">
-      <div class="ss-digits"><b class="ss-6" data-text="6">6</b><b class="ss-7" data-text="7">7</b></div>
+      <div class="ss-digits">
+        <div class="ss-side ss-6"><b>6</b>${HAND(true)}</div>
+        <div class="ss-side ss-7"><b>7</b>${HAND(false)}</div>
+      </div>
       <div class="ss-kicker">ARCADE DÉBLOQUÉE</div>
       <div class="ss-desc">Le bouton <b>🕹️ Arcade</b> t'attend dans l'onglet <b>Jeux</b>. Chut, ne le dis à personne…</div>
       <div class="ss-hint">clique pour continuer</div>
     </div>`;
   document.body.append(ss);
   let ssTimers = [];
+
+  // ---------- Le son : « SIX SEVEN ! » hurlé + klaxon de stade + gros boum ----------
+  // Si un fichier sons/six-seven.mp3 existe sur le serveur (ex. un pote qui hurle), on le joue ;
+  // sinon c'est la voix de synthèse de Windows / du navigateur qui crie.
+  const sfx = (() => {
+    let ac = null, clip = null;
+    const audio = () => {
+      if (!ac) { const A = window.AudioContext || window.webkitAudioContext; ac = A ? new A() : null; }
+      if (ac?.state === 'suspended') ac.resume();
+      return ac;
+    };
+    // Klaxon : accord de dents de scie légèrement désaccordées, filtré, avec un petit vibrato
+    function horn(at, dur) {
+      const a = audio(); if (!a) return;
+      const t = a.currentTime + at;
+      const out = a.createGain();
+      out.gain.setValueAtTime(0, t);
+      out.gain.linearRampToValueAtTime(0.16, t + 0.02);
+      out.gain.setValueAtTime(0.16, t + dur - 0.06);
+      out.gain.linearRampToValueAtTime(0, t + dur);
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
+      out.connect(lp).connect(a.destination);
+      const lfo = a.createOscillator(), lfoGain = a.createGain();
+      lfo.frequency.value = 7; lfoGain.gain.value = 6;
+      lfo.connect(lfoGain);
+      for (const f of [233, 294, 349, 466]) {
+        const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = Math.random() * 14 - 7;
+        lfoGain.connect(o.frequency);
+        o.connect(out); o.start(t); o.stop(t + dur + 0.05);
+      }
+      lfo.start(t); lfo.stop(t + dur + 0.05);
+    }
+    // Boum grave quand un chiffre atterrit
+    function boom(at) {
+      const a = audio(); if (!a) return;
+      const t = a.currentTime + at;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.45);
+      g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.6);
+    }
+    function voice() {
+      const voices = speechSynthesis.getVoices();
+      return voices.find((v) => /^en/i.test(v.lang) && /david|mark|guy|male|google us/i.test(v.name))
+        || voices.find((v) => /^en-US/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang)) || null;
+    }
+    function shout(text, at) {
+      if (!('speechSynthesis' in window)) return;
+      ssTimers.push(setTimeout(() => {
+        const u = new SpeechSynthesisUtterance(text);
+        const v = voice();
+        if (v) u.voice = v;
+        u.lang = v?.lang || 'en-US';
+        u.volume = 1; u.rate = 1.05; u.pitch = 1.35;
+        speechSynthesis.speak(u);
+      }, at * 1000));
+    }
+    if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => speechSynthesis.getVoices()); }
+
+    return {
+      play() {
+        audio();
+        boom(0.55); boom(0.85);
+        horn(0.55, 0.22); horn(0.85, 0.22); horn(1.15, 0.7);
+        clip = new Audio('sons/six-seven.mp3');
+        clip.volume = 1;
+        clip.play().catch(() => {
+          clip = null;
+          shout('SIX!', 0.3); shout('SEVEN!', 0.6);
+          shout('SIX SEVEN!', 1.9); shout('SIX SEVEN!', 3.1);
+        });
+      },
+      stop() {
+        if (clip) { clip.pause(); clip = null; }
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+      },
+    };
+  })();
 
   function sixSeven() {
     if (!ss.hidden) return;
@@ -345,16 +436,18 @@
     const cx = innerWidth / 2, cy = innerHeight / 2;
     const boom = (x, y, power = 13) => fx.burst(x, y, { count: 120, power, confetti: true });
     ssTimers = [
-      setTimeout(() => boom(cx - 120, cy - 40), 350),  // le 6 tombe
-      setTimeout(() => boom(cx + 120, cy - 40), 650),  // le 7 tombe
-      setTimeout(() => { boom(innerWidth * 0.15, innerHeight * 0.85, 16); boom(innerWidth * 0.85, innerHeight * 0.85, 16); }, 1100),
-      setTimeout(() => boom(cx, cy, 18), 1700),
-      setTimeout(closeSixSeven, 6000),
+      setTimeout(() => boom(cx - 120, cy - 40), 550),  // le 6 atterrit
+      setTimeout(() => boom(cx + 120, cy - 40), 850),  // le 7 atterrit
+      setTimeout(() => { boom(innerWidth * 0.15, innerHeight * 0.85, 16); boom(innerWidth * 0.85, innerHeight * 0.85, 16); }, 1200),
+      setTimeout(() => boom(cx, cy, 18), 1900),
+      setTimeout(closeSixSeven, 6500),
     ];
+    sfx.play();
   }
   function closeSixSeven() {
     if (ss.hidden || ss.classList.contains('closing')) return;
     ssTimers.forEach(clearTimeout);
+    sfx.stop();
     ss.classList.add('closing');
     setTimeout(() => {
       ss.hidden = true;

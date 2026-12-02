@@ -14,6 +14,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
     arcade.js/.css  arcade secrète (Démineur, Blocs néon, Crypte) : 6 clics sur l'église puis 7 sur « LAN STDID »
                     (barre du haut) → « 6 7 » plein écran, puis bouton Arcade dans l'onglet Jeux
+                    son : web/sons/six-seven.mp3 s'il existe, sinon voix de synthèse + klaxon (Web Audio)
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
