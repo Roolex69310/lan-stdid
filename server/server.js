@@ -36,19 +36,25 @@ try {
 // (une récompense supprimée dans l'admin ne revient pas au redémarrage)
 const DEFAULT_REWARDS = [
   { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", minPoints: 100, minTrophies: 5, maxRank: 0 },
-  { name: 'Lancer de fromage', description: "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.", minPoints: 50, minTrophies: 0, maxRank: 0 },
+  { name: 'Lancer de fromage', description: "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.", minPoints: 100, minTrophies: 0, maxRank: 0,
+    previous: [{ description: "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.", minPoints: 50 }] },
 ];
+// previous : anciennes versions d'une récompense par défaut, mises à jour au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
 if (!db.seededRewards) db.seededRewards = db.rewards ? [DEFAULT_REWARDS[0].name] : [];
 if (!db.rewards) db.rewards = [];
-const newRewards = DEFAULT_REWARDS.filter((r) => !db.seededRewards.includes(r.name));
-if (newRewards.length) {
-  for (const r of newRewards) {
+let rewardsChanged = false;
+for (const { previous = [], ...r } of DEFAULT_REWARDS) {
+  if (!db.seededRewards.includes(r.name)) {
     db.rewards.push({ id: crypto.randomBytes(8).toString('hex'), ...r });
     db.seededRewards.push(r.name);
+    rewardsChanged = true;
   }
-  saveDb();
+  const old = db.rewards.find((x) => x.name === r.name
+    && previous.some((v) => v.description === x.description && v.minPoints === x.minPoints));
+  if (old) { Object.assign(old, r); rewardsChanged = true; }
 }
+if (rewardsChanged) saveDb();
 if (!db.redemptions) db.redemptions = [];
 // Gages : achetés avec des points et infligés à un autre joueur.
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
