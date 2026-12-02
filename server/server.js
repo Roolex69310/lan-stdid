@@ -48,6 +48,7 @@ if (!db.redemptions) db.redemptions = [];
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
 // notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
+// action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -60,6 +61,8 @@ const DEFAULT_FORFEITS = [
   { icon: '🛒', name: 'Réapprovisionnement', description: 'Ravitaille celui qui t\'a infligé ce gage : à boire et à manger, servi avec le sourire.', cost: 20 },
   { icon: '🌶️', name: "Un p'tit tenders ?", description: 'Mange un tenders recouvert de sauce extra-forte. En entier, sans rien boire avant la dernière bouchée.', cost: 35 },
   { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
+  // action « close-game » : le launcher de la victime ferme son jeu après un compte à rebours
+  { icon: '💥', name: 'Alt+F4', description: 'Ton jeu se ferme tout seul dans 5 secondes. Sauvegarde vite !', cost: 50, action: 'close-game' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés
@@ -393,6 +396,7 @@ app.post('/api/forfeits/:id/buy', (req, res) => {
     id: newId(), forfeitId: forfeit.id, icon: forfeit.icon, name: forfeit.name, description: forfeit.description,
     cost: forfeit.cost, fromId: from.id, toId: to.id, done: false, at: new Date().toISOString(),
   };
+  if (forfeit.action) infliction.action = forfeit.action;
   db.inflictions.push(infliction);
   saveDb();
   console.log(`😈 ${from.name} inflige « ${forfeit.name} » à ${to.name}`);

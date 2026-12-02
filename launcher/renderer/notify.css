@@ -6,6 +6,7 @@
   --cut: 16px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; user-select: none; }
 body { display: flex; align-items: flex-end; justify-content: flex-end; padding: 10px; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--text); }
 
@@ -53,6 +54,16 @@ body { display: flex; align-items: flex-end; justify-content: flex-end; padding:
 .from img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--pink); }
 .desc { font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; animation: rise .5s .65s var(--ease-out) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+.countdown { font: 700 13px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); animation: rise .5s .65s var(--ease-out) both; }
+.countdown b { display: inline-block; min-width: 1.2em; margin-left: 6px; font-size: 30px; line-height: 1; color: var(--danger); text-shadow: 0 0 16px rgba(255, 61, 110, .9); vertical-align: -5px; }
+.countdown b.tick { animation: tick .9s var(--ease-pop); }
+.countdown.boom { color: var(--danger); font-size: 20px; text-shadow: 0 0 14px rgba(255, 61, 110, .8); }
+.card.boom { animation: boom .5s ease-out; }
+.card.boom .flash { background: var(--danger); animation: flash-boom .7s ease-out both; }
+@keyframes flash-boom { from { opacity: .7; } to { opacity: 0; } }
+@keyframes tick { from { transform: scale(1.8); opacity: .3; } }
+@keyframes boom { 20% { transform: translate(-8px, 2px) rotate(-1deg); } 40% { transform: translate(7px, -2px) rotate(1deg); } 60% { transform: translate(-4px, 1px); } 80% { transform: translate(2px, 0); } }
 
 .timer { position: absolute; left: var(--cut); right: 14px; bottom: 7px; height: 3px; background: rgba(255, 255, 255, .08); }
 .timer i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--pink)); box-shadow: 0 0 10px var(--pink); transform-origin: left; animation: countdown linear both; }

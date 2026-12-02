@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, Notification, screen } = require('electron');
 const path = require('path');
+const { execFile } = require('child_process');
 const settings = require('./src/settings');
 const { discoverServer } = require('./src/discovery');
 const Installer = require('./src/installer');
@@ -10,6 +11,7 @@ let installer = null;
 let serverUrl = null;
 let lanName = '';
 let pollTimer = null;
+let lastGames = []; // dernière liste des jeux reçue du serveur (pour le gage « Alt+F4 »)
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -82,6 +84,7 @@ function startPolling() {
 async function poll() {
   try {
     const games = await api('GET', '/api/games');
+    lastGames = games;
     send('games', games);
     await installer.sync({ serverUrl, installDir: settings.get().installDir, games });
     send('online', true);
@@ -110,7 +113,30 @@ async function checkNewForfeits() {
       icon: inf.icon, name: inf.name, description: inf.description,
       from: from ? from.name : '???',
       avatar: from && from.avatar ? serverUrl + from.avatar : '',
+      countdown: inf.action === 'close-game' ? CLOSE_GAME_DELAY : 0,
     });
+  }
+}
+
+// ---------- Gage « Alt+F4 » : fermeture des jeux de la LAN ----------
+// Seuls les programmes des jeux de la LAN sont fermés (champ « process » de games.json, et l'exe des jeux LAN) :
+// jamais la fenêtre au premier plan, qui pourrait être Discord, un navigateur, un document…
+const CLOSE_GAME_DELAY = 5; // secondes de compte à rebours affiché dans la pop-up
+
+function gameProcesses() {
+  const names = new Set();
+  for (const g of lastGames) {
+    for (const name of [].concat(g.process || [])) names.add(name);
+    if (g.type === 'lan' && g.exe) names.add(path.basename(g.exe));
+  }
+  return [...names].filter((n) => /^[\w .()+-]+\.exe$/i.test(n));
+}
+
+function closeGames() {
+  if (process.platform !== 'win32') return;
+  for (const name of gameProcesses()) {
+    // /F : fermeture forcée (comme « Fin de tâche ») ; erreur ignorée si le jeu n'est pas lancé
+    execFile('taskkill', ['/IM', name, '/F', '/T'], { windowsHide: true }, () => {});
   }
 }
 
@@ -140,10 +166,14 @@ function nextPopup() {
   });
   popupWin.setAlwaysOnTop(true, 'screen-saver');
   popupWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  popupWin.loadFile(path.join(__dirname, 'renderer', 'notify.html'), { query: { d: JSON.stringify({ ...data, duration: POPUP.duration }) } });
+  // Avec compte à rebours : la pop-up reste jusqu'à la fermeture du jeu, puis encore quelques secondes
+  const duration = data.countdown ? data.countdown * 1000 + 4000 : POPUP.duration;
+  popupWin.loadFile(path.join(__dirname, 'renderer', 'notify.html'), { query: { d: JSON.stringify({ ...data, duration }) } });
   popupWin.once('ready-to-show', () => popupWin && popupWin.showInactive()); // sans voler le focus du jeu
+  // Le jeu est fermé même si la victime clique sur la pop-up pour la faire disparaître
+  if (data.countdown) setTimeout(closeGames, data.countdown * 1000 + 300);
   const w = popupWin;
-  const timer = setTimeout(() => { if (!w.isDestroyed()) w.close(); }, POPUP.duration + 800);
+  const timer = setTimeout(() => { if (!w.isDestroyed()) w.close(); }, duration + 800);
   w.on('closed', () => {
     clearTimeout(timer);
     popupWin = null;
