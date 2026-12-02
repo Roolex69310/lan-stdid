@@ -145,7 +145,11 @@ Pièges connus :
 dernière version → **LAN-STDID-Setup-x.y.z.exe** (ou la version portable `LAN-STDID-portable.exe`).
 (Pour la v1.0.0, l'installeur s'appelle `LAN.STDID.Setup.1.0.0.exe`.)
 
-**Publier une nouvelle version** : c'est automatique. Il suffit de pousser un tag :
+**Publier une nouvelle version** : c'est automatique, au choix :
+
+- **depuis GitHub** (même sur téléphone) : onglet **Actions** → **Release du launcher** → **Run workflow**
+  → laisse la branche `main`, tape la version (ex. `1.1.0`) → **Run workflow**. Le tag `v1.1.0` est créé tout seul ;
+- **ou en poussant un tag** depuis ton PC :
 
 ```bash
 git pull
@@ -154,8 +158,8 @@ git push origin v1.0.1
 ```
 
 GitHub Actions construit alors l'installeur et la version portable sur une machine Windows
-(~5 min, onglet « Actions ») et crée la release avec les deux .exe. Le numéro du tag devient
-la version du launcher. Seul le launcher a besoin d'une release : les changements du site
+(~5 min, onglet « Actions ») et crée la release avec les deux .exe. Le numéro de version devient
+celui du launcher (le workflow refuse un numéro déjà publié). Seul le launcher a besoin d'une release : les changements du site
 (`server/web/`) sont visibles dès que l'orga met à jour son serveur.
 
 ## Travailler à plusieurs

@@ -78,5 +78,7 @@ Thème « HUD esport » **violet foncé**, beaucoup de motion design.
 
 - `main` = version stable. Travailler sur une branche, puis Pull Request.
 - Messages de commit en français, courts.
-- Releases : pousser un tag `vX.Y.Z` déclenche `.github/workflows/release.yml` (runner Windows),
-  qui construit le launcher et publie les .exe dans les Releases. Ne pas committer de .exe.
+- Releases : `.github/workflows/release.yml` (runner Windows) construit le launcher et publie les .exe.
+  Se lance par l'onglet Actions (« Run workflow » + version, crée le tag lui-même) ou en poussant
+  un tag `vX.Y.Z`. Les sessions Claude cloud ne peuvent pas pousser de tag (403) : utiliser
+  « Run workflow ». Ne pas committer de .exe.
