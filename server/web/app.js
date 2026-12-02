@@ -589,14 +589,15 @@ function renderGames() {
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
     } else if (g.type === 'externe') {
-      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '';
+      // Pas encore de lien : le bouton est là, mais prévient que ça arrive
+      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
     } else {
       actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
       hint = `<a href="https://store.steampowered.com/app/${encodeURIComponent(g.steamAppId)}" target="_blank" rel="noopener">Page Steam ↗</a>`;
     }
     const meta = [g.type === 'lan' && g.version ? `v${esc(g.version)}` : '', g.autoInstall === false ? 'Optionnel' : ''].filter(Boolean).join(' · ');
-    return `<article class="game item" style="--i:${i}">
+    return `<article class="game item" style="--i:${i}" data-id="${esc(g.id)}">
       <div class="game-in">
         <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
           ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
@@ -639,6 +640,14 @@ $('#games').addEventListener('pointerout', (e) => {
     card.style.setProperty('--rx', '0deg');
     card.style.setProperty('--ry', '0deg');
   }
+});
+
+// Jeu sans lien de téléchargement pour l'instant
+$('#games').addEventListener('click', (e) => {
+  const soon = e.target.closest('[data-soon]');
+  if (!soon) return;
+  const g = state.games.find((x) => x.id === soon.closest('.game')?.dataset.id) || {};
+  toast(`⏳ Le lien de téléchargement${g.name ? ` de <b>${esc(g.name)}</b>` : ''} arrive bientôt, l'orga s'en occupe !`);
 });
 
 $('#games').addEventListener('click', (e) => {
@@ -685,7 +694,7 @@ function renderLauncherGames() {
           + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
       else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
-      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '';
+      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
       const busy = s.status === 'downloading' || s.status === 'extracting';
