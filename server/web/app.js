@@ -1179,6 +1179,9 @@ const xpFx = (() => {
     requestAnimationFrame(frame);
   }
 
+  // Animations réduites : le filtre « liquide » reste figé
+  if (REDUCED) document.querySelectorAll('#xp-wobble animate').forEach((a) => a.remove());
+
   function start() {
     if (REDUCED || running || document.hidden || $('#xp').hidden) return;
     running = true;
@@ -1201,11 +1204,11 @@ let shownXp = null;
 let xpAnim = 0;
 
 function setLiquid(pct, instant = false) {
-  const liquid = $('#xp-liquid');
-  liquid.classList.toggle('instant', instant);
-  liquid.style.setProperty('--fill', pct);
-  liquid.classList.toggle('empty', pct <= 0);
-  $('#xp-tube').setAttribute('aria-valuenow', Math.round(pct));
+  const tube = $('#xp-tube');
+  tube.classList.toggle('instant', instant);
+  tube.style.setProperty('--fill', pct);
+  tube.classList.toggle('empty', pct <= 0);
+  tube.setAttribute('aria-valuenow', Math.round(pct));
   // Les particules suivent le front du liquide pendant sa transition
   const id = ++xpAnim;
   const t0 = performance.now();
@@ -1258,6 +1261,8 @@ function renderXp() {
   if (prev && me.xp > prev.xp) {
     floatXp(me.xp - prev.xp, pct);
     xpFx.splash();
+    replay($('#xp-tube'), 'slosh');
+    setTimeout(() => $('#xp-tube').classList.remove('slosh'), 1200);
     countUp(curEl, prev.level === me.level ? prev.xpInLevel : 0, me.xpInLevel, 900);
   } else {
     curEl.textContent = me.xpInLevel;

@@ -635,7 +635,7 @@ h1 { font-size: 30px; line-height: 1.1; }
 /* =========================================================
    Barre d'XP : tube de verre + liquide vert fluo animé
    ========================================================= */
-.xp { --xp-h: 38px; display: flex; align-items: center; gap: 20px; margin: -6px 0 30px; animation: xp-in .8s var(--ease-out) both; }
+.xp { --xp-h: 42px; display: flex; align-items: center; gap: 20px; margin: -6px 0 30px; animation: xp-in .8s var(--ease-out) both; }
 @keyframes xp-in { from { opacity: 0; transform: translateX(-24px); } }
 
 /* Hexagone du niveau */
@@ -655,44 +655,78 @@ h1 { font-size: 30px; line-height: 1.1; }
 
 .xp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 
-/* Le tube en verre, avec ses embouts métalliques */
+/* Le tube en verre, avec ses embouts chromés (style années 2000) */
 .xp-tube-wrap { position: relative; padding: 0 12px; }
-.xp-tube-wrap::before, .xp-tube-wrap::after { content: ""; position: absolute; top: -5px; bottom: -5px; width: 16px; z-index: 3; border-radius: 6px;
-  background: linear-gradient(180deg, #8f8aa6, #2b2640 40%, #1a1626 60%, #6d6884); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px rgba(0, 0, 0, .5); }
+.xp-tube-wrap::before, .xp-tube-wrap::after { content: ""; position: absolute; top: -6px; bottom: -6px; width: 17px; z-index: 3; border-radius: 7px;
+  background: linear-gradient(180deg, #ffffff 0%, #dfe2ec 14%, #8d90a3 38%, #3a3c4a 50%, #c8cbd8 62%, #f4f5fa 80%, #9a9db0 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .5); }
 .xp-tube-wrap::before { left: 0; }
 .xp-tube-wrap::after { right: 0; }
-.xp-tube { position: relative; height: var(--xp-h); border-radius: 999px; overflow: hidden; isolation: isolate;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(8, 20, 6, .55) 45%, rgba(0, 0, 0, .65));
-  box-shadow: inset 0 3px 10px rgba(0, 0, 0, .75), inset 0 -2px 6px rgba(182, 255, 59, .08), 0 0 0 1.5px rgba(210, 255, 225, .22), 0 0 26px rgba(182, 255, 59, .12); }
+.xp-tube { --fill: 0; position: relative; height: var(--xp-h); border-radius: 999px; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(8, 20, 6, .55) 45%, rgba(0, 0, 0, .7));
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, .8), inset 0 -2px 6px rgba(182, 255, 59, .1), 0 0 0 1.5px rgba(210, 255, 225, .28), 0 0 26px rgba(182, 255, 59, .14); }
 
-/* Le liquide : dégradé vert fluo, front en vague qui ondule, courant qui défile */
-.xp-liquid { --fill: 0; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--fill) * 1% + 10px); max-width: calc(100% + 12px); z-index: 0;
-  background: linear-gradient(180deg, #f2ffc2 0%, #c9ff5a 18%, #9dff2e 45%, #46d61a 75%, #1f8a07 100%);
-  box-shadow: 0 0 24px rgba(182, 255, 59, .65);
+/* Halo vert derrière le liquide (hors du masque, sinon il serait coupé) */
+.xp-glowbar { position: absolute; left: 0; top: 6px; bottom: 2px; z-index: 0; width: calc(var(--fill) * 1%); border-radius: 999px;
+  background: #9dff2e; filter: blur(10px); opacity: .55; transition: width 1.2s cubic-bezier(.3, 1.3, .5, 1); }
+
+/* Le liquide : gel vert fluo façon « Aqua ». Masque = surface qui clapote (haut) ∩ (corps + front en vague) */
+.xp-liquid { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--fill) * 1% + 10px); max-width: calc(100% + 12px); z-index: 0;
+  /* Plus sombre en haut, la lumière « rebondit » en bas : c'est ce qui donne l'effet gel */
+  background: linear-gradient(180deg, #3fcf0c 0%, #27a504 28%, #3fcc0e 52%, #7cf52c 76%, #c9ff7a 92%, #eaffb8 100%);
+  box-shadow: inset 0 0 10px rgba(0, 70, 0, .55);
   transition: width 1.2s cubic-bezier(.3, 1.3, .5, 1);
-  -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 11px) 100% no-repeat,
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='24'><path d='M0 0H6Q12 6 6 12Q0 18 6 24H0Z'/></svg>") right 0 top 0 / 12px 24px repeat-y;
-  mask: linear-gradient(#000 0 0) left / calc(100% - 11px) 100% no-repeat,
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='24'><path d='M0 0H6Q12 6 6 12Q0 18 6 24H0Z'/></svg>") right 0 top 0 / 12px 24px repeat-y;
-  animation: xp-wave .9s linear infinite; }
-.xp-liquid.empty { visibility: hidden; }
-.xp-liquid.instant { transition: none; }
-@keyframes xp-wave { to { -webkit-mask-position: left 0 top 0, right 0 top 24px; mask-position: left 0 top 0, right 0 top 24px; } }
-.xp-flow { position: absolute; inset: 0; opacity: .55; mix-blend-mode: soft-light;
+  --wave-top: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 40' preserveAspectRatio='none'><path d='M0 8C13 3 27 3 40 8S67 13 80 8V40H0Z'/></svg>");
+  --wave-front: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='24'><path d='M0 0H6Q12 6 6 12Q0 18 6 24H0Z'/></svg>");
+  -webkit-mask-image: var(--wave-top), linear-gradient(#000 0 0), var(--wave-front);
+  -webkit-mask-size: 80px 100%, calc(100% - 11px) 100%, 12px 24px;
+  -webkit-mask-repeat: repeat-x, no-repeat, repeat-y;
+  -webkit-mask-position: 0 0, left top, right top;
+  -webkit-mask-composite: source-in, source-over;
+  mask-image: var(--wave-top), linear-gradient(#000 0 0), var(--wave-front);
+  mask-size: 80px 100%, calc(100% - 11px) 100%, 12px 24px;
+  mask-repeat: repeat-x, no-repeat, repeat-y;
+  mask-position: 0 0, left top, right top;
+  mask-composite: intersect, add;
+  animation: xp-wave 1.8s linear infinite; }
+.xp-tube.empty .xp-liquid, .xp-tube.empty .xp-glowbar { visibility: hidden; }
+.xp-tube.instant .xp-liquid, .xp-tube.instant .xp-glowbar { transition: none; }
+@keyframes xp-wave { to { -webkit-mask-position: 80px 0, left top, right 24px; mask-position: 80px 0, left top, right 24px; } }
+
+/* Taches de lumière qui dérivent dans le liquide (comme la lumière au fond d'une piscine) */
+.xp-caustics { position: absolute; inset: 0; mix-blend-mode: screen; opacity: .6; filter: url(#xp-wobble);
+  background:
+    radial-gradient(22px 7px at 20% 72%, rgba(255, 255, 255, .75), transparent 70%),
+    radial-gradient(34px 9px at 55% 62%, rgba(240, 255, 190, .65), transparent 70%),
+    radial-gradient(16px 6px at 80% 80%, rgba(255, 255, 255, .7), transparent 70%),
+    radial-gradient(28px 8px at 35% 50%, rgba(220, 255, 150, .5), transparent 70%);
+  background-size: 260px 100%, 370px 100%, 190px 100%, 310px 100%;
+  animation: xp-caustics 7s linear infinite; }
+@keyframes xp-caustics { to { background-position: 260px 0, -370px 0, 380px 0, -310px 0; } }
+.xp-flow { position: absolute; inset: 0; opacity: .35; mix-blend-mode: soft-light;
   background: repeating-linear-gradient(105deg, transparent 0 16px, rgba(255, 255, 255, .55) 16px 22px, transparent 22px 40px);
-  background-size: 200px 100%; animation: xp-flow 1.6s linear infinite; }
+  background-size: 200px 100%; animation: xp-flow 2.2s linear infinite; }
 @keyframes xp-flow { to { background-position: 200px 0; } }
-/* Ménisque : reflet clair qui ondule en haut du liquide */
-.xp-surface { position: absolute; left: 0; right: 10px; top: 3px; height: 5px; border-radius: 3px; opacity: .8;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85) 20%, rgba(255, 255, 255, .3) 50%, rgba(255, 255, 255, .85) 80%, transparent);
-  background-size: 300px 100%; animation: xp-flow 3s linear infinite reverse; filter: blur(.6px); }
+/* Le gros reflet blanc du gel, déformé en continu par le filtre #xp-wobble */
+.xp-gloss { position: absolute; left: 5px; right: 16px; top: 26%; height: 32%; border-radius: 999px; filter: url(#xp-wobble);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .55) 45%, rgba(255, 255, 255, .05) 100%); }
+.xp-gloss::after { content: ""; position: absolute; left: 10px; top: 20%; width: 12px; height: 6px; border-radius: 50%; background: #fff; filter: blur(.6px); }
+/* Lumière qui rebondit au fond du liquide */
+.xp-bounce { position: absolute; left: 8px; right: 18px; bottom: 3px; height: 5px; border-radius: 999px; filter: blur(1.2px);
+  background: linear-gradient(90deg, transparent, rgba(240, 255, 190, .95) 15%, rgba(255, 255, 255, .7) 50%, rgba(240, 255, 190, .95) 85%, transparent); }
+/* Clapotis quand on gagne de l'XP */
+.xp-tube.slosh .xp-gloss { animation: xp-slosh 1.1s ease-out; }
+.xp-tube.slosh .xp-liquid { animation-duration: .6s; }
+@keyframes xp-slosh { 15% { transform: translateY(-3px) scaleY(1.25); } 40% { transform: translateY(2px) scaleY(.85); } 65% { transform: translateY(-1px); } }
 
 #xp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 
 /* Le verre : reflet brillant en haut + éclat qui passe de temps en temps */
 .xp-glass { position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .38) 0%, rgba(255, 255, 255, .12) 22%, transparent 42%, transparent 78%, rgba(255, 255, 255, .07) 100%); }
+  background: linear-gradient(180deg, transparent 60%, rgba(255, 255, 255, .08) 100%); }
+/* Gros reflet du verre, en haut du tube (comme sur les boutons des années 2000) */
+.xp-glass::before { content: ""; position: absolute; left: 12px; right: 12px; top: 2px; height: 30%; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .02)); }
 .xp-glass::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -80px; transform: skewX(-25deg);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); animation: xp-glint 5.5s ease-in-out infinite; }
 @keyframes xp-glint { 0%, 70% { left: -80px; } 100% { left: calc(100% + 80px); } }
@@ -740,4 +774,5 @@ h1 { font-size: 30px; line-height: 1.1; }
 @media (prefers-reduced-motion: reduce) {
   .xp-liquid { -webkit-mask: none; mask: none; }
   .xp-glass::after { display: none; }
+  .xp-gloss, .xp-caustics { filter: none; }
 }
