@@ -1137,13 +1137,15 @@ const xpFx = (() => {
   // Bulles qui montent dans le liquide en ondulant
   function spawnBubble() {
     if (fillPx < 14) return;
-    bubbles.push({ x: 4 + Math.random() * (fillPx - 14), y: H + 2, r: 0.8 + Math.random() * 2.4, vy: 0.2 + Math.random() * 0.5, ph: Math.random() * 6, life: 0 });
+    // Taille des bulles proportionnelle à l'épaisseur du tube
+    const k = H / 40;
+    bubbles.push({ x: 4 + Math.random() * (fillPx - 14), y: H + 2, r: (0.8 + Math.random() * 2.4) * k + 0.3, vy: (0.2 + Math.random() * 0.5) * k + 0.05, ph: Math.random() * 6, life: 0 });
   }
   // Étincelles qui jaillissent du front de la vague
   function spark(n = 1, power = 1) {
     if (fillPx < 4) return;
     for (let i = 0; i < n; i++) {
-      sparks.push({ x: fillPx - 4, y: 4 + Math.random() * (H - 8), vx: (0.3 + Math.random() * 1.4) * power, vy: (Math.random() - 0.5) * 0.9 * power,
+      sparks.push({ x: fillPx - 4, y: 2 + Math.random() * (H - 4), vx: (0.3 + Math.random() * 1.4) * power, vy: (Math.random() - 0.5) * 0.9 * power,
         life: 0, max: 25 + Math.random() * 35, r: 0.6 + Math.random() * 1.4, c: Math.random() < 0.7 ? '182,255,59' : '255,255,255' });
     }
   }
@@ -1157,7 +1159,7 @@ const xpFx = (() => {
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i];
       b.life++; b.y -= b.vy; b.x += Math.sin(b.life / 9 + b.ph) * 0.25;
-      if (b.y < 3 || b.x > fillPx - 8) { bubbles.splice(i, 1); continue; }
+      if (b.y < 2 || b.x > fillPx - 6) { bubbles.splice(i, 1); continue; }
       ctx.strokeStyle = 'rgba(240,255,210,.75)';
       ctx.fillStyle = 'rgba(255,255,255,.18)';
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
