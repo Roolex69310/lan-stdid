@@ -99,19 +99,18 @@ Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
 
 `dates` dans `server/config.json` (ex. `"8-9-10 janvier 2027"`) : affichées à côté du nom LAN STDID.
 
-### Récompenses (tickets d'or)
+### Tickets d'or
 
-Dans la page admin, section « Récompenses » : une récompense se débloque toute seule dès qu'**une** de ses
-conditions est remplie — points ≥ X, trophées ≥ Y, ou place dans le top N du classement (0 = condition ignorée).
-Par défaut : « Ticket pour la douche » (100 points ou 5 trophées) et « Lancer de fromage » (100 points ; lancer réussi = l'orga rembourse
-100 pts avec un bonus dans la section « Joueurs »), dans
-`DEFAULT_REWARDS` (`server/server.js`) — ajoutés aussi aux bases existantes au démarrage du serveur.
-Quand un joueur utilise son ticket, clique sur son nom dans l'admin pour le marquer « utilisé » (tamponné sur le site).
+Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (le prix est retiré de leur score),
+autant de fois qu'ils veulent, puis les présentent à l'orga. Par défaut : « Ticket pour la douche » et « Lancer de
+fromage » (100 pts chacun), dans `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
+Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
+ticket **utilisé** ou **rembourse-le** (ex. lancer de fromage réussi : le joueur récupère ses points).
 
 ### Gages
 
 Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).
-Il dépense son **solde** (points gagnés − points dépensés) : son score au classement ne baisse pas.
+Les points dépensés sont retirés de son score (et donc du classement).
 La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
 de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
 conseille le mode « plein écran fenêtré » / « sans bordure ».

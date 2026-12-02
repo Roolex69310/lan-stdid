@@ -524,6 +524,21 @@ h1 { font-size: 30px; line-height: 1.1; }
 
 .sub-title { margin: 36px 0 14px; font: 700 20px var(--display); text-transform: uppercase; letter-spacing: .08em; }
 .sub-title::before { content: "// "; color: var(--pink); }
+
+/* Tickets d'or à acheter */
+.cost-chip { font: 700 12px var(--display); letter-spacing: .1em; color: #2a1c00; background: var(--gold); padding: 2px 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.reward.locked .cost-chip { background: rgba(255, 255, 255, .1); color: var(--muted); }
+.reward.buyable .reward-ticket { filter: drop-shadow(0 4px 12px rgba(255, 200, 61, .25)); }
+.reward .btn { align-self: flex-start; margin-top: 4px; padding: 9px 18px; }
+.reward .btn.confirm { background: var(--gold); color: #2a1c00; animation: confirm-glow .8s ease-in-out infinite; }
+@keyframes confirm-glow { 50% { filter: brightness(1.35); } }
+.ticket-row .t-mini { display: grid; place-items: center; width: 34px; }
+.ticket-row.wait { border-left-color: var(--gold); }
+.ticket-row.wait .state { background: rgba(255, 200, 61, .15); color: var(--gold); }
+.ticket-row.done { opacity: .6; }
+.ticket-row.done .state { background: rgba(255, 255, 255, .08); color: var(--muted); }
+.ticket-row.ok .state { background: var(--lime); color: #0d1a00; }
 .inflictions { display: flex; flex-direction: column; gap: 8px; max-width: 820px; }
 .infliction { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; background: rgba(13, 16, 28, .8); border-left: 3px solid var(--line);
   clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); font-size: 14px; }
