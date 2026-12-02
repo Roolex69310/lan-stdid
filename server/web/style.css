@@ -689,7 +689,7 @@ h1 { font-size: 30px; line-height: 1.1; }
   mask-position: 0 0, left top, right top;
   mask-composite: intersect, add;
   animation: xp-wave 1.8s linear infinite; }
-.xp-tube.empty .xp-liquid, .xp-tube.empty .xp-glowbar { visibility: hidden; }
+.xp-tube.xp-empty .xp-liquid, .xp-tube.xp-empty .xp-glowbar { visibility: hidden; }
 .xp-tube.instant .xp-liquid, .xp-tube.instant .xp-glowbar { transition: none; }
 @keyframes xp-wave { to { -webkit-mask-position: 60px 0, left top, right 14px; mask-position: 60px 0, left top, right 14px; } }
 
