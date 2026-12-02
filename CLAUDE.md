@@ -27,11 +27,13 @@ Choix importants :
   **dans les deux modes** (navigateur et launcher).
 - Pas de framework ni de bundler : HTML/CSS/JS à la main, à garder ainsi.
 - Identité joueur = `profileId` en localStorage (pas de mot de passe, c'est entre potes).
-- Récompenses (`/api/rewards`) : débloquées si **une** condition est remplie
-  (minPoints, minTrophies, maxRank ; 0 = ignorée). Une récompense « utilisée » reste acquise.
-  Calcul côté serveur (`rewardsState()`), classement trié par points puis nom.
-- Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec le **solde**
-  (`balance` = points − dépensés, dans `publicProfile()`), le classement reste sur `points`.
+- **Points = gagnés − dépensés** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
+  non remboursés, `points` = la différence ; `balance` = `points`, gardé pour compatibilité). Le classement
+  est trié sur ces points, puis le nom.
+- Tickets d'or (`/api/rewards`, champ `cost`) : **achetés** avec les points (`POST /api/rewards/:id/buy`,
+  achats dans `db.ticketPurchases` : `used`, `refunded`), rachetables. L'orga les marque utilisés / remboursés
+  (`POST /api/ticket-purchases/:id`). Tickets par défaut : `DEFAULT_REWARDS` (suivi `db.seededRewards`).
+- Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec les points (retirés du score).
   Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
   (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).
   Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes

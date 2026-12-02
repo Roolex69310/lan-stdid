@@ -31,31 +31,41 @@ try {
 } catch {
   db = { profiles: [], trophies: [], awards: [] };
 }
-// Récompenses : débloquées automatiquement selon les points, le nombre de trophées ou la place au classement
-// Récompenses par défaut : ajoutées aussi aux bases existantes, une seule fois chacune
-// (une récompense supprimée dans l'admin ne revient pas au redémarrage)
+// Tickets d'or : achetés avec des points (comme les gages), puis présentés à l'orga qui les marque « utilisés ».
+// Les tickets par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
+// (un ticket supprimé dans l'admin ne revient pas au redémarrage).
+// previous : anciennes descriptions d'un ticket par défaut, remplacées au démarrage si l'orga ne les a pas modifiées.
 const DEFAULT_REWARDS = [
-  { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", minPoints: 100, minTrophies: 5, maxRank: 0 },
-  { name: 'Lancer de fromage', description: "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.", minPoints: 100, minTrophies: 0, maxRank: 0,
-    previous: [{ description: "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.", minPoints: 50 }] },
+  { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", cost: 100 },
+  { name: 'Lancer de fromage', description: "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le ticket. Raté : tes points sont perdus.", cost: 100,
+    previous: [
+      "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.",
+      "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.",
+    ] },
 ];
-// previous : anciennes versions d'une récompense par défaut, mises à jour au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
 if (!db.seededRewards) db.seededRewards = db.rewards ? [DEFAULT_REWARDS[0].name] : [];
 if (!db.rewards) db.rewards = [];
+if (!db.ticketPurchases) db.ticketPurchases = [];
 let rewardsChanged = false;
+// Anciennes récompenses « débloquées par conditions » : elles deviennent des tickets à acheter
+for (const r of db.rewards) {
+  if (r.cost === undefined) {
+    r.cost = r.minPoints > 0 ? r.minPoints : 100;
+    delete r.minPoints; delete r.minTrophies; delete r.maxRank;
+    rewardsChanged = true;
+  }
+}
 for (const { previous = [], ...r } of DEFAULT_REWARDS) {
   if (!db.seededRewards.includes(r.name)) {
     db.rewards.push({ id: crypto.randomBytes(8).toString('hex'), ...r });
     db.seededRewards.push(r.name);
     rewardsChanged = true;
   }
-  const old = db.rewards.find((x) => x.name === r.name
-    && previous.some((v) => v.description === x.description && v.minPoints === x.minPoints));
-  if (old) { Object.assign(old, r); rewardsChanged = true; }
+  const old = db.rewards.find((x) => x.name === r.name && previous.includes(x.description));
+  if (old) { old.description = r.description; rewardsChanged = true; }
 }
 if (rewardsChanged) saveDb();
-if (!db.redemptions) db.redemptions = [];
 // Gages : achetés avec des points et infligés à un autre joueur.
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
@@ -164,10 +174,13 @@ function publicProfile(p) {
     return sum + (t ? t.points : 0);
   }, 0);
   const bonus = db.adjustments.filter((a) => a.profileId === p.id).reduce((sum, a) => sum + a.delta, 0);
-  const points = trophyPoints + bonus;
-  // points = points gagnés (classement, récompenses) ; balance = ce qu'il reste à dépenser en gages
-  const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0);
-  return { ...p, points, bonus, balance: points - spent, trophyIds: awards.map((a) => a.trophyId) };
+  const earned = trophyPoints + bonus;
+  // Les gages et les tickets d'or achetés sont retirés des points (un ticket remboursé ne compte plus)
+  const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0)
+    + db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).reduce((sum, u) => sum + u.cost, 0);
+  const points = earned - spent;
+  // balance = points (gardé pour compatibilité)
+  return { ...p, points, balance: points, earned, spent, bonus, trophyIds: awards.map((a) => a.trophyId) };
 }
 
 function findProfile(id) {
@@ -307,77 +320,59 @@ app.delete('/api/adjustments/:id', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- Récompenses ----------
-// Une récompense est débloquée si AU MOINS une de ses conditions est remplie (0 = condition ignorée).
-// Une fois "utilisée" (marquée par l'orga), elle reste acquise même si le joueur perd sa place.
-function ranking() {
-  return db.profiles.map(publicProfile).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-}
-
-function isUnlocked(reward, profile, index) {
-  if (db.redemptions.some((u) => u.rewardId === reward.id && u.profileId === profile.id)) return true;
-  return (reward.minPoints > 0 && profile.points >= reward.minPoints)
-    || (reward.minTrophies > 0 && profile.trophyIds.length >= reward.minTrophies)
-    || (reward.maxRank > 0 && profile.points > 0 && index < reward.maxRank);
-}
-
-function rewardsState() {
-  const ranked = ranking();
-  const unlocked = {};
-  for (const r of db.rewards) unlocked[r.id] = ranked.filter((p, i) => isUnlocked(r, p, i)).map((p) => p.id);
-  return { rewards: db.rewards, unlocked, used: db.redemptions };
-}
-
-app.get('/api/rewards', (req, res) => res.json(rewardsState()));
+// ---------- Tickets d'or ----------
+app.get('/api/rewards', (req, res) => res.json({ rewards: db.rewards, purchases: db.ticketPurchases }));
 
 app.post('/api/rewards', requireAdmin, (req, res) => {
   const { name, description = '' } = req.body;
-  if (!String(name || '').trim()) throw new HttpError(400, 'Nom de la récompense manquant');
+  if (!String(name || '').trim()) throw new HttpError(400, 'Nom du ticket manquant');
   const reward = {
     id: newId(),
     name: String(name).trim(),
     description: String(description),
-    minPoints: Math.max(0, Number(req.body.minPoints) || 0),
-    minTrophies: Math.max(0, Number(req.body.minTrophies) || 0),
-    maxRank: Math.max(0, Number(req.body.maxRank) || 0),
+    cost: Math.max(1, Math.round(Number(req.body.cost) || 0)),
   };
-  if (!reward.minPoints && !reward.minTrophies && !reward.maxRank) {
-    throw new HttpError(400, 'Indique au moins une condition (points, trophées ou place au classement)');
-  }
   db.rewards.push(reward);
   saveDb();
   res.status(201).json(reward);
 });
 
+// Retirer un ticket de la vente : les tickets déjà achetés restent valables
 app.delete('/api/rewards/:id', requireAdmin, (req, res) => {
   db.rewards = db.rewards.filter((r) => r.id !== req.params.id);
-  db.redemptions = db.redemptions.filter((u) => u.rewardId !== req.params.id);
   saveDb();
   res.json({ ok: true });
 });
 
-// L'orga marque une récompense comme utilisée (ex. le ticket douche a été consommé)
-app.post('/api/rewards/:id/use', requireAdmin, (req, res) => {
+app.post('/api/rewards/:id/buy', (req, res) => {
   const reward = db.rewards.find((r) => r.id === req.params.id);
-  if (!reward) throw new HttpError(404, 'Récompense introuvable');
+  if (!reward) throw new HttpError(404, "Ce ticket n'est plus en vente");
   const profile = findProfile(req.body.profileId);
-  if (!rewardsState().unlocked[reward.id].includes(profile.id)) throw new HttpError(409, `${profile.name} n'a pas encore débloqué cette récompense`);
-  if (!db.redemptions.some((u) => u.rewardId === reward.id && u.profileId === profile.id)) {
-    db.redemptions.push({ rewardId: reward.id, profileId: profile.id, at: new Date().toISOString() });
-    saveDb();
-    console.log(`🎫 ${profile.name} utilise « ${reward.name} »`);
-  }
-  res.json({ ok: true });
+  const { points } = publicProfile(profile);
+  if (points < reward.cost) throw new HttpError(409, `Pas assez de points : il te manque ${reward.cost - points} pts`);
+  // Nom et prix copiés dans l'achat : le ticket reste valable même si l'orga le retire de la vente
+  const purchase = {
+    id: newId(), rewardId: reward.id, name: reward.name, cost: reward.cost,
+    profileId: profile.id, used: false, refunded: false, at: new Date().toISOString(),
+  };
+  db.ticketPurchases.push(purchase);
+  saveDb();
+  console.log(`🎫 ${profile.name} achète « ${reward.name} »`);
+  res.status(201).json({ purchase, points: points - reward.cost });
 });
 
-app.delete('/api/rewards/:id/use/:profileId', requireAdmin, (req, res) => {
-  db.redemptions = db.redemptions.filter((u) => !(u.rewardId === req.params.id && u.profileId === req.params.profileId));
+// L'orga marque un ticket acheté comme utilisé, et/ou le rembourse (ex. lancer de fromage réussi)
+app.post('/api/ticket-purchases/:id', requireAdmin, (req, res) => {
+  const purchase = db.ticketPurchases.find((u) => u.id === req.params.id);
+  if (!purchase) throw new HttpError(404, 'Ticket introuvable');
+  if (req.body.used !== undefined) purchase.used = !!req.body.used;
+  if (req.body.refunded !== undefined) purchase.refunded = !!req.body.refunded;
   saveDb();
-  res.json({ ok: true });
+  res.json(purchase);
 });
 
 // ---------- Gages ----------
-// Un joueur dépense ses points (son solde, pas son score) pour infliger un gage à un autre joueur.
+// Un joueur dépense ses points (retirés de son score) pour infliger un gage à un autre joueur.
 // Le gage est copié dans l'achat : il reste affiché même si l'orga le retire ensuite de la boutique.
 app.get('/api/forfeits', (req, res) => res.json({ forfeits: db.forfeits, inflictions: db.inflictions }));
 
@@ -405,7 +400,7 @@ app.post('/api/forfeits/:id/buy', (req, res) => {
   const to = findProfile(req.body.toId);
   if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
   if (forfeit.notForOrga && to.orga) throw new HttpError(400, `Ce gage ne peut pas être infligé à un orga (${to.name})`);
-  const { balance } = publicProfile(from);
+  const { points: balance } = publicProfile(from);
   if (balance < forfeit.cost) throw new HttpError(409, `Pas assez de points : il te manque ${forfeit.cost - balance} pts`);
   const infliction = {
     id: newId(), forfeitId: forfeit.id, icon: forfeit.icon, name: forfeit.name, description: forfeit.description,

@@ -31,7 +31,7 @@ for (const el of document.querySelectorAll('[data-logo]')) el.innerHTML = LOGO;
 
 const state = {
   me: null, games: null, profiles: [], trophies: [], awards: [],
-  rewards: [], unlocked: {}, used: [], forfeits: [], inflictions: [], adjustments: [], install: {},
+  rewards: [], purchases: [], forfeits: [], inflictions: [], adjustments: [], install: {},
   tab: 'games', screen: 'boot', keys: {}, shownPoints: null,
 };
 
@@ -325,7 +325,7 @@ $('#existing-list').addEventListener('click', (e) => {
   rememberProfile(state.me.id);
   // Pas d'animation pour les trophées et récompenses obtenus avant
   store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
-  store.set('seenRewards', myRewardIds());
+  store.set('ticketStates', myTicketStates());
   store.set('seenForfeits', myInflictionIds());
   store.set('seenAdjustments', myAdjustmentIds());
   enterMain();
@@ -385,7 +385,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
     } else {
       state.me = await api('POST', '/api/profiles', { name, avatar: pendingAvatar || generatedAvatar(name) });
       store.set('seenAwards', []);
-      store.set('seenRewards', []);
+      store.set('ticketStates', {});
       store.set('seenForfeits', []);
       store.set('seenAdjustments', []);
       setTimeout(() => toast(`Bienvenue <b>${esc(state.me.name)}</b> ! ${LAUNCHER ? 'Tes jeux s\'installent automatiquement.' : 'Récupère les jeux de la LAN.'}`), 900);
@@ -410,7 +410,7 @@ async function enterMain() {
   state.keys = {};
   await initLauncher();
   // Première visite avec ce profil sur cet appareil : pas d'animation pour les récompenses déjà acquises
-  if (store.get('seenRewards', null) === null) store.set('seenRewards', myRewardIds());
+  if (store.get('ticketStates', null) === null) store.set('ticketStates', myTicketStates());
   if (store.get('seenForfeits', null) === null) store.set('seenForfeits', myInflictionIds());
   if (store.get('seenAdjustments', null) === null) store.set('seenAdjustments', myAdjustmentIds());
   renderAll();
@@ -441,7 +441,7 @@ function renderMe() {
   else if (state.shownPoints !== pts) countUp(el, state.shownPoints, pts, 1200);
   state.shownPoints = pts;
   // Tickets d'or disponibles (débloqués et pas encore utilisés)
-  const tickets = myRewardIds().filter((id) => !isUsed(id, state.me.id)).length;
+  const tickets = myTickets().filter(ticketReady).length;
   const tk = $('#me .me-tickets');
   tk.hidden = !tickets;
   tk.innerHTML = tickets ? `${ticketSvg('mini')}<b>${tickets}</b>` : '';
@@ -517,7 +517,7 @@ async function loadAll() {
   const [games, profiles, t, rw, fo, adjustments] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits', '/api/adjustments'].map((u) => api('GET', u)));
   Object.assign(state, {
     games, profiles, trophies: t.trophies, awards: t.awards,
-    rewards: rw.rewards, unlocked: rw.unlocked, used: rw.used,
+    rewards: rw.rewards, purchases: rw.purchases,
     forfeits: fo.forfeits, inflictions: fo.inflictions, adjustments,
   });
 }
@@ -530,7 +530,7 @@ async function refresh() {
     if (me) state.me = me;
     renderAll();
     checkNewTrophies();
-    checkNewRewards();
+    checkTicketChanges();
     checkNewForfeits();
     checkNewAdjustments();
   } catch {
@@ -751,70 +751,99 @@ function ticketSvg(size = '') {
   </svg>`;
 }
 
-function myRewardIds() {
-  if (!state.me) return [];
-  return state.rewards.filter((r) => (state.unlocked[r.id] || []).includes(state.me.id)).map((r) => r.id);
+// Tickets d'or achetés par le joueur
+function myTickets() {
+  return state.me ? state.purchases.filter((u) => u.profileId === state.me.id) : [];
 }
-
-function isUsed(rewardId, profileId) {
-  return state.used.some((u) => u.rewardId === rewardId && u.profileId === profileId);
-}
-
-function rankOf(profileId) {
-  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return sorted.findIndex((p) => p.id === profileId) + 1;
-}
+const ticketReady = (u) => !u.used && !u.refunded;
 
 function renderRewards() {
-  if (!changed('rewards', [state.rewards, state.unlocked, state.used, state.me?.id, state.me?.points, state.me?.trophyIds?.length, state.profiles.map((p) => [p.id, p.points, p.avatar])])) return;
   const me = state.me;
+  if (!me) return;
+  const points = me.points || 0;
+  if (!changed('rewards', [state.rewards, state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
+
   $('#rewards').innerHTML = state.rewards.length ? state.rewards.map((r, i) => {
-    const holders = (state.unlocked[r.id] || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
-    const mine = me && holders.some((p) => p.id === me.id);
-    const used = mine && isUsed(r.id, me.id);
-    const cls = used ? 'used' : mine ? 'owned' : 'locked';
-
-    // Conditions (une seule suffit) avec la progression du joueur
-    const conds = [];
-    if (r.minPoints) conds.push({ label: `${r.minPoints} points`, now: me?.points || 0, max: r.minPoints });
-    if (r.minTrophies) conds.push({ label: `${r.minTrophies} trophées`, now: me?.trophyIds?.length || 0, max: r.minTrophies });
-    if (r.maxRank) {
-      const rank = me ? rankOf(me.id) : 0;
-      conds.push({ label: r.maxRank === 1 ? '1re place du classement' : `Top ${r.maxRank} du classement`, text: me && me.points > 0 ? `tu es ${rank === 1 ? '1er' : `${rank}e`}` : 'pas encore classé', done: me && me.points > 0 && rank <= r.maxRank });
-    }
-    const condHtml = conds.map((c) => {
-      const pct = c.max ? Math.min(100, Math.round((c.now / c.max) * 100)) : (c.done ? 100 : 0);
-      return `<div class="cond ${pct >= 100 ? 'done' : ''}">
-        <div class="cond-top"><span>${esc(c.label)}</span><b>${c.max ? `${Math.min(c.now, c.max)} / ${c.max}` : esc(c.text)}</b></div>
-        <div class="cond-bar"><i style="width:${pct}%"></i></div>
-      </div>`;
-    }).join('<div class="cond-or">ou</div>');
-
-    const status = used ? '<span class="stamp">UTILISÉ</span>' : mine ? '<span class="reward-state ok">✔ Débloqué</span>' : '<span class="reward-state">🔒 Verrouillé</span>';
-    return `<div class="reward item ${cls}" style="--i:${i}">
-      <div class="reward-ticket">${ticketSvg()}${used ? '<span class="stamp">UTILISÉ</span>' : ''}</div>
+    const bought = state.purchases.filter((u) => u.rewardId === r.id && !u.refunded);
+    const ready = bought.filter((u) => u.profileId === me.id && ticketReady(u)).length;
+    const missing = r.cost - points;
+    const cls = ready ? 'owned' : missing > 0 ? 'locked' : 'buyable';
+    // Qui l'a acheté (grisé si tous ses tickets sont utilisés)
+    const holders = [...new Set(bought.map((u) => u.profileId))].map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+    const holdersHtml = holders.map((p) => {
+      const left = bought.some((u) => u.profileId === p.id && ticketReady(u));
+      return `<img class="avatar xs ${left ? '' : 'dim'}" title="${esc(p.name)}${left ? '' : ' (utilisé)'}" src="${esc(avatarUrl(p))}" alt="">`;
+    }).join('');
+    return `<div class="reward item ${cls}" style="--i:${i}" data-id="${esc(r.id)}">
+      <div class="reward-ticket">${ticketSvg()}</div>
       <div class="reward-body">
-        <div class="reward-head"><span class="name">${esc(r.name)}</span>${used ? '' : status}</div>
+        <div class="reward-head"><span class="name">${esc(r.name)}</span><span class="cost-chip">${r.cost} PTS</span>
+          ${ready ? `<span class="reward-state ok">🎟️ ${ready > 1 ? `×${ready} ` : ''}à utiliser</span>` : ''}</div>
         <div class="desc">${esc(r.description)}</div>
-        <div class="conds">${condHtml}</div>
-        ${holders.length ? `<div class="holders">${holders.map((p) => `<img class="avatar xs ${isUsed(r.id, p.id) ? 'dim' : ''}" title="${esc(p.name)}${isUsed(r.id, p.id) ? ' (utilisé)' : ''}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>` : ''}
+        ${missing > 0
+          ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
+          : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}
+        ${holdersHtml ? `<div class="holders">${holdersHtml}</div>` : ''}
       </div>
     </div>`;
-  }).join('') : '<div class="empty item">Aucune récompense pour l\'instant.</div>';
+  }).join('') : '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+
+  const mine = myTickets().reverse();
+  $('#my-tickets-title').hidden = !mine.length;
+  $('#my-tickets').innerHTML = mine.map((u, i) => {
+    const [cls, label] = u.refunded ? ['ok', '↩ Remboursé'] : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
+    return `<div class="infliction ticket-row item ${cls}" style="--i:${i}">
+      <span class="t-mini">${ticketSvg('mini')}</span>
+      <div class="grow"><span class="f-name">${esc(u.name)}</span> · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
+      <span class="state">${label}</span>
+    </div>`;
+  }).join('');
 }
 
-// Animation plein écran quand le joueur débloque un ticket d'or
-function checkNewRewards() {
-  if (!state.me) return;
-  const seen = store.get('seenRewards', []);
-  const mine = myRewardIds();
-  const fresh = mine.filter((id) => !seen.includes(id));
-  store.set('seenRewards', mine);
-  for (const id of fresh) {
-    const r = state.rewards.find((x) => x.id === id);
-    if (r && !isUsed(id, state.me.id)) unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+// Achat en deux clics (le premier demande confirmation), pour éviter les achats par erreur
+$('#rewards').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-buy-ticket]');
+  if (!btn) return;
+  const r = state.rewards.find((x) => x.id === btn.closest('.reward').dataset.id);
+  if (!btn.classList.contains('confirm')) {
+    btn.classList.add('confirm');
+    btn.textContent = `Sûr ? −${r.cost} pts`;
+    clearTimeout(btn._timer);
+    btn._timer = setTimeout(() => { btn.classList.remove('confirm'); btn.textContent = `🎟️ Acheter · ${r.cost} pts`; }, 3000);
+    return;
   }
-  if (fresh.length && !unlocking) nextUnlock();
+  clearTimeout(btn._timer);
+  btn.disabled = true;
+  try {
+    await api('POST', `/api/rewards/${r.id}/buy`, { profileId: state.me.id });
+    unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+    if (!unlocking) nextUnlock();
+    await refresh();
+  } catch (err) {
+    toast(esc(err.message), 'error');
+    btn.disabled = false;
+  }
+});
+
+// Notification quand l'orga rembourse ou marque un ticket utilisé
+const ticketState = (u) => (u.refunded ? 'refunded' : u.used ? 'used' : 'ready');
+function myTicketStates() {
+  return Object.fromEntries(myTickets().map((u) => [u.id, ticketState(u)]));
+}
+
+function checkTicketChanges() {
+  if (!state.me) return;
+  const before = store.get('ticketStates', {});
+  store.set('ticketStates', myTicketStates());
+  for (const u of myTickets()) {
+    if (!(u.id in before) || before[u.id] === ticketState(u)) continue;
+    if (u.refunded) {
+      toast(`↩ Ticket <b>${esc(u.name)}</b> remboursé : <b>+${u.cost} pts</b> 🎉`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 120, power: 12, confetti: true });
+    } else if (u.used) {
+      toast(`✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
+    }
+  }
 }
 
 // ---------- Classement ----------
@@ -893,7 +922,7 @@ function nextUnlock() {
   unlocking = true;
   const el = $('#unlock');
   // Trois variantes : trophée (emoji + points), récompense (ticket d'or) ou gage reçu
-  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? 'RÉCOMPENSE DÉBLOQUÉE' : 'TROPHÉE DÉBLOQUÉ';
+  el.querySelector('.unlock-kicker').textContent = t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : 'TROPHÉE DÉBLOQUÉ';
   el.classList.toggle('gage', !!t.gage);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
   if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
@@ -930,7 +959,7 @@ function renderForfeits() {
   const balance = state.me.balance ?? state.me.points ?? 0;
   const bal = $('#balance');
   const shown = Number(bal.dataset.value);
-  bal.innerHTML = `Solde <b>${shown >= 0 ? shown : balance}</b> pts`;
+  bal.innerHTML = `Tes points <b>${shown >= 0 ? shown : balance}</b>`;
   if (shown >= 0 && shown !== balance) countUp(bal.querySelector('b'), shown, balance, 900);
   bal.dataset.value = balance;
 
