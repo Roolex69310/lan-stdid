@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin trophées — LAN STDID</title>
+<title>Admin — LAN STDID</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
   :root { --bg:#0f1117; --panel:#181b24; --line:#2a2f3d; --text:#e8eaf0; --muted:#8b92a5; --accent:#7c5cff; --gold:#f5c542; --danger:#ff5c7a; }
@@ -81,6 +81,23 @@
       <button style="grid-column: 1 / -1">Créer la récompense</button>
     </form>
     <div id="rewards" class="card" style="margin-top:12px"></div>
+
+    <h2>😈 Gages</h2>
+    <p class="muted">Les joueurs les achètent avec leurs points (leur solde, pas leur score au classement) et les infligent à un autre joueur,
+      qui reçoit une animation + une notification sur son launcher.</p>
+    <form id="newForfeit" class="card grid">
+      <input name="icon" value="😈" maxlength="4" title="Emoji">
+      <input name="name" placeholder="Nom (ex : 10 pompes)" required>
+      <input name="cost" type="number" value="20" min="1" title="Prix en points">
+      <span class="muted" style="align-self:center">points</span>
+      <textarea name="description" rows="2" placeholder="Ce que la victime doit faire"></textarea>
+      <button style="grid-column: 1 / -1">Ajouter le gage</button>
+    </form>
+    <div id="forfeits" class="card" style="margin-top:12px"></div>
+
+    <h2>Gages infligés</h2>
+    <p class="muted">Valide un gage quand il a été fait. « Annuler » rembourse l'acheteur.</p>
+    <div id="inflictions" class="card"></div>
   </div>
 </main>
 
@@ -114,6 +131,7 @@ async function refresh() {
     const { trophies, awards } = await api('GET', '/api/trophies');
     render(trophies, awards);
     renderRewards(await api('GET', '/api/rewards'));
+    renderForfeits(await api('GET', '/api/forfeits'));
     showErr(null);
   } catch (e) { showErr(e); }
 }
@@ -169,6 +187,50 @@ function renderRewards({ rewards, unlocked, used }) {
     </div>`;
   }).join('');
 }
+
+function renderForfeits({ forfeits, inflictions }) {
+  $('#forfeits').innerHTML = forfeits.length ? forfeits.map((f) => `<div class="trophy">
+      <div class="icon">${esc(f.icon)}</div>
+      <div class="grow">
+        <strong>${esc(f.name)}</strong> <span class="pts">${f.cost} pts</span>
+        <div class="muted">${esc(f.description)}</div>
+      </div>
+      <button type="button" class="danger" data-delforfeit="${f.id}">Retirer</button>
+    </div>`).join('') : '<p class="muted">Aucun gage en boutique.</p>';
+
+  const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
+  $('#inflictions').innerHTML = inflictions.length ? [...inflictions].reverse().map((i) => `<div class="trophy" style="align-items:center">
+      <div class="icon">${esc(i.icon)}</div>
+      <div class="grow">
+        <strong>${name(i.fromId)}</strong> ➜ <strong>${name(i.toId)}</strong> : ${esc(i.name)} <span class="pts">${i.cost} pts</span>
+        ${i.done ? '<span class="tag">✔ fait</span>' : ''}
+        <div class="muted">${new Date(i.at).toLocaleString('fr-FR')}</div>
+      </div>
+      <button type="button" class="ghost" data-done="${i.id}" data-val="${i.done ? '' : 1}">${i.done ? 'Remettre à faire' : '✔ Fait'}</button>
+      <button type="button" class="danger" data-cancel="${i.id}">Annuler</button>
+    </div>`).join('') : '<p class="muted">Aucun gage infligé pour l\'instant.</p>';
+}
+
+$('#newForfeit').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try { await api('POST', '/api/forfeits', body); e.target.reset(); e.target.icon.value = '😈'; e.target.cost.value = 20; refresh(); }
+  catch (err) { showErr(err); }
+});
+
+$('#forfeits').addEventListener('click', async (e) => {
+  const id = e.target.dataset.delforfeit;
+  if (!id || !confirm('Retirer ce gage de la boutique ? (les gages déjà infligés restent)')) return;
+  try { await api('DELETE', '/api/forfeits/' + id); refresh(); } catch (err) { showErr(err); }
+});
+
+$('#inflictions').addEventListener('click', async (e) => {
+  const { done, val, cancel } = e.target.dataset;
+  try {
+    if (done) { await api('POST', `/api/inflictions/${done}/done`, { done: !!val }); refresh(); }
+    if (cancel && confirm("Annuler ce gage ? L'acheteur récupère ses points.")) { await api('DELETE', '/api/inflictions/' + cancel); refresh(); }
+  } catch (err) { showErr(err); }
+});
 
 $('#newReward').addEventListener('submit', async (e) => {
   e.preventDefault();

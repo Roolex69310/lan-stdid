@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Notification, screen } = require('electron');
 const path = require('path');
 const settings = require('./src/settings');
 const { discoverServer } = require('./src/discovery');
@@ -89,6 +89,66 @@ async function poll() {
     send('online', false);
   }
   await checkNewTrophies().catch(() => {});
+  await checkNewForfeits().catch(() => {});
+}
+
+// Gage reçu : pop-up en bas à droite de l'écran, au-dessus de tout (même d'un jeu en plein écran fenêtré),
+// pour que le joueur le voie en pleine partie. Le site affiche en plus l'animation plein écran dans le launcher.
+async function checkNewForfeits() {
+  const { profileId, seenForfeits } = settings.get();
+  if (!profileId) return;
+  const [{ inflictions }, profiles] = await Promise.all([api('GET', '/api/forfeits'), api('GET', '/api/profiles')]);
+  const mine = inflictions.filter((i) => i.toId === profileId);
+  // Première fois (mise à jour du launcher) : pas de pop-up pour les anciens gages
+  if (!Array.isArray(seenForfeits)) return settings.set({ seenForfeits: mine.map((i) => i.id) });
+  const fresh = mine.filter((i) => !seenForfeits.includes(i.id));
+  if (!fresh.length) return;
+  settings.set({ seenForfeits: mine.map((i) => i.id) });
+  for (const inf of fresh) {
+    const from = profiles.find((p) => p.id === inf.fromId);
+    queuePopup({
+      icon: inf.icon, name: inf.name, description: inf.description,
+      from: from ? from.name : '???',
+      avatar: from && from.avatar ? serverUrl + from.avatar : '',
+    });
+  }
+}
+
+const POPUP = { width: 440, height: 170, margin: 18, duration: 10000 };
+const popupQueue = [];
+let popupWin = null;
+
+function queuePopup(data) {
+  popupQueue.push(data);
+  if (!popupWin) nextPopup();
+}
+
+function nextPopup() {
+  const data = popupQueue.shift();
+  if (!data) return;
+  // Écran où se trouve la souris (en jeu : l'écran du jeu)
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  popupWin = new BrowserWindow({
+    width: POPUP.width,
+    height: POPUP.height,
+    x: Math.round(workArea.x + workArea.width - POPUP.width - POPUP.margin),
+    y: Math.round(workArea.y + workArea.height - POPUP.height - POPUP.margin),
+    frame: false, transparent: true, resizable: false, movable: false, minimizable: false, maximizable: false,
+    fullscreenable: false, skipTaskbar: true, focusable: false, hasShadow: false, show: false,
+    alwaysOnTop: true,
+    webPreferences: { contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
+  });
+  popupWin.setAlwaysOnTop(true, 'screen-saver');
+  popupWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  popupWin.loadFile(path.join(__dirname, 'renderer', 'notify.html'), { query: { d: JSON.stringify({ ...data, duration: POPUP.duration }) } });
+  popupWin.once('ready-to-show', () => popupWin && popupWin.showInactive()); // sans voler le focus du jeu
+  const w = popupWin;
+  const timer = setTimeout(() => { if (!w.isDestroyed()) w.close(); }, POPUP.duration + 800);
+  w.on('closed', () => {
+    clearTimeout(timer);
+    popupWin = null;
+    setTimeout(nextPopup, 400);
+  });
 }
 
 // Notification Windows quand le joueur reçoit un trophée alors que le launcher n'est pas au premier plan
@@ -173,11 +233,15 @@ app.whenReady().then(() => {
   });
   handle('settings', () => settings.get());
   handle('api', (method, urlPath, body) => api(method, urlPath, body));
-  // Le site indique quel profil est utilisé ; les trophées déjà obtenus ne déclenchent pas de notification
+  // Le site indique quel profil est utilisé ; les trophées et gages déjà reçus ne déclenchent pas de notification
   handle('set-profile', async (profileId) => {
     if (settings.get().profileId === profileId) return;
-    const { awards } = await api('GET', '/api/trophies');
-    settings.set({ profileId, seenAwards: awards.filter((a) => a.profileId === profileId).map((a) => a.id) });
+    const [{ awards }, { inflictions }] = await Promise.all([api('GET', '/api/trophies'), api('GET', '/api/forfeits')]);
+    settings.set({
+      profileId,
+      seenAwards: awards.filter((a) => a.profileId === profileId).map((a) => a.id),
+      seenForfeits: inflictions.filter((i) => i.toId === profileId).map((i) => i.id),
+    });
   });
   handle('install-state', () => installer.state);
   handle('install', (id) => installer.install(id));

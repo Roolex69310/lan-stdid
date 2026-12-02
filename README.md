@@ -94,6 +94,16 @@ conditions est remplie — points ≥ X, trophées ≥ Y, ou place dans le top N
 Le « Ticket pour la douche » (100 points ou 5 trophées) est créé par défaut.
 Quand un joueur utilise son ticket, clique sur son nom dans l'admin pour le marquer « utilisé » (tamponné sur le site).
 
+### Gages
+
+Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).
+Il dépense son **solde** (points gagnés − points dépensés) : son score au classement ne baisse pas.
+La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
+de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
+conseille le mode « plein écran fenêtré » / « sans bordure ».
+Quelques gages sont créés par défaut ; dans l'admin, section « Gages », tu en ajoutes/retires, tu valides
+ceux qui ont été faits, et « Annuler » rembourse l'acheteur.
+
 ### Trophées
 
 Ouvre `http://localhost:8765/admin/` : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)

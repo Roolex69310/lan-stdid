@@ -44,6 +44,17 @@ if (!db.rewards) {
   saveDb();
 }
 if (!db.redemptions) db.redemptions = [];
+// Gages : achetés avec des points et infligés à un autre joueur
+if (!db.forfeits) {
+  db.forfeits = [
+    { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
+    { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
+    { icon: '🖱️', name: 'Souris à l\'envers', description: 'Ta prochaine partie se joue avec la souris dans l\'autre main.', cost: 30 },
+    { icon: '🎤', name: 'Karaoké imposé', description: 'Chante un refrain choisi par ton bourreau, devant toute la LAN.', cost: 40 },
+  ].map((f) => ({ id: crypto.randomBytes(8).toString('hex'), ...f }));
+  saveDb();
+}
+if (!db.inflictions) db.inflictions = [];
 
 function saveDb() {
   const tmp = DB_FILE + '.tmp';
@@ -110,7 +121,9 @@ function publicProfile(p) {
     const t = db.trophies.find((t) => t.id === a.trophyId);
     return sum + (t ? t.points : 0);
   }, 0);
-  return { ...p, points, trophyIds: awards.map((a) => a.trophyId) };
+  // points = points gagnés (classement, récompenses) ; balance = ce qu'il reste à dépenser en gages
+  const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0);
+  return { ...p, points, balance: points - spent, trophyIds: awards.map((a) => a.trophyId) };
 }
 
 function findProfile(id) {
@@ -287,6 +300,61 @@ app.post('/api/rewards/:id/use', requireAdmin, (req, res) => {
 
 app.delete('/api/rewards/:id/use/:profileId', requireAdmin, (req, res) => {
   db.redemptions = db.redemptions.filter((u) => !(u.rewardId === req.params.id && u.profileId === req.params.profileId));
+  saveDb();
+  res.json({ ok: true });
+});
+
+// ---------- Gages ----------
+// Un joueur dépense ses points (son solde, pas son score) pour infliger un gage à un autre joueur.
+// Le gage est copié dans l'achat : il reste affiché même si l'orga le retire ensuite de la boutique.
+app.get('/api/forfeits', (req, res) => res.json({ forfeits: db.forfeits, inflictions: db.inflictions }));
+
+app.post('/api/forfeits', requireAdmin, (req, res) => {
+  const { name, description = '', icon = '😈' } = req.body;
+  if (!String(name || '').trim()) throw new HttpError(400, 'Nom du gage manquant');
+  const cost = Math.max(1, Math.round(Number(req.body.cost) || 0));
+  const forfeit = { id: newId(), icon: String(icon || '😈'), name: String(name).trim(), description: String(description), cost };
+  db.forfeits.push(forfeit);
+  saveDb();
+  res.status(201).json(forfeit);
+});
+
+app.delete('/api/forfeits/:id', requireAdmin, (req, res) => {
+  db.forfeits = db.forfeits.filter((f) => f.id !== req.params.id);
+  saveDb();
+  res.json({ ok: true });
+});
+
+app.post('/api/forfeits/:id/buy', (req, res) => {
+  const forfeit = db.forfeits.find((f) => f.id === req.params.id);
+  if (!forfeit) throw new HttpError(404, "Ce gage n'existe plus");
+  const from = findProfile(req.body.fromId);
+  const to = findProfile(req.body.toId);
+  if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
+  const { balance } = publicProfile(from);
+  if (balance < forfeit.cost) throw new HttpError(409, `Pas assez de points : il te manque ${forfeit.cost - balance} pts`);
+  const infliction = {
+    id: newId(), forfeitId: forfeit.id, icon: forfeit.icon, name: forfeit.name, description: forfeit.description,
+    cost: forfeit.cost, fromId: from.id, toId: to.id, done: false, at: new Date().toISOString(),
+  };
+  db.inflictions.push(infliction);
+  saveDb();
+  console.log(`😈 ${from.name} inflige « ${forfeit.name} » à ${to.name}`);
+  res.status(201).json({ infliction, balance: balance - forfeit.cost });
+});
+
+// L'orga valide un gage accompli (ou le remet à faire)
+app.post('/api/inflictions/:id/done', requireAdmin, (req, res) => {
+  const inf = db.inflictions.find((i) => i.id === req.params.id);
+  if (!inf) throw new HttpError(404, 'Gage introuvable');
+  inf.done = req.body.done !== false;
+  saveDb();
+  res.json(inf);
+});
+
+// Annuler un gage : l'acheteur récupère ses points
+app.delete('/api/inflictions/:id', requireAdmin, (req, res) => {
+  db.inflictions = db.inflictions.filter((i) => i.id !== req.params.id);
   saveDb();
   res.json({ ok: true });
 });
