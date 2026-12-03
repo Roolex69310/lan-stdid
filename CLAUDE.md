@@ -79,9 +79,12 @@ Choix importants :
   Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
   (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
   (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
-- Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime affiche
-  un compte à rebours (`CLOSE_GAME_DELAY`, notify.js) puis `taskkill /F` des programmes listés dans le champ
-  `process` de games.json (+ exe des jeux LAN) — jamais la fenêtre au premier plan.
+- **Gages « sur le PC » (champ `action`) = SILENCIEUX** : aucune pop-up (launcher, `applyAction()` dans main.js) ni animation
+  (site, `checkNewForfeits()` d'app.js) chez la victime, pour la surprise. Seuls les gages IRL (sans action) s'annoncent.
+  Les pop-ups Uno Reverse / Bouclier restent. Une nouvelle action = l'ajouter dans `applyAction()`.
+- Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime fait `taskkill /F`
+  (1,5 s après, sans prévenir) des programmes listés dans le champ `process` de games.json (+ exe des jeux LAN) —
+  jamais la fenêtre au premier plan. (Le compte à rebours de notify.js n'est plus utilisé.)
 - Gage « QWERTY surprise » (`action: 'qwerty'`) : `launcher/src/keyboard.js` passe le clavier en QWERTY US
   5 min via user32 (LoadKeyboardLayout + WM_INPUTLANGCHANGEREQUEST, PowerShell -EncodedCommand), puis remet
   la disposition d'origine (état dans settings.qwerty : restauré avant de quitter / au redémarrage).
@@ -111,8 +114,7 @@ Choix importants :
   settings, remis à la fin / avant de quitter / au redémarrage) → `swap-mouse` (`src/mouse.js`, SwapMouseButton 2 min),
   `flip-screen` (`src/flip.js`, ChangeDisplaySettingsEx 180° 30 s, non enregistré), `mute-mic` (`src/mic.js`, Core Audio :
   tous les micros actifs en muet 2 min — persistant dans Windows, d'où la restauration au redémarrage).
-  `fake-bsod` (`src/bsod.js` + `renderer/bsod.*`) : **gage silencieux**, aucune pop-up ni animation (launcher et site),
-  faux écran bleu sur tous les écrans pendant 8 s (fenêtres non cliquables, ne volent pas le focus).
+  `fake-bsod` (`src/bsod.js` + `renderer/bsod.*`) : faux écran bleu sur tous les écrans pendant 8 s (fenêtres non cliquables, ne volent pas le focus).
   `slow-mouse` (`src/slowmouse.js`, SPI_SETMOUSESPEED vitesse ÷ 4 pendant 2 min, même principe que swap-mouse).
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
