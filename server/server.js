@@ -481,9 +481,13 @@ app.put('/api/admin/profiles/:id', requireAdmin, (req, res) => {
 // ---------- Trophées ----------
 app.get('/api/trophies', (req, res) => res.json({ trophies: db.trophies, awards: db.awards }));
 
+// Plusieurs mots de passe admin possibles (un par orga), séparés par des virgules dans ADMIN_PASSWORD / adminPassword
+const adminPasswords = () => String(config.adminPassword || '').split(',').map((s) => s.trim()).filter(Boolean);
+const isAdmin = (req) => adminPasswords().includes(req.get('x-admin-password') || '');
+
 function requireAdmin(req, res, next) {
-  if (!config.adminPassword) return next(new HttpError(401, "Admin désactivé : ajoute la variable ADMIN_PASSWORD au projet Vercel"));
-  if (req.get('x-admin-password') !== config.adminPassword) return next(new HttpError(401, 'Mot de passe admin incorrect'));
+  if (!adminPasswords().length) return next(new HttpError(401, "Admin désactivé : ajoute la variable ADMIN_PASSWORD au projet Vercel"));
+  if (!isAdmin(req)) return next(new HttpError(401, 'Mot de passe admin incorrect'));
   next();
 }
 
@@ -776,7 +780,7 @@ const casinoApi = casinoModule(app, { db, saveDb, publicProfile, findProfile, Ht
 // ---------- Bonus (dons, équipes, Boss, heure de nuit, Killer, Wrapped) : voir bonus.js ----------
 bonusModule.setTimeZone(TIME_ZONE); // heure de nuit à l'heure de la LAN (Vercel tourne en UTC)
 const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies, lanName: config.lanName,
-  adminOk: (req) => req.get('x-admin-password') === config.adminPassword });
+  adminOk: isAdmin });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
