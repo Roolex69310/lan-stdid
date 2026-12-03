@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 215" width="460" height="215">
+  <!-- Jaquette maison pour Gartic Phone (jeu dans le navigateur) : téléphone + gribouillis -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a1d6e"/><stop offset="1" stop-color="#12082a"/></linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#b98cff" fill-opacity=".25"/></pattern>
+  </defs>
+  <rect width="460" height="215" fill="url(#bg)"/>
+  <rect width="460" height="215" fill="url(#dots)"/>
+  <!-- gribouillis façon dessins ratés -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M300 60c20-30 60-30 70 0s-40 50-60 30" stroke="#ff4fd8"/>
+    <path d="M390 150l25-40 20 45-48-14 50-6" stroke="#ffc83d"/>
+    <path d="M285 165c15 10 35 10 50-4" stroke="#b6ff3b"/>
+    <circle cx="300" cy="135" r="9" stroke="#b6ff3b"/>
+    <circle cx="330" cy="135" r="9" stroke="#b6ff3b"/>
+  </g>
+  <!-- téléphone -->
+  <g transform="rotate(-12 250 110)">
+    <rect x="215" y="40" width="64" height="118" rx="12" fill="#0b0614" stroke="#ffffff" stroke-width="4"/>
+    <rect x="224" y="56" width="46" height="80" rx="4" fill="#ffffff"/>
+    <path d="M232 110c8-16 22-16 30 0" fill="none" stroke="#ff4fd8" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="247" cy="146" r="4" fill="#ffffff"/>
+  </g>
+  <text x="30" y="98" font-family="Arial Black, Impact, sans-serif" font-size="44" font-weight="900" fill="#ffffff" transform="skewX(-8)">GARTIC</text>
+  <text x="30" y="146" font-family="Arial Black, Impact, sans-serif" font-size="44" font-weight="900" fill="#ff4fd8" transform="skewX(-8)">PHONE</text>
+  <rect x="30" y="160" width="120" height="6" fill="#b6ff3b"/>
+</svg>
