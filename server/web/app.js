@@ -885,7 +885,13 @@ function checkTicketChanges() {
 // ---------- Classement ----------
 function renderPlayers() {
   const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id]);
+  const playingLabel = (p) => {
+    if (!p.playing) return '';
+    const g = state.games.find((x) => x.id === p.playing.game);
+    const min = Math.max(1, Math.round((Date.now() - p.playing.since) / 60000));
+    return `${g ? g.name : p.playing.game} · ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}`;
+  };
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id, playingLabel(p)]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -898,7 +904,7 @@ function renderPlayers() {
     return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
-      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}${p.id === state.boss?.id ? `<span class="boss" title="Le Boss : les gages contre lui coûtent ${Math.round(state.boss.discount * 100)} % moins cher">👑 BOSS</span>` : ''}</div><div class="icons">${esc(icons)}</div></div>
+      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}${p.id === state.boss?.id ? `<span class="boss" title="Le Boss : les gages contre lui coûtent ${Math.round(state.boss.discount * 100)} % moins cher">👑 BOSS</span>` : ''}</div><div class="icons">${esc(icons)}</div>${p.playing ? `<div class="now-playing"><i></i>🎮 ${esc(playingLabel(p))}</div>` : ''}</div>
       <div class="pts"><b>${p.points}</b><small>PTS</small></div>
       ${mine || !state.me ? '' : `<button type="button" class="gift-btn" data-gift="${esc(p.id)}" title="Donner des points à ${esc(p.name)}" aria-label="Donner des points à ${esc(p.name)}">🎁</button>`}
     </div>`;
@@ -925,10 +931,20 @@ function renderTrophies() {
   $('#trophies').innerHTML = state.trophies.length ? state.trophies.map((t, i) => {
     const holders = holdersOf(t);
     const owned = holders.some((p) => p.id === state.me?.id);
+    if (t.secret && !owned) {
+      return `<div class="trophy item secret" style="--i:${i}">
+      <div class="icon">❔</div>
+      <div class="grow">
+        <div><span class="name">???</span><span class="pts">${t.points} PTS</span><span class="tag secret">SECRET</span></div>
+        <div class="desc">Succès secret : à toi de trouver comment le débloquer…</div>
+        <div class="holders muted">${holders.length ? `Déjà trouvé par ${holders.length} joueur${holders.length > 1 ? 's' : ''}` : 'Personne ne l\'a encore trouvé'}</div>
+      </div>
+    </div>`;
+    }
     return `<div class="trophy item ${owned ? 'owned' : ''}" style="--i:${i}">
       <div class="icon">${esc(t.icon)}</div>
       <div class="grow">
-        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.category}">${t.category === 'irl' ? 'IRL' : t.category === 'auto' ? 'AUTO' : 'EN JEU'}</span></div>
+        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.secret ? 'secret' : t.category}">${t.secret ? 'SECRET' : t.category === 'irl' ? 'IRL' : t.category === 'auto' ? 'AUTO' : 'EN JEU'}</span></div>
         <div class="desc">${esc(t.description)}</div>
         <div class="holders">${holders.map((p) => `<img class="avatar xs" title="${esc(p.name)}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>
       </div>
@@ -1187,6 +1203,7 @@ function checkNewForfeits() {
       fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 50, power: 7, colors: ['#9ad8ff', '#ffffff', '#b98cff'] });
       continue;
     }
+    if (inf.action === 'fake-bsod') continue; // gage silencieux : la victime ne doit rien voir venir
     unlockQueue.push({
       gage: true, icon: inf.icon, name: inf.name,
       description: inf.message ? `« ${inf.message} »` : inf.description,

@@ -132,3 +132,42 @@ body.wrapped-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   body.night .bg::after, .night-moon, .k-knife, .player .boss { animation: none; }
 }
+
+/* ---------- Qui joue à quoi ---------- */
+.player .now-playing { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font: 600 12px var(--display); letter-spacing: .06em;
+  color: var(--lime); text-transform: uppercase; }
+.now-playing i, .game-now i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); animation: blink 1.2s steps(2) infinite; }
+.game-now { position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 7px;
+  background: rgba(0, 0, 0, .78); font: 700 10px var(--display); letter-spacing: .14em; color: var(--lime); }
+.game-now img { border: 1px solid var(--lime); }
+
+/* ---------- Succès secrets ---------- */
+.trophy.secret { border-style: dashed; }
+.trophy.secret .icon { filter: none; opacity: .7; }
+.trophy.secret .icon::after { content: none; }
+.trophy.secret .name { letter-spacing: .3em; color: var(--muted); }
+.trophy .tag.secret { color: var(--gold); background: rgba(255, 200, 61, .12); }
+.trophy.secret .holders { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .now-playing i, .game-now i { animation: none; } }
+
+/* ---------- Messages anonymes ---------- */
+.confess { max-width: 820px; }
+.cf-form { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: rgba(13, 16, 28, .8); border: 1px solid var(--line);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+.cf-form textarea { width: 100%; resize: vertical; min-height: 54px; padding: 10px 12px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line);
+  color: var(--text); font: 15px/1.4 var(--body); outline: none; }
+.cf-form textarea:focus { border-color: var(--violet); }
+.cf-form-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cf-form-row small { flex: 1; min-width: 200px; font-size: 12px; }
+.cf-count { font-size: 12px; }
+.cf-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.cf-card { padding: 14px 18px 12px; background: linear-gradient(135deg, rgba(185, 140, 255, .08), rgba(13, 16, 28, .88) 60%);
+  border: 1px solid var(--line); border-left: 3px solid var(--violet); }
+.cf-card.mine { border-left-color: var(--pink); }
+.cf-quote { font-size: 16px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.cf-quote::before { content: "« "; color: var(--pink); font-weight: 700; }
+.cf-quote::after { content: " »"; color: var(--pink); font-weight: 700; }
+.cf-meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.cf-you { color: var(--pink); }
+.cf-del { padding: 0; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
+.cf-del:hover { color: var(--danger); }

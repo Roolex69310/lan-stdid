@@ -128,6 +128,7 @@ module.exports = function mountCasino(app, ctx) {
   function record(profile, game, bet, payout, detail, done = true) {
     const entry = { id: newId(), profileId: profile.id, game, bet, payout, done, at: new Date().toISOString(), detail };
     db.casino.push(entry);
+    if (done) checkAutoTrophies(); // succès secrets (jackpot, zéro, ruiné…)
     return entry;
   }
   const pointsOf = (profile) => publicProfile(profile).points;
@@ -339,6 +340,7 @@ module.exports = function mountCasino(app, ctx) {
       } else throw new HttpError(400, 'Action inconnue');
     }
     saveDb();
+    if (entry.done) checkAutoTrophies(); // succès secret « Blackjack ! »
     res.json({ hand: handView(entry), points: pointsOf(profile) });
   });
 

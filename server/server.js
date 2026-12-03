@@ -118,6 +118,8 @@ const DEFAULT_FORFEITS = [
   { icon: '💨', name: 'Clic clic pan pan', description: 'Pendant 2 minutes, chaque clic de souris lâche un prout dans tes oreilles. Discrétion zéro.', cost: 35, action: 'fart-clicks' },
   { icon: '🖼️', name: "Fond d'écran piégé", description: "Ton fond d'écran Windows devient l'image choisie par ton bourreau pendant 1 h.", cost: 45, action: 'wallpaper', input: 'image' },
   { icon: '📢', name: 'Message en pleine face', description: "Ton bourreau t'envoie un message qui s'affiche en énorme sur ton écran.", cost: 25, action: 'message', input: 'message' },
+  // fake-bsod : gage silencieux (aucune pop-up chez la victime), juste un faux écran bleu de 8 s
+  { icon: '💻', name: 'Écran bleu', description: "Faux plantage Windows en plein écran pendant 8 secondes. Aucune notification : il ne saura pas d'où ça vient… sur le moment.", cost: 40, action: 'fake-bsod' },
   { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
   { icon: '🪰', name: 'La mouche', description: "Une mouche se balade sur ton écran pendant 5 minutes. Inutile d'essayer de l'écraser.", cost: 35, action: 'fly' },
@@ -268,6 +270,7 @@ function publicProfile(p) {
   return {
     ...p, points, balance: points, earned, spent, casino, gifts, bonus, trophyIds: awards.map((a) => a.trophyId),
     xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
+    playing: bonusModule.playingOf(play), // { game, since } si le launcher a signalé un jeu il y a moins de 2 min 30
     nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,
     // Tickets à effet en cours : double XP (jusqu'à quand), boucliers et Uno Reverse en réserve
     doubleXpUntil: play.doubleUntil > Date.now() ? play.doubleUntil : 0,
@@ -298,6 +301,8 @@ const DEFAULT_TROPHIES = [
   { icon: '😈', name: 'Bourreau', description: 'Infliger 5 gages.', points: 15, auto: 'gages-given-5' },
   { icon: '🎯', name: 'Souffre-douleur', description: 'Recevoir 5 gages.', points: 15, auto: 'gages-received-5' },
   { icon: '🛒', name: 'Client fidèle', description: "Acheter 3 tickets d'or.", points: 10, auto: 'tickets-3' },
+  // Succès secrets (« ??? » sur le site tant qu'on ne les a pas) : voir bonus.js
+  ...bonusModule.SECRET_TROPHIES,
 ];
 
 function stats(p) {
@@ -311,6 +316,7 @@ function stats(p) {
     given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy && !i.casino).length,
     received: db.inflictions.filter((i) => i.toId === p.id && !i.blocked).length,
     tickets: db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded && !u.casino).length,
+    secret: bonusModule.secretStats(db, p.id), // succès secrets (bonus.js)
   };
 }
 
@@ -322,6 +328,7 @@ const AUTO_RULES = {
   'gages-given-5': { test: (s) => s.given >= 5 },
   'gages-received-5': { test: (s) => s.received >= 5 },
   'tickets-3': { test: (s) => s.tickets >= 3 },
+  ...bonusModule.SECRET_RULES,
 };
 
 if (!db.trophies) db.trophies = [];
@@ -541,6 +548,12 @@ app.post('/api/xp/tick', (req, res) => {
   const now = Date.now();
   if (now - play.lastTick < XP.tickMinMs) return res.status(429).json({ error: 'Trop tôt' });
   play.lastTick = now;
+  // Qui joue à quoi : jeu en cours (la session continue si le même jeu a déjà été signalé il y a moins de 3 min)
+  if (game) {
+    const cur = play.current;
+    const same = cur && cur.game === game.id && now - cur.at < 180000;
+    play.current = { game: game.id, since: same ? cur.since : now - 60000, at: now };
+  }
   // ticket « Double XP » et heure de nuit (2 h - 6 h, voir bonus.js) : cumulables
   play.xp += XP.perTick * (play.doubleUntil > now ? 2 : 1) * (bonusModule.isNight(new Date(now)) ? bonusModule.NIGHT.xpMult : 1);
   play.minutes += 1;
@@ -762,7 +775,7 @@ app.delete('/api/inflictions/:id', requireAdmin, (req, res) => {
 const casinoApi = casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies, requireAdmin });
 // ---------- Bonus (dons, équipes, Boss, heure de nuit, Killer, Wrapped) : voir bonus.js ----------
 bonusModule.setTimeZone(TIME_ZONE); // heure de nuit à l'heure de la LAN (Vercel tourne en UTC)
-const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, lanName: config.lanName,
+const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies, lanName: config.lanName,
   adminOk: (req) => req.get('x-admin-password') === config.adminPassword });
 
 app.use((err, req, res, next) => {

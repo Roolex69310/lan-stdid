@@ -430,6 +430,8 @@
   function sixSeven() {
     if (!ss.hidden) return;
     store.set('arcade.found', true);
+    // Succès secret « Six seven » (vérifié par le serveur, voir bonus.js)
+    if (state.me) api('POST', '/api/secret', { profileId: state.me.id, key: 'arcade' }).then(() => refresh()).catch(() => {});
     ss.hidden = false;
     ss.classList.remove('closing');
     replay(ss, 'run');

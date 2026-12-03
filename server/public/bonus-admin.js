@@ -39,6 +39,10 @@
       <span class="row" style="gap:8px"><button type="button" id="wrappedPreview">Aperçu (admin)</button><button type="button" id="wrappedBtn">…</button></span>
     </div>
 
+    <h2>🤫 Messages anonymes</h2>
+    <div class="card"><p class="muted" style="margin:0 0 8px">Messages anonymes : même ici, impossible de savoir qui les a écrits.
+      Tu peux seulement supprimer un message déplacé.</p><div id="confessList"></div></div>
+
     <h2>🎁 Dons entre joueurs</h2>
     <div id="giftsList" class="card"><p class="muted" style="margin:0">Aucun don pour l'instant.</p></div>`;
   anchor.after(box);
@@ -79,6 +83,11 @@
       // Wrapped
       $b('#wrappedState').textContent = d.wrappedOpen ? 'visible par les joueurs' : 'caché';
       $b('#wrappedBtn').textContent = d.wrappedOpen ? 'Cacher le Wrapped' : 'Dévoiler le Wrapped à tout le monde';
+      // Messages anonymes (aucun auteur : le serveur ne le connaît pas)
+      $b('#confessList').innerHTML = d.confessions.length ? d.confessions.map((c) => `<div class="row" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line)">
+        <span>« ${esc(c.text)} » <span class="tag">anonyme</span></span>
+        <button type="button" data-delconfess="${c.id}" style="background:#3a2030">Supprimer</button></div>`).join('')
+        : '<p class="muted" style="margin:0">Aucun message.</p>';
       // Dons
       $b('#giftsList').innerHTML = d.gifts.length ? d.gifts.slice(0, 50).map((g) => `<div class="row" style="justify-content:space-between; padding:4px 0">
         <span><b>${esc(g.from)}</b> → <b>${esc(g.to)}</b> : ${g.amount} pts ${g.message ? `<span class="muted">« ${esc(g.message)} »</span>` : ''}</span>
@@ -99,6 +108,7 @@
     if (t.dataset.trophy && confirm("Donner le trophée « Équipe championne » (+50 pts chacun) aux 2 membres de cette équipe ?")) act(() => api('POST', `/api/admin/teams/${t.dataset.trophy}/trophy`));
     if (t.dataset.claim) act(() => api('POST', '/api/admin/killer/claims/' + t.dataset.claim, { yes: !!t.dataset.yes }));
     if (t.dataset.delgift && confirm('Annuler ce don ? Les points reviennent au donneur.')) act(() => api('DELETE', '/api/admin/gifts/' + t.dataset.delgift));
+    if (t.dataset.delconfess && confirm('Supprimer ce message ?')) act(() => api('DELETE', '/api/admin/confessions/' + t.dataset.delconfess));
   });
   $b('#killerStart').addEventListener('click', () => {
     if (last?.killer.active && !confirm('Une partie est en cours : la relancer efface tout (cibles, éliminations). Sûr ?')) return;
