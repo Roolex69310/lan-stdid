@@ -56,6 +56,11 @@ Choix importants :
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).
+- **Messages anonymes** (bonus.js, section en bas du Classement) : `db.confessions` = `{ id, text, at, keyHash }` **sans auteur**.
+  Le site n'envoie pas le `profileId` (`POST /api/confessions` : texte + clé secrète aléatoire), le serveur ne logue rien,
+  l'heure est arrondie à la minute. La clé reste dans le navigateur (`confess.keys`) et permet seulement de supprimer
+  son message (`/api/confessions/:id/delete`, empreinte SHA-256). L'orga peut supprimer (modération) sans voir l'auteur.
+  Ne jamais ajouter d'identifiant, d'IP ou de log à ces routes.
 - **Qui joue à quoi** : `/api/xp/tick` mémorise `playtime.current = { game, since, at }` ; `publicProfile().playing`
   (`playingOf()`, valable 2 min 30) → ligne « 🎮 GTA V · 40 min » au classement + badge « EN JEU » sur les cartes de jeux.
 - Casino en plus : **jackpot commun** (`db.jackpot`, 5 % des mises de la machine à sous, ⛪⛪⛪ le remporte) et **tour de roue

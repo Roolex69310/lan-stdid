@@ -66,12 +66,83 @@
   afterRefresh.push(load);
 
   function render() {
+    renderConfessions();
     renderNowPlaying();
     renderNight();
     renderTeams();
     renderGifts();
     renderKiller();
     renderWrappedButton();
+  }
+
+  // =========================================================
+  // Messages anonymes (onglet Classement)
+  // Le site n'envoie JAMAIS l'identifiant du joueur quand il poste. La clé secrète qui permet de supprimer
+  // son message reste uniquement dans ce navigateur (localStorage).
+  // =========================================================
+  const confessBox = $('#confess');
+  const myKeys = () => store.get('confess.keys', {});
+  const newKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (confessBox) {
+    confessBox.innerHTML = `
+      <h3 class="sub-title">🤫 Messages anonymes</h3>
+      <form class="cf-form">
+        <textarea id="cf-text" maxlength="280" rows="2" placeholder="Écris un message… personne ne saura que c'est toi"></textarea>
+        <div class="cf-form-row">
+          <small class="muted">🔒 100 % anonyme : ni les autres, ni l'orga ne peuvent savoir qui l'a écrit.</small>
+          <span class="cf-count muted">0 / 280</span>
+          <button class="btn primary">Envoyer 🤫</button>
+        </div>
+      </form>
+      <div class="cf-list"></div>`;
+    $('#cf-text').addEventListener('input', (e) => { confessBox.querySelector('.cf-count').textContent = `${e.target.value.length} / 280`; });
+    confessBox.querySelector('.cf-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = $('#cf-text').value.trim();
+      if (text.length < 3 || busy) return;
+      busy = true;
+      try {
+        const key = newKey();
+        // Pas de profileId ici : c'est voulu, le serveur ne doit pas savoir qui poste
+        const { id } = await api('POST', '/api/confessions', { text, key });
+        store.set('confess.keys', { ...myKeys(), [id]: key });
+        $('#cf-text').value = '';
+        confessBox.querySelector('.cf-count').textContent = '0 / 280';
+        toast('🤫 Message envoyé, en tout anonymat.');
+        await refresh();
+      } catch (err) { toast(esc(err.message), 'error'); }
+      busy = false;
+    });
+    confessBox.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-cf="delete"]');
+      const id = btn?.closest('.cf-card')?.dataset.id;
+      const key = id && myKeys()[id];
+      if (!key || busy || !confirm('Supprimer ton message ?')) return;
+      busy = true;
+      try {
+        await api('POST', `/api/confessions/${encodeURIComponent(id)}/delete`, { key });
+        const k = myKeys(); delete k[id]; store.set('confess.keys', k);
+        await refresh();
+      } catch (err) { toast(esc(err.message), 'error'); }
+      busy = false;
+    });
+  }
+
+  function renderConfessions() {
+    if (!confessBox) return;
+    const list = data.confessions || [];
+    const box = confessBox.querySelector('.cf-list');
+    const keys = myKeys();
+    const key = JSON.stringify([list, Object.keys(keys)]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = list.length ? list.map((c, i) => {
+      const mine = !!keys[c.id];
+      return `<article class="cf-card item ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(c.id)}">
+        <div class="cf-quote">${esc(c.text)}</div>
+        <div class="cf-meta">${timeAgo(c.at)}${mine ? ' · <span class="cf-you">ton message (toi seul le vois)</span> · <button type="button" class="cf-del" data-cf="delete">Supprimer</button>' : ''}</div>
+      </article>`;
+    }).join('') : '<p class="muted">Aucun message pour l\'instant.</p>';
   }
 
   // =========================================================

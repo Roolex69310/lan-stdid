@@ -73,6 +73,7 @@ module.exports = function mountBonus(app, ctx) {
     if (!db.killer) db.killer = { active: false, finished: false, players: {}, claims: [], missions: [...DEFAULT_MISSIONS] };
     if (!db.killer.missions?.length) db.killer.missions = [...DEFAULT_MISSIONS];
     if (db.wrappedOpen === undefined) db.wrappedOpen = false;
+    if (!db.confessions) db.confessions = [];
   }
   ensure();
   app.use('/api', (req, res, next) => { ensure(); next(); }); // pour les routes ci-dessous
@@ -286,6 +287,45 @@ module.exports = function mountBonus(app, ctx) {
     };
   }
 
+  // ---------- Messages anonymes ----------
+  // Personne ne peut savoir qui a écrit un message, pas même l'orga : le site n'envoie pas l'identifiant du joueur,
+  // le serveur ne garde ni auteur, ni adresse, ni journal (aucun console.log), l'heure est arrondie à la minute.
+  // L'auteur garde seul une clé secrète (dans son navigateur) : on ne stocke que son empreinte SHA-256, qui lui permet
+  // de supprimer son message, sans rien révéler de son identité.
+  const CONFESS = { maxLength: 280, max: 300 };
+  const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+  const minute = () => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString(); };
+  const confessionsView = () => db.confessions.slice().reverse().map((c) => ({ id: c.id, text: c.text, at: c.at }));
+
+  // Poster : AUCUN identifiant de joueur n'est envoyé ni enregistré
+  app.post('/api/confessions', (req, res) => {
+    const text = String(req.body.text || '').trim().replace(/\s+\n/g, '\n').slice(0, CONFESS.maxLength);
+    if (text.length < 3) throw new HttpError(400, 'Ton message est trop court');
+    const token = req.body.key;
+    if (typeof token !== 'string' || !/^[0-9a-f]{32,128}$/.test(token)) throw new HttpError(400, 'Clé secrète invalide');
+    const c = { id: newId(), text, at: minute(), keyHash: sha256(token) };
+    db.confessions.push(c);
+    if (db.confessions.length > CONFESS.max) db.confessions.shift();
+    saveDb();
+    res.status(201).json({ id: c.id });
+  });
+  // Supprimer son propre message (avec sa clé secrète)
+  app.post('/api/confessions/:id/delete', (req, res) => {
+    const c = db.confessions.find((x) => x.id === req.params.id);
+    if (!c) throw new HttpError(404, 'Message introuvable');
+    const token = req.body.key;
+    if (typeof token !== 'string' || sha256(token) !== c.keyHash) throw new HttpError(403, "Ce message n'est pas le tien");
+    db.confessions = db.confessions.filter((x) => x !== c);
+    saveDb();
+    res.json({ ok: true });
+  });
+  // Modération : l'orga peut supprimer un message… mais ne voit toujours pas qui l'a écrit
+  app.delete('/api/admin/confessions/:id', requireAdmin, (req, res) => {
+    db.confessions = db.confessions.filter((x) => x.id !== req.params.id);
+    saveDb();
+    res.json({ ok: true });
+  });
+
   // ---------- Vue d'ensemble pour le site (aussi incluse dans /api/state : une seule requête) ----------
   function stateFor(profileId) {
     ensure();
@@ -296,11 +336,12 @@ module.exports = function mountBonus(app, ctx) {
       boss: boss(),
       killer: killerView(profileId),
       wrappedOpen: db.wrappedOpen,
+      confessions: confessionsView(),
     };
   }
   app.get('/api/bonus', (req, res) => res.json(stateFor(req.query.profileId ? String(req.query.profileId) : null)));
   app.get('/api/admin/bonus', requireAdmin, (req, res) => {
-    res.json({ teams: teamsView(), killer: adminKiller(), wrappedOpen: db.wrappedOpen,
+    res.json({ teams: teamsView(), killer: adminKiller(), wrappedOpen: db.wrappedOpen, confessions: confessionsView(),
       gifts: db.gifts.slice().reverse().map((g) => ({ ...g, from: nameOf(g.fromId), to: nameOf(g.toId) })) });
   });
   app.post('/api/admin/wrapped', requireAdmin, (req, res) => {
