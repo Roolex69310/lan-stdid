@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "",
+  "outputDirectory": "web",
+  "regions": [
+    "cdg1"
+  ],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{public/**,games/covers/**,games.json,config.example.json}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api"
+    }
+  ]
+}

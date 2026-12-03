@@ -526,11 +526,12 @@ for (const btn of $$('.tabs button')) {
 
 // Récupère toutes les données du serveur d'un coup
 async function loadAll() {
-  const [games, profiles, t, rw, fo, adjustments] = await Promise.all(['/api/games', '/api/profiles', '/api/trophies', '/api/rewards', '/api/forfeits', '/api/adjustments'].map((u) => api('GET', u)));
+  // Tout en une seule requête (moins d'appels au serveur en ligne)
+  const s = await api('GET', '/api/state');
   Object.assign(state, {
-    games, profiles, trophies: t.trophies, awards: t.awards,
-    rewards: rw.rewards, purchases: rw.purchases,
-    forfeits: fo.forfeits, inflictions: fo.inflictions, happyHour: fo.happyHour || null, adjustments,
+    games: s.games, profiles: s.profiles, trophies: s.trophies, awards: s.awards,
+    rewards: s.rewards, purchases: s.purchases,
+    forfeits: s.forfeits, inflictions: s.inflictions, happyHour: s.happyHour || null, adjustments: s.adjustments,
   });
 }
 

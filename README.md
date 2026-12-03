@@ -171,6 +171,33 @@ Un bonus/malus s'annule avec la petite croix.
 Ouvre `http://localhost:8765/admin/` : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)
 et décerne-les. Le joueur reçoit une notification sur le site, et le classement se met à jour.
 
+## Serveur en ligne (Vercel)
+
+Le serveur peut aussi tourner sur [Vercel](https://vercel.com) : même site, même admin, mêmes données
+quel que soit le PC, et rien à laisser allumé. Les données vont dans une base Redis gratuite (Upstash),
+les avatars et fonds d'écran aussi. Il faut juste internet pendant la LAN (déjà nécessaire pour Steam).
+Pas de partage de jeux en .zip par le réseau local dans ce mode.
+
+Mise en place (une seule fois) :
+
+1. Vercel → **Add New… → Project** → importe le dépôt GitHub `lan-stdid`.
+2. **Root Directory : `server`** (bouton « Edit » à côté). Le reste est réglé par `server/vercel.json`.
+3. **Environment Variables** : `ADMIN_PASSWORD` (obligatoire, sinon l'admin reste bloqué), et si tu veux
+   `LAN_NAME` (ex. `LAN STDID`) et `LAN_DATES` (ex. `8-9-10 janvier 2027`). Puis **Deploy**.
+4. Projet → onglet **Storage** → **Create Database** → **Upstash for Redis** (offre gratuite, région Europe,
+   garde le préfixe de variables proposé) → **Connect** au projet.
+5. Onglet **Deployments** → « … » sur le dernier → **Redeploy** (pour qu'il voie la base).
+
+Ensuite chaque fusion sur `main` est mise en ligne toute seule. Adresse du site : `https://<nom-du-projet>.vercel.app`
+(admin : `/admin/`). Le launcher essaie d'abord l'adresse du champ `lanServerUrl` de `launcher/package.json`,
+puis la dernière adresse utilisée, puis la recherche sur le réseau local.
+
+- **Reprendre les données d'un serveur local** (⚠ remplace ce qu'il y a en ligne) : dans `server/`,
+  `KV_REST_API_URL=... KV_REST_API_TOKEN=... node import-redis.js` (valeurs dans Vercel → Storage → ta base → `.env.local`).
+- Le mode local (`npm start`, `Lancer le serveur.bat`) marche toujours, avec `server/data/` comme avant.
+  Il utilise Redis à la place si ces deux variables sont définies.
+- Le site et le launcher font 1 requête toutes les 15 s (`/api/state`) pour rester dans l'offre gratuite de Vercel.
+
 ## Le launcher Windows (optionnel)
 
 Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,

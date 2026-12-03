@@ -5,6 +5,7 @@
   "private": true,
   "description": "LAN STDID : profils, installation automatique des jeux, trophées",
   "main": "main.js",
+  "lanServerUrl": "https://lan-stdid.vercel.app",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win"

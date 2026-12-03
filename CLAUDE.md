@@ -7,7 +7,11 @@ Interface et textes **en français**, ton décontracté (tutoiement).
 
 ```
 server/     Node + Express, tourne sur le PC de l'orga (port 8765)
-  server.js       API REST + fichiers statiques + découverte UDP (port 41234)
+  server.js       API REST + fichiers statiques + découverte UDP (port 41234) ; exporte l'app (listen/UDP
+                  seulement si lancé directement)
+  storage.js      stockage : data/db.json en local, ou Redis Upstash si KV_REST_API_URL/TOKEN (Vercel)
+  api/index.js + vercel.json   hébergement Vercel (Root Directory = server, web/ servi en statique)
+  import-redis.js copie data/ locale vers Redis
   games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
   casino.js       casino (roulette, machine à sous, blackjack, roue) : tirages + routes /api/casino/*
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
@@ -86,6 +90,14 @@ Choix importants :
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
+- **En ligne (Vercel)** : `storage.js` garde toute la base dans une clé Redis (`lan:db`, version `lan:ver`).
+  Les requêtes `/api` non-GET prennent un verrou Redis, rechargent la base si besoin, puis l'enregistrent avant
+  de répondre (`res.json` enveloppé) → **les routes doivent rester synchrones** et passer par `saveDb()` + `res.json`.
+  Ne jamais réassigner `db` (on remplace son contenu). Images : `storage.putImage()` (clés `lan:img:avatars/<id>`).
+  Config par variables : `ADMIN_PASSWORD` (sans elle l'admin est bloqué en ligne), `LAN_NAME`, `LAN_DATES`.
+  Pas de minuteur : `checkAutoTrophies()` tourne après les événements. Heure de Paris via `TIME_ZONE`.
+  `GET /api/state` = tout l'état en 1 requête (site + launcher), pour limiter les appels (offre gratuite).
+
 ## Lancer / tester
 
 ```bash
@@ -97,6 +109,8 @@ cd server && npm install && npm start      # http://localhost:8765 , admin : /ad
   Fichier en UTF-8 + CRLF (`.gitattributes`), pas d'expansion différée (elle mangerait les « ! »).
 
 - Le site se teste dans un navigateur ; recharger suffit après une modif de `server/web/`.
+- Mode en ligne sans Vercel : un faux Upstash REST (GET/SET/MGET/EVAL) + `VERCEL=1 KV_REST_API_URL=… KV_REST_API_TOKEN=…`
+  et appeler `api/index.js` derrière un petit serveur http qui sert `web/` en statique.
 - Pour tester sans abîmer de vraies données : copier `server/` ailleurs avec un `config.json`
   sur un autre port (ex. 8799), un `data/` vide, et y faire les essais.
 - API : tester avec `fetch` (Node 18+). Admin = en-tête `x-admin-password` (valeur de config.json).
