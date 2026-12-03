@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const casinoModule = require('./casino');
 const storage = require('./storage');
 const casinoNet = casinoModule.netFor;
+const bonusModule = require('./bonus');
 
 const ROOT = __dirname;
 const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
@@ -61,6 +62,7 @@ const DEFAULT_REWARDS = [
   { name: 'Double XP', description: "Ton XP compte double pendant 1 h, dès l'achat.", cost: 70, effect: 'double-xp' },
   { name: 'Uno Reverse', description: "Le prochain gage qu'on t'inflige repart direct chez celui qui l'a envoyé.", cost: 100, effect: 'reverse' },
   { name: 'Bouclier', description: "Bloque le prochain gage qu'on t'inflige. L'envoyeur perd ses points.", cost: 60, effect: 'shield' },
+  { name: 'Je choisis le jeu', description: "Tu imposes le prochain jeu à toute la LAN. Présente ton ticket d'or à l'orga.", cost: 80 },
 ];
 // Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
 if (!db.seededRewards) db.seededRewards = db.rewards ? [DEFAULT_REWARDS[0].name] : [];
@@ -98,7 +100,7 @@ if (rewardsChanged) saveDb();
 // action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
 //          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
 //          'fly' = une mouche sur l'écran 5 min, 'swap-mouse' = boutons de souris inversés 2 min,
-//          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min).
+//          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min, 'slow-mouse' = souris lente 2 min).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -119,6 +121,7 @@ const DEFAULT_FORFEITS = [
   { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
   { icon: '🪰', name: 'La mouche', description: "Une mouche se balade sur ton écran pendant 5 minutes. Inutile d'essayer de l'écraser.", cost: 35, action: 'fly' },
+  { icon: '🐢', name: 'Souris au ralenti', description: 'Ta souris rame pendant 2 minutes : le curseur avance 4 fois moins vite. Bon courage pour viser.', cost: 40, action: 'slow-mouse' },
   { icon: '🔀', name: 'Clic gauche ↔ droit', description: 'Les boutons de ta souris sont inversés pendant 2 minutes. Viser, tirer… tout est à l\'envers.', cost: 45, action: 'swap-mouse' },
   { icon: '🙃', name: "Écran à l'envers", description: "Ton écran se retourne à 180° pendant 30 secondes. Accroche-toi.", cost: 70, action: 'flip-screen' },
   { icon: '🎙️', name: 'Micro coupé', description: 'Ton micro est coupé pendant 2 minutes. Tu peux parler, personne ne t\'entend.', cost: 40, action: 'mute-mic' },
@@ -258,10 +261,12 @@ function publicProfile(p) {
     + db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).reduce((sum, u) => sum + u.cost, 0);
   // Casino : gain net de toutes les parties (négatif si le joueur a perdu), voir casino.js
   const casino = casinoNet(db, p.id);
-  const points = earned - spent + casino;
+  // Dons entre joueurs : reçu − donné (voir bonus.js)
+  const gifts = bonusModule.giftsNet(db, p.id);
+  const points = earned - spent + casino + gifts;
   // balance = points (gardé pour compatibilité)
   return {
-    ...p, points, balance: points, earned, spent, casino, bonus, trophyIds: awards.map((a) => a.trophyId),
+    ...p, points, balance: points, earned, spent, casino, gifts, bonus, trophyIds: awards.map((a) => a.trophyId),
     xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
     nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,
     // Tickets à effet en cours : double XP (jusqu'à quand), boucliers et Uno Reverse en réserve
@@ -300,6 +305,7 @@ function stats(p) {
   return {
     level: levelInfo(play.xp || 0).level,
     minutes: play.minutes || 0,
+    games: play.games || {},
     night: play.nightMinutes || 0,
     // les gages / tickets gagnés à la roue du casino (casino: true) ne comptent pas comme « infligés » / « achetés »
     given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy && !i.casino).length,
@@ -331,10 +337,32 @@ if (!db.seededTrophies) db.seededTrophies = [];
   if (fresh.length) saveDb();
 }
 
+// Trophées par jeu : « Accro à <jeu> » (3 h de jeu dessus), créés tout seuls pour chaque jeu dont le temps
+// de jeu est mesuré (champ « process » de games.json). Un trophée supprimé dans l'admin ne revient pas.
+const GAME_TROPHY = { minutes: 180, points: 15 };
+if (!db.seededGameTrophies) db.seededGameTrophies = [];
+function seedGameTrophies() {
+  if (!db.seededGameTrophies) db.seededGameTrophies = []; // en ligne, la base peut être rechargée depuis Redis
+  let added = false;
+  for (const g of loadGames()) {
+    if (!g.process || !g.process.length || db.seededGameTrophies.includes(g.id)) continue;
+    db.trophies.push({ id: newId(), icon: '🎮', name: `Accro à ${g.name}`, description: `Jouer ${GAME_TROPHY.minutes / 60} h à ${g.name}.`,
+      points: GAME_TROPHY.points, category: 'auto', game: g.id, auto: `game:${g.id}` });
+    db.seededGameTrophies.push(g.id);
+    added = true;
+  }
+  return added;
+}
+const ruleFor = (auto) => {
+  if (!auto) return null;
+  if (auto.startsWith('game:')) { const id = auto.slice(5); return { test: (s) => (s.games[id] || 0) >= GAME_TROPHY.minutes }; }
+  return AUTO_RULES[auto];
+};
+
 function checkAutoTrophies() {
-  let changed = false;
+  let changed = seedGameTrophies();
   for (const t of db.trophies) {
-    const rule = t.auto && AUTO_RULES[t.auto];
+    const rule = ruleFor(t.auto);
     if (!rule) continue;
     const holders = db.awards.filter((a) => a.trophyId === t.id);
     if (rule.first && holders.length) continue;
@@ -383,13 +411,20 @@ app.use('/api', storage.middleware());
 app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '' }));
 
 // Tout l'état en une requête (site et launcher le demandent toutes les 15 s : 1 requête au lieu de 6)
-app.get('/api/state', (req, res) => res.json({
-  games: loadGames(), profiles: db.profiles.map(publicProfile),
-  trophies: db.trophies, awards: db.awards,
-  rewards: db.rewards, purchases: db.ticketPurchases,
-  forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
-  adjustments: db.adjustments,
-}));
+app.get('/api/state', (req, res) => {
+  const profiles = db.profiles.map(publicProfile);
+  const profileId = req.query.profileId ? String(req.query.profileId) : null;
+  res.json({
+    games: loadGames(), profiles,
+    trophies: db.trophies, awards: db.awards,
+    rewards: db.rewards, purchases: db.ticketPurchases,
+    forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+    adjustments: db.adjustments,
+    // Le Boss (1er du classement) et les bonus du joueur (bonus.js, casino.js) : toujours dans la même requête
+    boss: { id: bonusModule.bossId(profiles), discount: bonusModule.BOSS.discount },
+    bonus: bonusApi ? { ...bonusApi.stateFor(profileId), casino: casinoApi.lite(profileId) } : null,
+  });
+});
 
 app.get('/api/games', (req, res) => res.json(loadGames()));
 
@@ -506,9 +541,10 @@ app.post('/api/xp/tick', (req, res) => {
   const now = Date.now();
   if (now - play.lastTick < XP.tickMinMs) return res.status(429).json({ error: 'Trop tôt' });
   play.lastTick = now;
-  play.xp += XP.perTick * (play.doubleUntil > now ? 2 : 1); // ticket « Double XP »
+  // ticket « Double XP » et heure de nuit (2 h - 6 h, voir bonus.js) : cumulables
+  play.xp += XP.perTick * (play.doubleUntil > now ? 2 : 1) * (bonusModule.isNight(new Date(now)) ? bonusModule.NIGHT.xpMult : 1);
   play.minutes += 1;
-  const hour = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(now));
+  const hour = bonusModule.hourIn(TIME_ZONE, now); // (format() en français donne « 03 h » : Number() renvoyait NaN)
   if (hour >= 3 && hour < 6) play.nightMinutes = (play.nightMinutes || 0) + 1; // trophée « Nuit blanche »
   if (game) play.games[game.id] = (play.games[game.id] || 0) + 1;
   saveDb();
@@ -616,6 +652,7 @@ app.post('/api/ticket-purchases/:id', requireAdmin, (req, res) => {
 // Le gage est copié dans l'achat : il reste affiché même si l'orga le retire ensuite de la boutique.
 app.get('/api/forfeits', (req, res) => res.json({
   forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+  boss: { id: bonusModule.bossId(db.profiles.map(publicProfile)), discount: bonusModule.BOSS.discount },
 }));
 
 app.get('/api/happy-hour', (req, res) => res.json(happyState()));
@@ -665,7 +702,9 @@ app.post('/api/forfeits/:id/buy', (req, res) => {
   if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
   if (forfeit.notForOrga && to.orga) throw new HttpError(400, `Ce gage ne peut pas être infligé à un orga (${to.name})`);
   const { points: balance } = publicProfile(from);
-  const cost = priceOf(forfeit); // -20 % pendant la happy hour
+  let cost = priceOf(forfeit); // -20 % pendant la happy hour
+  // Le Boss (1er du classement) : les gages contre lui coûtent 30 % moins cher (cumulable avec la happy hour)
+  if (to.id === bonusModule.bossId(db.profiles.map(publicProfile))) cost = Math.ceil(cost * (1 - bonusModule.BOSS.discount));
   if (balance < cost) throw new HttpError(409, `Pas assez de points : il te manque ${cost - balance} pts`);
   const infliction = {
     id: newId(), forfeitId: forfeit.id, icon: forfeit.icon, name: forfeit.name, description: forfeit.description,
@@ -720,7 +759,11 @@ app.delete('/api/inflictions/:id', requireAdmin, (req, res) => {
 });
 
 // ---------- Casino (roulette, machine à sous, blackjack, roue) : voir casino.js ----------
-casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies, requireAdmin });
+const casinoApi = casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies, requireAdmin });
+// ---------- Bonus (dons, équipes, Boss, heure de nuit, Killer, Wrapped) : voir bonus.js ----------
+bonusModule.setTimeZone(TIME_ZONE); // heure de nuit à l'heure de la LAN (Vercel tourne en UTC)
+const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, lanName: config.lanName,
+  adminOk: (req) => req.get('x-admin-password') === config.adminPassword });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;

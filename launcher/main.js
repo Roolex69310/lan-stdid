@@ -10,6 +10,7 @@ const playtime = require('./src/playtime');
 const ghost = require('./src/ghost');
 const wallpaper = require('./src/wallpaper');
 const mouse = require('./src/mouse');
+const slowMouse = require('./src/slowmouse');
 const flip = require('./src/flip');
 const mic = require('./src/mic');
 const fly = require('./src/fly');
@@ -193,6 +194,7 @@ async function checkNewForfeits(state) {
     if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
     if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
     if (inf.action === 'swap-mouse') mouse.start().catch(() => {});
+    if (inf.action === 'slow-mouse') slowMouse.start().catch(() => {});
     if (inf.action === 'flip-screen') flip.start().catch(() => {});
     if (inf.action === 'mute-mic') mic.start().catch(() => {});
     if (inf.action === 'fly') fly.start();
@@ -389,7 +391,7 @@ app.whenReady().then(() => {
   keyboard.resume(); // gage QWERTY interrompu (launcher fermé ou planté) : on reprend son minuteur
   playtime.start((sample) => onPlaySample(sample).catch(() => {})); // temps de jeu pour l'XP
   wallpaper.resume(); // gage « Fond d'écran piégé » interrompu : on reprend son minuteur
-  mouse.resume(); flip.resume(); mic.resume(); // pareil pour la souris inversée, l'écran à l'envers, le micro coupé
+  mouse.resume(); slowMouse.resume(); flip.resume(); mic.resume(); // pareil pour la souris inversée / lente, l'écran à l'envers, le micro coupé
   installer = new Installer(path.join(app.getPath('userData'), 'installed.json'));
   installer.on('state', (state) => send('install-state', state));
 
@@ -443,7 +445,7 @@ app.on('before-quit', (e) => {
   ghost.stop();  // gage « Notif fantôme »
   fly.close();   // gage « La mouche »
   playtime.stop();
-  const effects = [keyboard, wallpaper, mouse, flip, mic];
+  const effects = [keyboard, wallpaper, mouse, slowMouse, flip, mic];
   if (restoring || !effects.some((m) => m.active())) return;
   e.preventDefault();
   restoring = true;

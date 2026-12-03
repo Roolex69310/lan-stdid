@@ -527,13 +527,18 @@ for (const btn of $$('.tabs button')) {
 // Récupère toutes les données du serveur d'un coup
 async function loadAll() {
   // Tout en une seule requête (moins d'appels au serveur en ligne)
-  const s = await api('GET', '/api/state');
+  const s = await api('GET', `/api/state${state.me ? `?profileId=${encodeURIComponent(state.me.id)}` : ''}`);
   Object.assign(state, {
     games: s.games, profiles: s.profiles, trophies: s.trophies, awards: s.awards,
     rewards: s.rewards, purchases: s.purchases,
     forfeits: s.forfeits, inflictions: s.inflictions, happyHour: s.happyHour || null, adjustments: s.adjustments,
+    boss: s.boss || null, // le 1er du classement : gages moins chers contre lui (bonus.js côté serveur)
+    bonus: s.bonus || null, // équipes, dons, Killer, heure de nuit, Wrapped, jackpot (bonus.js / casino.js)
   });
 }
+
+// Fonctions appelées après chaque actualisation (ajoutées par bonus.js et casino.js)
+const afterRefresh = [];
 
 async function refresh() {
   try {
@@ -542,6 +547,7 @@ async function refresh() {
     const me = state.profiles.find((p) => p.id === state.me?.id);
     if (me) state.me = me;
     renderAll();
+    for (const fn of afterRefresh) fn(); // bonus.js, casino.js
     checkNewTrophies();
     checkTicketChanges();
     checkNewForfeits();
@@ -879,7 +885,7 @@ function checkTicketChanges() {
 // ---------- Classement ----------
 function renderPlayers() {
   const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level]);
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -892,8 +898,9 @@ function renderPlayers() {
     return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
-      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}</div><div class="icons">${esc(icons)}</div></div>
+      <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}${p.id === state.boss?.id ? `<span class="boss" title="Le Boss : les gages contre lui coûtent ${Math.round(state.boss.discount * 100)} % moins cher">👑 BOSS</span>` : ''}</div><div class="icons">${esc(icons)}</div></div>
       <div class="pts"><b>${p.points}</b><small>PTS</small></div>
+      ${mine || !state.me ? '' : `<button type="button" class="gift-btn" data-gift="${esc(p.id)}" title="Donner des points à ${esc(p.name)}" aria-label="Donner des points à ${esc(p.name)}">🎁</button>`}
     </div>`;
   }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
 
@@ -1072,7 +1079,7 @@ $('#forfeits').addEventListener('click', (e) => {
   $('#pick-list').innerHTML = others.map((p, i) => {
     const immune = f.notForOrga && p.orga; // certains gages ne peuvent pas viser un orga
     return `<button type="button" data-id="${esc(p.id)}" style="--i:${i}" ${immune ? 'disabled title="Les orgas sont épargnés par ce gage"' : ''}>
-      <img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span>${immune ? '<em>ORGA</em>' : ''}</button>`;
+      <img class="avatar md" src="${esc(avatarUrl(p))}" alt=""><span>${esc(p.name)}</span>${immune ? '<em>ORGA</em>' : p.id === state.boss?.id ? `<em class="boss">👑 −${Math.round(state.boss.discount * 100)} %</em>` : ''}</button>`;
   }).join('');
   $('#pick').classList.remove('closing');
   $('#pick').hidden = false;
@@ -1088,6 +1095,9 @@ $('#pick-list').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-id]');
   if (!btn || !picking) return;
   picking.target = btn.dataset.id;
+  const base = picking.forfeit.price ?? picking.forfeit.cost;
+  const price = picking.target === state.boss?.id ? Math.ceil(base * (1 - state.boss.discount)) : base;
+  $('#pick-ok').textContent = `Infliger · −${price} pts${price < base ? ' 👑' : ''}`;
   for (const b of $$('#pick-list button')) b.classList.toggle('selected', b === btn);
   $('#pick-ok').disabled = false;
   replay(btn, 'chosen');
@@ -1203,7 +1213,8 @@ function checkNewAdjustments() {
   store.set('seenAdjustments', myAdjustmentIds());
   for (const a of fresh) {
     const why = a.reason ? ` — ${esc(a.reason)}` : '';
-    if (a.delta > 0) toast(`🎁 L'orga t'offre <b>+${a.delta} pts</b>${why}`);
+    if (a.source === 'killer') toast(`🔪 <b>+${a.delta} pts</b>${why}`);
+    else if (a.delta > 0) toast(`🎁 L'orga t'offre <b>+${a.delta} pts</b>${why}`);
     else toast(`💀 L'orga te retire <b>${-a.delta} pts</b>${why}`, 'error');
   }
   const r = $('#me .me-points').getBoundingClientRect();

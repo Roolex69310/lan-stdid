@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="arcade.css">
 <link rel="stylesheet" href="casino.css">
+<link rel="stylesheet" href="bonus.css">
 </head>
 <body>
 
@@ -161,7 +162,10 @@
 
     <div id="tab-players" class="tab" hidden>
       <div class="tab-head"><h2 class="title-xl">Classement <span>en direct</span></h2></div>
+      <div id="teams" class="teams" hidden></div>
       <div id="players" class="players"></div>
+      <h3 class="sub-title" id="gifts-title" hidden>Journal des dons</h3>
+      <div id="gifts-log" class="inflictions"></div>
     </div>
 
     <div id="tab-trophies" class="tab" hidden>
@@ -169,6 +173,7 @@
         <h2 class="title-xl">Trophées <span>& quêtes</span></h2>
         <p class="muted">Accomplis les quêtes (en jeu ou IRL) et va voir l'orga pour récupérer ton trophée.</p>
       </div>
+      <div id="killer" class="killer" hidden></div>
       <div id="trophies" class="trophies"></div>
     </div>
 
@@ -259,5 +264,7 @@
 <script src="arcade.js"></script>
 <!-- Casino (on mise ses points) -->
 <script src="casino.js"></script>
+<!-- Bonus : équipes, dons, Boss, heure de nuit, Killer, Wrapped -->
+<script src="bonus.js"></script>
 </body>
 </html>
