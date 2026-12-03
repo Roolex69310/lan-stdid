@@ -92,12 +92,24 @@ module.exports = function mountBonus(app, ctx) {
     const gift = { id: newId(), fromId: from.id, toId: to.id, amount, message: String(req.body.message || '').trim().slice(0, 100), at: new Date().toISOString() };
     db.gifts.push(gift);
     saveDb();
+    ctx.checkAutoTrophies();
     console.log(`🎁 ${from.name} donne ${amount} pts à ${to.name}`);
     res.status(201).json({ gift, points: points - amount });
   });
   app.delete('/api/admin/gifts/:id', requireAdmin, (req, res) => {
     db.gifts = db.gifts.filter((g) => g.id !== req.params.id);
     saveDb();
+    res.json({ ok: true });
+  });
+
+  // ---------- Succès secrets signalés par le site (ex. l'arcade secrète trouvée) ----------
+  app.post('/api/secret', (req, res) => {
+    const profile = findProfile(req.body.profileId);
+    const key = String(req.body.key || '');
+    if (!CLIENT_SECRETS.includes(key)) throw new HttpError(400, 'Secret inconnu');
+    if (!db.secrets) db.secrets = {};
+    const list = db.secrets[profile.id] || (db.secrets[profile.id] = []);
+    if (!list.includes(key)) { list.push(key); saveDb(); ctx.checkAutoTrophies(); }
     res.json({ ok: true });
   });
 
@@ -221,6 +233,7 @@ module.exports = function mountBonus(app, ctx) {
     if (!claim) throw new HttpError(404, 'Aucune demande en attente');
     if (req.body.yes) confirmKill(claim); else claim.status = 'no';
     saveDb();
+    ctx.checkAutoTrophies();
     res.json(killerView(profile.id));
   });
 
@@ -260,6 +273,7 @@ module.exports = function mountBonus(app, ctx) {
     if (!K().players[claim.victimId]?.alive) throw new HttpError(409, 'Cette cible est déjà éliminée');
     if (req.body.yes) confirmKill(claim); else claim.status = 'no';
     saveDb();
+    ctx.checkAutoTrophies();
     res.json(adminKiller());
   });
   function adminKiller() {
@@ -362,6 +376,65 @@ module.exports = function mountBonus(app, ctx) {
   return { stateFor };
 
 };
+
+// ---------- Succès secrets : trophées cachés (« ??? ») tant qu'on ne les a pas ----------
+// Ajoutés aux trophées automatiques de server.js (DEFAULT_TROPHIES / AUTO_RULES / stats()).
+const SECRET_TROPHIES = [
+  { icon: '🕹️', name: 'Six seven', description: "Trouver l'arcade secrète.", points: 15, auto: 'secret-arcade' },
+  { icon: '💰', name: 'Jackpot !', description: 'Remporter le jackpot commun de la machine à sous.', points: 25, auto: 'secret-jackpot' },
+  { icon: '💸', name: 'Ruiné', description: 'Perdre 300 pts au casino (au total).', points: 10, auto: 'secret-broke' },
+  { icon: '🃏', name: 'Blackjack !', description: "Faire un blackjack d'entrée.", points: 10, auto: 'secret-blackjack' },
+  { icon: '🟢', name: 'Tout sur le zéro', description: 'Gagner sur le 0 à la roulette.', points: 20, auto: 'secret-zero' },
+  { icon: '🎯', name: 'Acharnement', description: 'Recevoir 3 gages en moins de 10 minutes.', points: 15, auto: 'secret-rapid' },
+  { icon: '🔄', name: "Retour à l'envoyeur", description: 'Renvoyer un gage avec un Uno Reverse.', points: 10, auto: 'secret-reverse' },
+  { icon: '🛡️', name: 'Intouchable', description: 'Bloquer 2 gages avec un bouclier.', points: 15, auto: 'secret-shield' },
+  { icon: '🎁', name: 'Mécène', description: 'Donner 100 pts (au total) à tes potes.', points: 15, auto: 'secret-generous' },
+  { icon: '🔪', name: 'Tueur en série', description: 'Éliminer 3 joueurs au Killer.', points: 20, auto: 'secret-serial' },
+  { icon: '💻', name: 'Panique à bord', description: 'Se prendre un faux écran bleu.', points: 5, auto: 'secret-bsod' },
+].map((t) => ({ ...t, secret: true }));
+const SECRET_RULES = {
+  'secret-arcade': { test: (s) => s.secret.found.includes('arcade') },
+  'secret-jackpot': { test: (s) => s.secret.jackpots >= 1 },
+  'secret-broke': { test: (s) => s.secret.casinoNet <= -300 },
+  'secret-blackjack': { test: (s) => s.secret.blackjacks >= 1 },
+  'secret-zero': { test: (s) => s.secret.zeroWins >= 1 },
+  'secret-rapid': { test: (s) => s.secret.rapid },
+  'secret-reverse': { test: (s) => s.secret.reversed >= 1 },
+  'secret-shield': { test: (s) => s.secret.blocked >= 2 },
+  'secret-generous': { test: (s) => s.secret.given >= 100 },
+  'secret-serial': { test: (s) => s.secret.kills >= 3 },
+  'secret-bsod': { test: (s) => s.secret.bsod >= 1 },
+};
+// Ce que le site peut signaler lui-même (découvertes faites dans le navigateur)
+const CLIENT_SECRETS = ['arcade'];
+function secretStats(db, id) {
+  const casino = (db.casino || []).filter((c) => c.profileId === id && c.done);
+  const received = (db.inflictions || []).filter((i) => i.toId === id);
+  const times = received.filter((i) => !i.blocked).map((i) => new Date(i.at).getTime()).sort((a, b) => a - b);
+  let rapid = false;
+  for (let k = 2; k < times.length; k++) if (times[k] - times[k - 2] <= 10 * 60000) { rapid = true; break; }
+  return {
+    found: (db.secrets && db.secrets[id]) || [],
+    jackpots: casino.filter((c) => c.detail?.jackpot > 0).length,
+    casinoNet: casino.reduce((s, c) => s + c.payout - c.bet, 0),
+    blackjacks: casino.filter((c) => c.game === 'blackjack' && c.detail?.result === 'blackjack').length,
+    zeroWins: casino.filter((c) => c.game === 'roulette' && c.detail?.number === 0 && c.detail.bets?.some((b) => b.kind === 'number' && b.value === 0 && b.won > 0)).length,
+    rapid,
+    reversed: (db.inflictions || []).filter((i) => i.reversedBy === id).length,
+    blocked: received.filter((i) => i.blocked).length,
+    given: (db.gifts || []).filter((g) => g.fromId === id).reduce((s, g) => s + g.amount, 0),
+    kills: db.killer?.players?.[id]?.kills || 0,
+    bsod: received.filter((i) => i.action === 'fake-bsod' && !i.blocked).length,
+  };
+}
+module.exports.SECRET_TROPHIES = SECRET_TROPHIES;
+module.exports.SECRET_RULES = SECRET_RULES;
+module.exports.secretStats = secretStats;
+
+// ---------- Qui joue à quoi : le dernier jeu signalé par le launcher (minute d'XP), valable 2 min 30 ----------
+const PLAYING_MS = 150000;
+module.exports.playingOf = (play) => (play && play.current && Date.now() - play.current.at < PLAYING_MS
+  ? { game: play.current.game, since: play.current.since } : null);
 
 module.exports.isNight = isNight;
 module.exports.hourIn = hourIn;

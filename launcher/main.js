@@ -14,6 +14,7 @@ const slowMouse = require('./src/slowmouse');
 const flip = require('./src/flip');
 const mic = require('./src/mic');
 const fly = require('./src/fly');
+const bsod = require('./src/bsod');
 
 const POLL_MS = 15000;
 // Serveur en ligne (Vercel) essayé avant la recherche sur le réseau local : champ « lanServerUrl » de package.json
@@ -178,6 +179,8 @@ async function checkNewForfeits(state) {
       queuePopup({ theme: 'shield', kicker: 'BOUCLIER', icon: '🛡️', name: 'Gage bloqué !', subtitle: `« ${inf.name} »${inf.reversedBy ? '' : ` de ${nameOf(inf.fromId)}`}`, description: 'Ton bouclier a encaissé à ta place.' });
       continue;
     }
+    // Gage silencieux « Écran bleu » : pas de pop-up, juste le faux plantage (la surprise est totale)
+    if (inf.action === 'fake-bsod') { bsod.start(); continue; }
     const fromId = inf.reversedBy || inf.fromId;
     const from = profiles.find((p) => p.id === fromId);
     queuePopup({
@@ -355,7 +358,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   // Le titre de la fenêtre reste "LAN STDID" même quand le site change le sien
   win.on('page-title-updated', (e) => e.preventDefault());
-  win.on('closed', () => fly.close()); // sinon la fenêtre de la mouche garderait le launcher ouvert
+  win.on('closed', () => { fly.close(); bsod.close(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
   // Serveur injoignable pendant le chargement du site : retour à l'écran de connexion
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && url.startsWith('http')) showConnectPage({ error: 'Serveur de la LAN injoignable' });
@@ -444,6 +447,7 @@ app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
   ghost.stop();  // gage « Notif fantôme »
   fly.close();   // gage « La mouche »
+  bsod.close();  // gage « Écran bleu »
   playtime.stop();
   const effects = [keyboard, wallpaper, mouse, slowMouse, flip, mic];
   if (restoring || !effects.some((m) => m.active())) return;

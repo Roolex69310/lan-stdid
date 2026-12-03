@@ -53,6 +53,11 @@ Choix importants :
   (`/api/wrapped`, visible quand `db.wrappedOpen`). Le tout arrive dans `/api/state?profileId=` (champ `bonus`, + `boss`),
   le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, `seedGameTrophies()`,
   `auto: 'game:<id>'`) pour chaque jeu de games.json qui a un champ `process`.
+- **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
+  `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
+  Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).
+- **Qui joue à quoi** : `/api/xp/tick` mémorise `playtime.current = { game, since, at }` ; `publicProfile().playing`
+  (`playingOf()`, valable 2 min 30) → ligne « 🎮 GTA V · 40 min » au classement + badge « EN JEU » sur les cartes de jeux.
 - Casino en plus : **jackpot commun** (`db.jackpot`, 5 % des mises de la machine à sous, ⛪⛪⛪ le remporte) et **tour de roue
   gratuit** toutes les 12 h (mise de 30 pts offerte, `detail.free`).
 - **Casino** (`server/casino.js`, monté par server.js) : `db.casino` = parties `{ profileId, game, bet, payout, done,
@@ -101,6 +106,8 @@ Choix importants :
   settings, remis à la fin / avant de quitter / au redémarrage) → `swap-mouse` (`src/mouse.js`, SwapMouseButton 2 min),
   `flip-screen` (`src/flip.js`, ChangeDisplaySettingsEx 180° 30 s, non enregistré), `mute-mic` (`src/mic.js`, Core Audio :
   tous les micros actifs en muet 2 min — persistant dans Windows, d'où la restauration au redémarrage).
+  `fake-bsod` (`src/bsod.js` + `renderer/bsod.*`) : **gage silencieux**, aucune pop-up ni animation (launcher et site),
+  faux écran bleu sur tous les écrans pendant 8 s (fenêtres non cliquables, ne volent pas le focus).
   `slow-mouse` (`src/slowmouse.js`, SPI_SETMOUSESPEED vitesse ÷ 4 pendant 2 min, même principe que swap-mouse).
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga

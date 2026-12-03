@@ -66,11 +66,26 @@
   afterRefresh.push(load);
 
   function render() {
+    renderNowPlaying();
     renderNight();
     renderTeams();
     renderGifts();
     renderKiller();
     renderWrappedButton();
+  }
+
+  // =========================================================
+  // Qui joue à quoi : avatars sur les cartes de l'onglet Jeux
+  // =========================================================
+  function renderNowPlaying() {
+    for (const card of $$('#games .game[data-id]')) {
+      const players = state.profiles.filter((p) => p.playing?.game === card.dataset.id);
+      let el = card.querySelector('.game-now');
+      if (!players.length) { el?.remove(); continue; }
+      if (!el) { el = document.createElement('div'); el.className = 'game-now'; card.querySelector('.game-in')?.prepend(el); }
+      const html = `<i></i><span>EN JEU</span>${players.map((p) => `<img class="avatar xs" src="${esc(avatarUrl(p))}" alt="" title="${esc(p.name)}">`).join('')}`;
+      if (el.innerHTML !== html) el.innerHTML = html;
+    }
   }
 
   // =========================================================
