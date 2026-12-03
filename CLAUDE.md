@@ -122,7 +122,8 @@ Choix importants :
   Les requêtes `/api` non-GET prennent un verrou Redis, rechargent la base si besoin, puis l'enregistrent avant
   de répondre (`res.json` enveloppé) → **les routes doivent rester synchrones** et passer par `saveDb()` + `res.json`.
   Ne jamais réassigner `db` (on remplace son contenu). Images : `storage.putImage()` (clés `lan:img:avatars/<id>`).
-  Config par variables : `ADMIN_PASSWORD` (sans elle l'admin est bloqué en ligne), `LAN_NAME`, `LAN_DATES`.
+  Config par variables : `ADMIN_PASSWORD` (sans elle l'admin est bloqué en ligne ; plusieurs mots de passe = un par orga,
+  séparés par des virgules, vérifiés par `isAdmin()`), `LAN_NAME`, `LAN_DATES`.
   Pas de minuteur : `checkAutoTrophies()` tourne après les événements. Heure de Paris via `TIME_ZONE`.
   `GET /api/state` = tout l'état en 1 requête (site + launcher), pour limiter les appels (offre gratuite).
 

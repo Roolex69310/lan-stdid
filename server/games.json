@@ -10,33 +10,12 @@
     "description": "Java Edition, via le launcher officiel Minecraft (compte Microsoft requis)."
   },
   {
-    "id": "forza-horizon-6",
-    "name": "Forza Horizon 6",
-    "type": "steam",
-    "steamAppId": 2483190,
-    "process": [
-      "ForzaHorizon6.exe"
-    ],
-    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2483190/c53fe3362cc3267a5d34aca3e796b90963e0e23f/header_alt_assets_6.jpg",
-    "description": "Installé via Steam."
-  },
-  {
-    "id": "gta5",
-    "name": "GTA V",
-    "type": "steam",
-    "steamAppId": 3240220,
-    "process": [
-      "GTA5_Enhanced.exe",
-      "GTA5.exe"
-    ],
-    "description": "GTA V Enhanced, installé via Steam."
-  },
-  {
-    "id": "roblox",
-    "name": "Roblox",
+    "id": "gartic-phone",
+    "name": "Gartic Phone",
     "type": "externe",
-    "cover": "roblox.svg",
-    "description": "Des millions de jeux créés par les joueurs. Compte Roblox requis."
+    "url": "https://garticphone.com/fr",
+    "cover": "gartic-phone.svg",
+    "description": "Le téléphone arabe en dessins, dans le navigateur : un joueur crée la partie et partage le lien."
   },
   {
     "id": "meccha-chameleon",
@@ -46,18 +25,15 @@
     "description": "Cache-cache où l'on se peint le corps pour se fondre dans le décor."
   },
   {
-    "id": "fortnite",
-    "name": "Fortnite",
-    "type": "externe",
-    "cover": "fortnite.svg",
-    "description": "Le battle royale gratuit d'Epic Games."
-  },
-  {
-    "id": "warzone",
-    "name": "Call of Duty: Warzone",
-    "type": "externe",
-    "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/1962663/c5be0e42beb9bc881855e5d8cbac003576c0ab4c/header.jpg",
-    "description": "Le battle royale gratuit de Call of Duty."
+    "id": "lockdown-protocol",
+    "name": "LOCKDOWN Protocol",
+    "type": "steam",
+    "steamAppId": 2780980,
+    "process": [
+      "LockdownProtocol.exe",
+      "LockdownProtocol-Win64-Shipping.exe"
+    ],
+    "description": "Des traîtres se cachent parmi vous : tout se joue au chat vocal de proximité."
   },
   {
     "id": "dale-dawson",
@@ -65,5 +41,54 @@
     "type": "externe",
     "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2920570/header.jpg",
     "description": "Jeu de bluff au bureau : démasque les tire-au-flanc avant qu'ils coulent la boîte."
+  },
+  {
+    "id": "repo",
+    "name": "R.E.P.O.",
+    "type": "steam",
+    "steamAppId": 3241660,
+    "process": [
+      "REPO.exe"
+    ],
+    "description": "Coop horreur : ramenez des objets fragiles d'un manoir hanté… sans tout casser ni vous faire manger."
+  },
+  {
+    "id": "roblox",
+    "name": "Roblox",
+    "type": "externe",
+    "cover": "roblox.svg",
+    "description": "Des millions de jeux créés par les joueurs. Compte Roblox requis."
+  },
+  {
+    "id": "in-silence",
+    "name": "In Silence",
+    "type": "steam",
+    "steamAppId": 1361000,
+    "process": [
+      "In Silence.exe",
+      "InSilence.exe"
+    ],
+    "description": "1 monstre presque aveugle contre 5 survivants : il chasse au bruit, chaque mot dans le micro peut te trahir."
+  },
+  {
+    "id": "human-fall-flat",
+    "name": "Human: Fall Flat",
+    "type": "steam",
+    "steamAppId": 477160,
+    "process": [
+      "Human.exe"
+    ],
+    "description": "Puzzles en coop avec des bonshommes en guimauve qui tombent partout."
+  },
+  {
+    "id": "project-zomboid",
+    "name": "Project Zomboid",
+    "type": "steam",
+    "steamAppId": 108600,
+    "process": [
+      "ProjectZomboid64.exe",
+      "ProjectZomboid32.exe"
+    ],
+    "description": "Survie dans une ville envahie de zombies : on se barricade, on fouille, on meurt bêtement. Un joueur héberge la partie."
   }
 ]

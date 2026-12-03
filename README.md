@@ -182,7 +182,8 @@ Mise en place (une seule fois) :
 
 1. Vercel → **Add New… → Project** → importe le dépôt GitHub `lan-stdid`.
 2. **Root Directory : `server`** (bouton « Edit » à côté). Le reste est réglé par `server/vercel.json`.
-3. **Environment Variables** : `ADMIN_PASSWORD` (obligatoire, sinon l'admin reste bloqué), et si tu veux
+3. **Environment Variables** : `ADMIN_PASSWORD` (obligatoire, sinon l'admin reste bloqué ; plusieurs orgas ?
+   mets un mot de passe par personne, séparés par des virgules : `mdp-alex,mdp-emilien`), et si tu veux
    `LAN_NAME` (ex. `LAN STDID`) et `LAN_DATES` (ex. `8-9-10 janvier 2027`). Puis **Deploy**.
 4. Projet → onglet **Storage** → **Create Database** → **Upstash for Redis** (offre gratuite, région Europe,
    garde le préfixe de variables proposé) → **Connect** au projet.
