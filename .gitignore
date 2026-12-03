@@ -23,3 +23,6 @@ Thumbs.db
 
 # Sorties de graphify (graphe de connaissances, régénérable)
 graphify-out/
+
+# Lien local vers le projet Vercel (créé par la commande vercel)
+.vercel/

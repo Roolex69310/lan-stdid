@@ -1,7 +1,8 @@
 // Serveur de la LAN : à lancer sur le PC de l'organisateur.
 // - partage les jeux (.zip) listés dans games.json
-// - stocke les profils (pseudo + avatar) et les trophées dans data/db.json
+// - stocke les profils (pseudo + avatar) et les trophées dans data/db.json (ou dans Redis en ligne, voir storage.js)
 // - répond aux launchers qui cherchent le serveur sur le réseau (UDP)
+// En ligne (Vercel), ce fichier est chargé par api/index.js : pas de listen() ni d'UDP, l'app est exportée.
 const express = require('express');
 const dgram = require('dgram');
 const fs = require('fs');
@@ -9,15 +10,26 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const casinoModule = require('./casino');
+const storage = require('./storage');
 const casinoNet = casinoModule.netFor;
 
 const ROOT = __dirname;
+const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
 // config.json n'est pas dans Git (mot de passe admin) : on le crée depuis l'exemple au premier lancement
-if (!fs.existsSync(path.join(ROOT, 'config.json'))) {
+if (!ONLINE && !fs.existsSync(path.join(ROOT, 'config.json'))) {
   fs.copyFileSync(path.join(ROOT, 'config.example.json'), path.join(ROOT, 'config.json'));
   console.log('config.json créé depuis config.example.json — pense à changer adminPassword !');
 }
-const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+const config = {
+  ...JSON.parse(fs.readFileSync(path.join(ROOT, 'config.example.json'), 'utf8')),
+  ...(fs.existsSync(path.join(ROOT, 'config.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8')) : {}),
+};
+// En ligne, la config vient des variables d'environnement du projet Vercel
+if (process.env.ADMIN_PASSWORD) config.adminPassword = process.env.ADMIN_PASSWORD;
+else if (ONLINE) config.adminPassword = null; // jamais le mot de passe d'exemple sur internet : admin bloqué
+if (process.env.LAN_NAME) config.lanName = process.env.LAN_NAME;
+if (process.env.LAN_DATES) config.dates = process.env.LAN_DATES;
+const TIME_ZONE = process.env.LAN_TIMEZONE || config.timeZone || 'Europe/Paris'; // Vercel tourne en UTC
 const GAMES_DIR = path.join(ROOT, 'games');
 const COVERS_DIR = path.join(GAMES_DIR, 'covers');
 const DATA_DIR = path.join(ROOT, 'data');
@@ -25,15 +37,15 @@ const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 const WALLPAPER_DIR = path.join(DATA_DIR, 'wallpapers'); // images du gage « Fond d'écran piégé »
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-for (const dir of [COVERS_DIR, AVATAR_DIR, WALLPAPER_DIR]) fs.mkdirSync(dir, { recursive: true });
+if (!storage.REMOTE) for (const dir of [COVERS_DIR, AVATAR_DIR, WALLPAPER_DIR]) fs.mkdirSync(dir, { recursive: true });
 
 // ---------- Mini base de données JSON ----------
 let db;
 try {
-  db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-} catch {
-  db = { profiles: [], trophies: [], awards: [] };
-}
+  db = storage.REMOTE ? storage.initialData() : JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+} catch {}
+if (!db) db = { profiles: [], trophies: [], awards: [] };
+storage.attach(db);
 // Tickets d'or : achetés avec des points (comme les gages), puis présentés à l'orga qui les marque « utilisés ».
 // Les tickets par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un ticket supprimé dans l'admin ne revient pas au redémarrage).
@@ -167,6 +179,7 @@ function levelInfo(xp) {
 const levelPoints = (level) => (level - 1) * XP.pointsPerLevel + Math.floor(level / XP.milestoneEvery) * XP.milestoneBonus;
 
 function saveDb() {
+  if (storage.REMOTE) return storage.markDirty(); // enregistré par storage.js avant la réponse
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
   fs.renameSync(tmp, DB_FILE);
@@ -217,10 +230,14 @@ function saveAvatar(id, dataUrl) {
   if (!m) throw new HttpError(400, 'Avatar invalide (png, jpg, webp ou gif)');
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length > 2 * 1024 * 1024) throw new HttpError(400, 'Avatar trop lourd (2 Mo max)');
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  if (storage.REMOTE) {
+    storage.putImage(`avatars/${id}`, `image/${m[1]}`, buf);
+    return `/avatars/${id}.${ext}?v=${Date.now()}`;
+  }
   for (const f of fs.readdirSync(AVATAR_DIR)) {
     if (f.startsWith(id + '.')) fs.unlinkSync(path.join(AVATAR_DIR, f));
   }
-  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
   fs.writeFileSync(path.join(AVATAR_DIR, `${id}.${ext}`), buf);
   return `/avatars/${id}.${ext}?v=${Date.now()}`;
 }
@@ -334,19 +351,45 @@ function checkAutoTrophies() {
   if (changed) saveDb();
 }
 checkAutoTrophies();
-setInterval(checkAutoTrophies, 60000);
+// En ligne, pas de minuteur : les trophées sont vérifiés après chaque événement (XP, achats, casino…)
+if (require.main === module) setInterval(checkAutoTrophies, 60000);
 
 // ---------- Serveur HTTP ----------
 const app = express();
 app.use(express.json({ limit: '3mb' }));
 
 app.use('/covers', express.static(COVERS_DIR));
-app.use('/avatars', express.static(AVATAR_DIR));
-app.use('/wallpapers', express.static(WALLPAPER_DIR));
+if (storage.REMOTE) {
+  // Avatars et fonds d'écran rangés dans Redis : /avatars/<id>.<ext> → image « avatars/<id> »
+  for (const kind of ['avatars', 'wallpapers']) {
+    app.get(`/${kind}/:file`, async (req, res, next) => {
+      try {
+        const img = await storage.getImage(`${kind}/${path.parse(req.params.file).name}`);
+        if (!img) return res.status(404).end();
+        res.set('cache-control', 'public, max-age=86400, s-maxage=86400').type(img.type).send(img.buf);
+      } catch (err) { next(err); }
+    });
+  }
+} else {
+  app.use('/avatars', express.static(AVATAR_DIR));
+  app.use('/wallpapers', express.static(WALLPAPER_DIR));
+}
 app.use('/admin', express.static(path.join(ROOT, 'public')));
 app.use('/', express.static(path.join(ROOT, 'web')));
 
+// En ligne : base rechargée / verrouillée / enregistrée autour de chaque requête (voir storage.js)
+app.use('/api', storage.middleware());
+
 app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '' }));
+
+// Tout l'état en une requête (site et launcher le demandent toutes les 15 s : 1 requête au lieu de 6)
+app.get('/api/state', (req, res) => res.json({
+  games: loadGames(), profiles: db.profiles.map(publicProfile),
+  trophies: db.trophies, awards: db.awards,
+  rewards: db.rewards, purchases: db.ticketPurchases,
+  forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+  adjustments: db.adjustments,
+}));
 
 app.get('/api/games', (req, res) => res.json(loadGames()));
 
@@ -397,6 +440,7 @@ app.put('/api/admin/profiles/:id', requireAdmin, (req, res) => {
 app.get('/api/trophies', (req, res) => res.json({ trophies: db.trophies, awards: db.awards }));
 
 function requireAdmin(req, res, next) {
+  if (!config.adminPassword) return next(new HttpError(401, "Admin désactivé : ajoute la variable ADMIN_PASSWORD au projet Vercel"));
   if (req.get('x-admin-password') !== config.adminPassword) return next(new HttpError(401, 'Mot de passe admin incorrect'));
   next();
 }
@@ -464,7 +508,7 @@ app.post('/api/xp/tick', (req, res) => {
   play.lastTick = now;
   play.xp += XP.perTick * (play.doubleUntil > now ? 2 : 1); // ticket « Double XP »
   play.minutes += 1;
-  const hour = new Date(now).getHours();
+  const hour = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(now));
   if (hour >= 3 && hour < 6) play.nightMinutes = (play.nightMinutes || 0) + 1; // trophée « Nuit blanche »
   if (game) play.games[game.id] = (play.games[game.id] || 0) + 1;
   saveDb();
@@ -591,7 +635,8 @@ function saveWallpaper(id, dataUrl) {
   const buf = Buffer.from(m[2], 'base64');
   if (buf.length > 4 * 1024 * 1024) throw new HttpError(400, 'Image trop lourde (4 Mo max)');
   const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
-  fs.writeFileSync(path.join(WALLPAPER_DIR, `${id}.${ext}`), buf);
+  if (storage.REMOTE) storage.putImage(`wallpapers/${id}`, `image/${m[1]}`, buf);
+  else fs.writeFileSync(path.join(WALLPAPER_DIR, `${id}.${ext}`), buf);
   return `/wallpapers/${id}.${ext}`;
 }
 
@@ -683,30 +728,36 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: err.message || 'Erreur serveur' });
 });
 
-const httpServer = app.listen(config.port, '0.0.0.0', () => {
-  console.log(`\n=== ${config.lanName} — serveur démarré ===`);
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const i of list || []) {
-      if (i.family === 'IPv4' && !i.internal) console.log(`  Site de la LAN (à donner aux joueurs) : http://${i.address}:${config.port}`);
+module.exports = app;
+// Chargé par api/index.js (Vercel) : pas de serveur HTTP ni de découverte UDP
+if (require.main === module) startLocal();
+
+function startLocal() {
+  const httpServer = app.listen(config.port, '0.0.0.0', () => {
+    console.log(`\n=== ${config.lanName} — serveur démarré ===`);
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const i of list || []) {
+        if (i.family === 'IPv4' && !i.internal) console.log(`  Site de la LAN (à donner aux joueurs) : http://${i.address}:${config.port}`);
+      }
     }
-  }
-  console.log(`  Admin trophées : http://localhost:${config.port}/admin/`);
-  console.log(`  Jeux partagés depuis : ${GAMES_DIR}\n`);
-});
+    console.log(`  Admin trophées : http://localhost:${config.port}/admin/`);
+    console.log(`  Jeux partagés depuis : ${GAMES_DIR}\n`);
+  });
 
-httpServer.on('error', (err) => {
-  if (err.code !== 'EADDRINUSE') throw err;
-  console.error(`\n[X] Le port ${config.port} est déjà utilisé : un autre serveur LAN STDID tourne sans doute déjà`);
-  console.error('    (Gestionnaire des tâches → « Node.js JavaScript Runtime »). Ferme-le, ou utilise « Lancer le serveur.bat ».\n');
-  process.exit(1);
-});
+  httpServer.on('error', (err) => {
+    if (err.code !== 'EADDRINUSE') throw err;
+    console.error(`\n[X] Le port ${config.port} est déjà utilisé : un autre serveur LAN STDID tourne sans doute déjà`);
+    console.error('    (Gestionnaire des tâches → « Node.js JavaScript Runtime »). Ferme-le, ou utilise « Lancer le serveur.bat ».\n');
+    process.exit(1);
+  });
 
-// ---------- Découverte automatique (UDP broadcast) ----------
-const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-udp.on('message', (msg, rinfo) => {
-  if (msg.toString() !== 'LANLAUNCHER_DISCOVER') return;
-  const reply = JSON.stringify({ type: 'LANLAUNCHER_HERE', name: config.lanName, port: config.port });
-  udp.send(reply, rinfo.port, rinfo.address);
-});
-udp.on('error', (err) => console.error('Découverte UDP indisponible :', err.message));
-udp.bind(config.discoveryPort);
+  // ---------- Découverte automatique (UDP broadcast) ----------
+  const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  udp.on('message', (msg, rinfo) => {
+    if (msg.toString() !== 'LANLAUNCHER_DISCOVER') return;
+    const reply = JSON.stringify({ type: 'LANLAUNCHER_HERE', name: config.lanName, port: config.port });
+    udp.send(reply, rinfo.port, rinfo.address);
+  });
+  udp.on('error', (err) => console.error('Découverte UDP indisponible :', err.message));
+  udp.bind(config.discoveryPort);
+}

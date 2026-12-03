@@ -15,6 +15,8 @@ const mic = require('./src/mic');
 const fly = require('./src/fly');
 
 const POLL_MS = 15000;
+// Serveur en ligne (Vercel) essayé avant la recherche sur le réseau local : champ « lanServerUrl » de package.json
+const ONLINE_SERVER = process.env.LAN_SERVER_URL || require('./package.json').lanServerUrl || '';
 let win = null;
 let installer = null;
 let serverUrl = null;
@@ -47,21 +49,39 @@ async function api(method, urlPath, body) {
   return data;
 }
 
-async function tryServer(url) {
+// Adresses possibles pour ce qui a été tapé : « 192.168.1.10 » → http://…:8765 (serveur local),
+// « lan-stdid.vercel.app » → https://… (serveur en ligne) puis http://…:8765
+function urlCandidates(url) {
   url = url.trim().replace(/\/+$/, '');
-  if (!/^https?:\/\//.test(url)) url = 'http://' + url;
-  if (!/:\d+$/.test(url)) url += ':8765';
-  const res = await fetch(url + '/api/info', { signal: AbortSignal.timeout(3000) });
-  if (!res.ok) throw new Error('Réponse inattendue');
-  const info = await res.json();
-  return { url, name: info.name };
+  if (/^https:\/\//.test(url)) return [url];
+  if (/^http:\/\//.test(url)) return [/:\d+$/.test(url) ? url : url + ':8765'];
+  if (/:\d+$/.test(url)) return ['http://' + url];
+  const local = /^(localhost|[\d.]+)$/.test(url) || !url.includes('.');
+  return local ? [`http://${url}:8765`] : [`https://${url}`, `http://${url}:8765`];
 }
 
-// Connexion : adresse donnée > dernière adresse connue > recherche automatique sur le réseau
+async function tryServer(input) {
+  let lastErr;
+  for (const url of urlCandidates(input)) {
+    try {
+      const res = await fetch(url + '/api/info', { signal: AbortSignal.timeout(url.startsWith('https') ? 8000 : 3000) });
+      if (!res.ok) throw new Error('Réponse inattendue');
+      const info = await res.json();
+      if (!info || !info.name) throw new Error('Réponse inattendue');
+      return { url, name: info.name };
+    } catch (err) { lastErr = err; }
+  }
+  throw lastErr;
+}
+
+// Connexion : adresse donnée > dernière adresse connue > serveur en ligne > recherche automatique sur le réseau
 async function connect(manualUrl) {
   const candidates = [];
   if (manualUrl) candidates.push(manualUrl);
-  else if (settings.get().serverUrl) candidates.push(settings.get().serverUrl);
+  else {
+    if (settings.get().serverUrl) candidates.push(settings.get().serverUrl);
+    if (ONLINE_SERVER && ONLINE_SERVER !== settings.get().serverUrl) candidates.push(ONLINE_SERVER);
+  }
 
   for (const url of candidates) {
     try {
@@ -90,25 +110,38 @@ function startPolling() {
   pollTimer = setInterval(poll, POLL_MS);
 }
 
-async function poll() {
+// Tout l'état du serveur en une requête (/api/state) ; un ancien serveur sans cette route : une requête par liste
+async function getState() {
   try {
-    const games = await api('GET', '/api/games');
-    lastGames = games;
-    send('games', games);
-    await installer.sync({ serverUrl, installDir: settings.get().installDir, games });
+    return await api('GET', '/api/state');
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    const [games, t, fo, profiles] = await Promise.all(['/api/games', '/api/trophies', '/api/forfeits', '/api/profiles'].map((u) => api('GET', u)));
+    return { games, profiles, trophies: t.trophies, awards: t.awards, inflictions: fo.inflictions, happyHour: fo.happyHour };
+  }
+}
+
+async function poll() {
+  let state;
+  try {
+    state = await getState();
+    lastGames = state.games;
+    send('games', state.games);
+    await installer.sync({ serverUrl, installDir: settings.get().installDir, games: state.games });
     send('online', true);
   } catch {
     send('online', false);
   }
-  await checkNewTrophies().catch(() => {});
-  await checkNewForfeits().catch(() => {});
-  await checkLevelUp().catch(() => {});
-  await checkHappyHour().catch(() => {});
+  if (!state) return;
+  await checkNewTrophies(state).catch(() => {});
+  await checkNewForfeits(state).catch(() => {});
+  await checkLevelUp(state).catch(() => {});
+  await checkHappyHour(state).catch(() => {});
 }
 
 // Happy hour lancée par l'orga : annonce en pop-up (même en jeu), une fois par happy hour
-async function checkHappyHour() {
-  const h = await api('GET', '/api/happy-hour');
+async function checkHappyHour(state) {
+  const h = (state && state.happyHour) || await api('GET', '/api/happy-hour');
   if (!h.active || settings.get().seenHappy === h.startedAt) return;
   settings.set({ seenHappy: h.startedAt });
   queuePopup({
@@ -121,10 +154,10 @@ async function checkHappyHour() {
 
 // Gage reçu : pop-up en bas à droite de l'écran, au-dessus de tout (même d'un jeu en plein écran fenêtré),
 // pour que le joueur le voie en pleine partie. Le site affiche en plus l'animation plein écran dans le launcher.
-async function checkNewForfeits() {
+async function checkNewForfeits(state) {
   const { profileId, seenForfeits } = settings.get();
   if (!profileId) return;
-  const [{ inflictions }, profiles] = await Promise.all([api('GET', '/api/forfeits'), api('GET', '/api/profiles')]);
+  const { inflictions, profiles } = state;
   // Gages qui me concernent : reçus, ou renvoyés par mon Uno Reverse
   const mine = inflictions.filter((i) => i.toId === profileId || i.reversedBy === profileId);
   // Première fois (mise à jour du launcher) : pas de pop-up pour les anciens gages
@@ -266,10 +299,10 @@ async function onPlaySample({ procs = [], idle = 0 }) {
 }
 
 // Pop-up en bas à droite quand le joueur passe un niveau (même en pleine partie)
-async function checkLevelUp() {
+async function checkLevelUp(state) {
   const { profileId, seenLevel, seenLevelPoints } = settings.get();
   if (!profileId) return;
-  const me = await api('GET', `/api/profiles/${encodeURIComponent(profileId)}`);
+  const me = (state && state.profiles.find((p) => p.id === profileId)) || await api('GET', `/api/profiles/${encodeURIComponent(profileId)}`);
   if (typeof seenLevel !== 'number' || me.level <= seenLevel) {
     if (me.level !== seenLevel) settings.set({ seenLevel: me.level, seenLevelPoints: me.levelPoints });
     return;
@@ -287,10 +320,10 @@ async function checkLevelUp() {
 
 // Notification Windows quand le joueur reçoit un trophée alors que le launcher n'est pas au premier plan
 // (quand il l'est, c'est le site qui affiche l'animation plein écran)
-async function checkNewTrophies() {
+async function checkNewTrophies(state) {
   const { profileId, seenAwards } = settings.get();
   if (!profileId) return;
-  const { trophies, awards } = await api('GET', '/api/trophies');
+  const { trophies, awards } = state;
   const mine = awards.filter((a) => a.profileId === profileId);
   const fresh = mine.filter((a) => !seenAwards.includes(a.id));
   if (!fresh.length) return;
