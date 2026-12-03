@@ -9,13 +9,16 @@ Interface et textes **en français**, ton décontracté (tutoiement).
 server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   server.js       API REST + fichiers statiques + découverte UDP (port 41234)
   games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
+  casino.js       casino (roulette, machine à sous, blackjack, roue) : tirages + routes /api/casino/*
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
   web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
     arcade.js/.css  arcade secrète (Démineur, Blocs néon, Crypte) : 6 clics sur l'église puis 7 sur « LAN STDID »
                     (barre du haut) → « 6 7 » plein écran, puis bouton Arcade dans l'onglet Jeux
                     son : web/sons/six-seven.mp3 s'il existe, sinon voix de synthèse + klaxon (Web Audio)
-  public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password
+    casino.js/.css  onglet Casino (animations seulement, tout est tiré par server/casino.js)
+  public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
+                  casino-admin.js = ouvrir / fermer le casino + bilan par joueur
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
@@ -30,9 +33,14 @@ Choix importants :
   **dans les deux modes** (navigateur et launcher).
 - Pas de framework ni de bundler : HTML/CSS/JS à la main, à garder ainsi.
 - Identité joueur = `profileId` en localStorage (pas de mot de passe, c'est entre potes).
-- **Points = gagnés − dépensés** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
-  non remboursés, `points` = la différence ; `balance` = `points`, gardé pour compatibilité). Le classement
-  est trié sur ces points, puis le nom.
+- **Points = gagnés − dépensés + casino** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
+  non remboursés, `casino` = gain net au casino (`netFor()` de casino.js, négatif si perte), `points` = earned − spent
+  + casino ; `balance` = `points`, gardé pour compatibilité). Le classement est trié sur ces points, puis le nom.
+- **Casino** (`server/casino.js`, monté par server.js) : `db.casino` = parties `{ profileId, game, bet, payout, done,
+  detail }`, net = payout − bet (main de blackjack en cours : payout 0, mise déjà retirée). Tirages côté serveur
+  (`crypto.randomInt`), mise 1-500 pts (roue : 30 min), jamais plus que ses points. `db.casinoOpen` (admin).
+  Roue : ×2 / remboursé / perdu / ticket offert / gage offert à un pote au hasard (achats `casino: true`, coût 0,
+  mêmes protections Uno Reverse / Bouclier, **non comptés** dans les trophées auto `given` / `tickets`).
 - Tickets d'or (`/api/rewards`, champ `cost`) : **achetés** avec les points (`POST /api/rewards/:id/buy`,
   achats dans `db.ticketPurchases` : `used`, `refunded`), rachetables. L'orga les marque utilisés / remboursés
   (`POST /api/ticket-purchases/:id`). Tickets par défaut : `DEFAULT_REWARDS` (suivi `db.seededRewards`).

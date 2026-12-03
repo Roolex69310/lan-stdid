@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="arcade.css">
+<link rel="stylesheet" href="casino.css">
 </head>
 <body>
 
@@ -91,7 +92,8 @@
       <button data-tab="trophies"><em>03</em>Trophées</button>
       <button data-tab="rewards"><em>04</em>Récompenses</button>
       <button data-tab="forfeits"><em>05</em>Gages</button>
-      <button data-tab="settings" id="tab-btn-settings" hidden><em>06</em>Réglages</button>
+      <button data-tab="casino"><em>06</em>Casino</button>
+      <button data-tab="settings" id="tab-btn-settings" hidden><em>07</em>Réglages</button>
       <span class="tab-ink"></span>
     </nav>
   </header>
@@ -193,6 +195,15 @@
       <div id="inflictions" class="inflictions"></div>
     </div>
 
+    <div id="tab-casino" class="tab" hidden>
+      <div class="tab-head">
+        <h2 class="title-xl">Casino <span>de la LAN</span></h2>
+        <p class="muted">Mise tes points à la machine à sous, à la roulette, au blackjack ou à la roue de la fortune.
+          Ce que tu gagnes ou perds compte direct dans ton score. Joue avec modération 😏</p>
+      </div>
+      <div id="casino" class="casino"></div>
+    </div>
+
     <div id="tab-settings" class="tab" hidden>
       <div class="tab-head"><h2 class="title-xl">Réglages <span>du launcher</span></h2></div>
       <div class="settings">
@@ -246,5 +257,7 @@
 <script src="app.js"></script>
 <!-- Arcade secrète (mini-jeux cachés) -->
 <script src="arcade.js"></script>
+<!-- Casino (on mise ses points) -->
+<script src="casino.js"></script>
 </body>
 </html>

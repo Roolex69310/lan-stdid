@@ -8,6 +8,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const casinoModule = require('./casino');
+const casinoNet = casinoModule.netFor;
 
 const ROOT = __dirname;
 // config.json n'est pas dans Git (mot de passe admin) : on le crée depuis l'exemple au premier lancement
@@ -237,10 +239,12 @@ function publicProfile(p) {
   // Les gages et les tickets d'or achetés sont retirés des points (un ticket remboursé ne compte plus)
   const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0)
     + db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).reduce((sum, u) => sum + u.cost, 0);
-  const points = earned - spent;
+  // Casino : gain net de toutes les parties (négatif si le joueur a perdu), voir casino.js
+  const casino = casinoNet(db, p.id);
+  const points = earned - spent + casino;
   // balance = points (gardé pour compatibilité)
   return {
-    ...p, points, balance: points, earned, spent, bonus, trophyIds: awards.map((a) => a.trophyId),
+    ...p, points, balance: points, earned, spent, casino, bonus, trophyIds: awards.map((a) => a.trophyId),
     xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
     nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,
     // Tickets à effet en cours : double XP (jusqu'à quand), boucliers et Uno Reverse en réserve
@@ -280,9 +284,10 @@ function stats(p) {
     level: levelInfo(play.xp || 0).level,
     minutes: play.minutes || 0,
     night: play.nightMinutes || 0,
-    given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy).length,
+    // les gages / tickets gagnés à la roue du casino (casino: true) ne comptent pas comme « infligés » / « achetés »
+    given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy && !i.casino).length,
     received: db.inflictions.filter((i) => i.toId === p.id && !i.blocked).length,
-    tickets: db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).length,
+    tickets: db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded && !u.casino).length,
   };
 }
 
@@ -668,6 +673,9 @@ app.delete('/api/inflictions/:id', requireAdmin, (req, res) => {
   saveDb();
   res.json({ ok: true });
 });
+
+// ---------- Casino (roulette, machine à sous, blackjack, roue) : voir casino.js ----------
+casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies, requireAdmin });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
