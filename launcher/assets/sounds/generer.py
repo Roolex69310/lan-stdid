@@ -1,4 +1,5 @@
-# Synthèse de 5 prouts différents (aucun échantillon externe) -> WAV 16 bits mono 22,05 kHz
+# Synthèse des sons du launcher (aucun échantillon externe) -> WAV 16 bits mono 22,05 kHz
+# (la fonction prout() reste dispo, mais le gage « Clic clic pan pan » utilise prout.wav, fourni à part)
 import sys, wave
 import numpy as np
 
@@ -61,11 +62,8 @@ def save(name, sig):
     print(name, f'{len(sig) / SR:.2f} s')
 
 
-save('prout1', prout(0.60, 95, 70))                                             # le classique
-save('prout2', prout(0.30, 190, 280, jitter=0.05, noise=0.05, cutoff=1400))      # petit couinement
-save('prout3', prout(1.00, 75, 56, jitter=0.15, flutter_hz=11, cutoff=750))      # grondement
-save('prout4', prout(0.70, 105, 90, sputter=0.35, noise=0.3, flutter_hz=24))     # le mouillé
-save('prout5', prout(0.65, 160, 62, flutter_hz=15, puffs=3))                     # la descente tragique
+# Les prouts synthétisés ne sont plus générés : le gage utilise prout.wav (son fourni, pas généré ici).
+# Pour les recréer : save('prout1', prout(0.60, 95, 70)), etc.
 
 
 # ---------- Notifications fantômes (gage « Notif fantôme ») ----------

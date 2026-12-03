@@ -9,6 +9,10 @@ const clicks = require('./src/clicks');
 const playtime = require('./src/playtime');
 const ghost = require('./src/ghost');
 const wallpaper = require('./src/wallpaper');
+const mouse = require('./src/mouse');
+const flip = require('./src/flip');
+const mic = require('./src/mic');
+const fly = require('./src/fly');
 
 const POLL_MS = 15000;
 let win = null;
@@ -155,6 +159,10 @@ async function checkNewForfeits() {
     if (inf.action === 'ghost-notif') ghost.start();
     if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
     if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
+    if (inf.action === 'swap-mouse') mouse.start().catch(() => {});
+    if (inf.action === 'flip-screen') flip.start().catch(() => {});
+    if (inf.action === 'mute-mic') mic.start().catch(() => {});
+    if (inf.action === 'fly') fly.start();
   }
 }
 
@@ -312,6 +320,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   // Le titre de la fenêtre reste "LAN STDID" même quand le site change le sien
   win.on('page-title-updated', (e) => e.preventDefault());
+  win.on('closed', () => fly.close()); // sinon la fenêtre de la mouche garderait le launcher ouvert
   // Serveur injoignable pendant le chargement du site : retour à l'écran de connexion
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && url.startsWith('http')) showConnectPage({ error: 'Serveur de la LAN injoignable' });
@@ -347,6 +356,7 @@ app.whenReady().then(() => {
   keyboard.resume(); // gage QWERTY interrompu (launcher fermé ou planté) : on reprend son minuteur
   playtime.start((sample) => onPlaySample(sample).catch(() => {})); // temps de jeu pour l'XP
   wallpaper.resume(); // gage « Fond d'écran piégé » interrompu : on reprend son minuteur
+  mouse.resume(); flip.resume(); mic.resume(); // pareil pour la souris inversée, l'écran à l'envers, le micro coupé
   installer = new Installer(path.join(app.getPath('userData'), 'installed.json'));
   installer.on('state', (state) => send('install-state', state));
 
@@ -393,14 +403,16 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit());
 
-// Gages en cours (QWERTY, fond d'écran) : on remet tout comme avant de quitter
+// Gages en cours (QWERTY, fond d'écran, souris, écran, micro) : on remet tout comme avant de quitter
 let restoring = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
   ghost.stop();  // gage « Notif fantôme »
+  fly.close();   // gage « La mouche »
   playtime.stop();
-  if (restoring || !(keyboard.active() || wallpaper.active())) return;
+  const effects = [keyboard, wallpaper, mouse, flip, mic];
+  if (restoring || !effects.some((m) => m.active())) return;
   e.preventDefault();
   restoring = true;
-  Promise.allSettled([keyboard.restore(), wallpaper.restore()]).finally(() => app.quit());
+  Promise.allSettled(effects.map((m) => m.restore())).finally(() => app.quit());
 });

@@ -14,11 +14,13 @@
   },
   "devDependencies": {
     "electron": "33.2.1",
-    "electron-builder": "25.1.8"
+    "electron-builder": "25.1.8",
+    "rcedit": "4.0.1"
   },
   "build": {
     "appId": "lan.stdid",
     "productName": "LAN STDID",
+    "afterPack": "build/after-pack.js",
     "files": [
       "main.js",
       "preload.js",

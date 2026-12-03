@@ -84,7 +84,9 @@ if (rewardsChanged) saveDb();
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
 // notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
 // action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
-//          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes).
+//          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
+//          'fly' = une mouche sur l'écran 5 min, 'swap-mouse' = boutons de souris inversés 2 min,
+//          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -104,6 +106,10 @@ const DEFAULT_FORFEITS = [
   { icon: '📢', name: 'Message en pleine face', description: "Ton bourreau t'envoie un message qui s'affiche en énorme sur ton écran.", cost: 25, action: 'message', input: 'message' },
   { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
+  { icon: '🪰', name: 'La mouche', description: "Une mouche se balade sur ton écran pendant 5 minutes. Inutile d'essayer de l'écraser.", cost: 35, action: 'fly' },
+  { icon: '🔀', name: 'Clic gauche ↔ droit', description: 'Les boutons de ta souris sont inversés pendant 2 minutes. Viser, tirer… tout est à l\'envers.', cost: 45, action: 'swap-mouse' },
+  { icon: '🙃', name: "Écran à l'envers", description: "Ton écran se retourne à 180° pendant 30 secondes. Accroche-toi.", cost: 70, action: 'flip-screen' },
+  { icon: '🎙️', name: 'Micro coupé', description: 'Ton micro est coupé pendant 2 minutes. Tu peux parler, personne ne t\'entend.', cost: 40, action: 'mute-mic' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
 // Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés

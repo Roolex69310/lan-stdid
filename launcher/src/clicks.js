@@ -1,4 +1,4 @@
-// Gage « Clic clic pan pan » : pendant 2 minutes, chaque clic (gauche ou droit) joue un prout au hasard.
+// Gage « Clic clic pan pan » : pendant 2 minutes, chaque clic (gauche ou droit) joue un prout (prout*.wav, au hasard s'il y en a plusieurs).
 // Un petit PowerShell en arrière-plan lit l'état des boutons de la souris (GetAsyncKeyState) :
 // il observe seulement, sans bloquer ni modifier les clics (comme le push-to-talk de Discord),
 // donc le jeu reçoit ses clics normalement et l'anti-triche n'a rien à redire.
