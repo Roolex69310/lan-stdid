@@ -1203,7 +1203,7 @@ function checkNewForfeits() {
       fx.burst(r.left + r.width / 2, r.top + r.height / 2, { count: 50, power: 7, colors: ['#9ad8ff', '#ffffff', '#b98cff'] });
       continue;
     }
-    if (inf.action === 'fake-bsod') continue; // gage silencieux : la victime ne doit rien voir venir
+    if (inf.action) continue; // gages « sur le PC » : silencieux, la victime ne doit rien voir venir
     unlockQueue.push({
       gage: true, icon: inf.icon, name: inf.name,
       description: inf.message ? `« ${inf.message} »` : inf.description,

@@ -179,29 +179,35 @@ async function checkNewForfeits(state) {
       queuePopup({ theme: 'shield', kicker: 'BOUCLIER', icon: '🛡️', name: 'Gage bloqué !', subtitle: `« ${inf.name} »${inf.reversedBy ? '' : ` de ${nameOf(inf.fromId)}`}`, description: 'Ton bouclier a encaissé à ta place.' });
       continue;
     }
-    // Gage silencieux « Écran bleu » : pas de pop-up, juste le faux plantage (la surprise est totale)
-    if (inf.action === 'fake-bsod') { bsod.start(); continue; }
     const fromId = inf.reversedBy || inf.fromId;
     const from = profiles.find((p) => p.id === fromId);
+    // Gages « sur le PC » (champ action) : SILENCIEUX, aucune pop-up, la victime est prise par surprise.
+    // Seuls les gages « IRL » (sans action : pompes, karaoké…) s'annoncent, sinon la victime ne saurait pas quoi faire.
+    if (inf.action) { applyAction(inf, from); continue; }
     queuePopup({
       kicker: inf.reversedBy ? 'UNO REVERSE !' : undefined,
       icon: inf.icon, name: inf.name,
       description: inf.message ? `« ${inf.message} »` : inf.description,
       from: from ? from.name : '???',
       avatar: from && from.avatar ? serverUrl + from.avatar : '',
-      countdown: inf.action === 'close-game' ? CLOSE_GAME_DELAY : 0,
     });
-    if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
-    if (inf.action === 'fart-clicks') clicks.start();
-    if (inf.action === 'ghost-notif') ghost.start();
-    if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
-    if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
-    if (inf.action === 'swap-mouse') mouse.start().catch(() => {});
-    if (inf.action === 'slow-mouse') slowMouse.start().catch(() => {});
-    if (inf.action === 'flip-screen') flip.start().catch(() => {});
-    if (inf.action === 'mute-mic') mic.start().catch(() => {});
-    if (inf.action === 'fly') fly.start();
   }
+}
+
+// Déclenche l'effet d'un gage « sur le PC », sans prévenir
+function applyAction(inf, from) {
+  if (inf.action === 'close-game') setTimeout(closeGames, 1500); // le jeu se ferme d'un coup
+  if (inf.action === 'fake-bsod') bsod.start();
+  if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
+  if (inf.action === 'fart-clicks') clicks.start();
+  if (inf.action === 'ghost-notif') ghost.start();
+  if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
+  if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
+  if (inf.action === 'swap-mouse') mouse.start().catch(() => {});
+  if (inf.action === 'slow-mouse') slowMouse.start().catch(() => {});
+  if (inf.action === 'flip-screen') flip.start().catch(() => {});
+  if (inf.action === 'mute-mic') mic.start().catch(() => {});
+  if (inf.action === 'fly') fly.start();
 }
 
 // ---------- Gage « Message en pleine face » ----------

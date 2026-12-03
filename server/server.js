@@ -97,6 +97,7 @@ if (rewardsChanged) saveDb();
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
 // notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
+// Tous les gages avec action sont SILENCIEUX : aucune pop-up ni animation chez la victime (launcher et site).
 // action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
 //          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
 //          'fly' = une mouche sur l'écran 5 min, 'swap-mouse' = boutons de souris inversés 2 min,
@@ -114,7 +115,8 @@ const DEFAULT_FORFEITS = [
   { icon: '🌶️', name: "Un p'tit tenders ?", description: 'Mange un tenders recouvert de sauce extra-forte. En entier, sans rien boire avant la dernière bouchée.', cost: 35 },
   { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
   // action « close-game » : le launcher de la victime ferme son jeu après un compte à rebours
-  { icon: '💥', name: 'Alt+F4', description: 'Ton jeu se ferme tout seul dans 5 secondes. Sauvegarde vite !', cost: 50, action: 'close-game' },
+  { icon: '💥', name: 'Alt+F4', description: "Ton jeu se ferme d'un coup, sans prévenir. J'espère que tu avais sauvegardé…", cost: 50, action: 'close-game',
+    previous: ['Ton jeu se ferme tout seul dans 5 secondes. Sauvegarde vite !'] },
   { icon: '💨', name: 'Clic clic pan pan', description: 'Pendant 2 minutes, chaque clic de souris lâche un prout dans tes oreilles. Discrétion zéro.', cost: 35, action: 'fart-clicks' },
   { icon: '🖼️', name: "Fond d'écran piégé", description: "Ton fond d'écran Windows devient l'image choisie par ton bourreau pendant 1 h.", cost: 45, action: 'wallpaper', input: 'image' },
   { icon: '📢', name: 'Message en pleine face', description: "Ton bourreau t'envoie un message qui s'affiche en énorme sur ton écran.", cost: 25, action: 'message', input: 'message' },
