@@ -63,10 +63,12 @@
   root.innerHTML = `
     <div class="cs-top">
       <div class="cs-balance item" style="--i:0"><small>Ton solde</small><b id="cs-balance">0</b><span>pts</span></div>
+      <div class="cs-jackpot item" style="--i:0" title="Jackpot commun : chaque mise à la machine à sous l'alimente, ⛪⛪⛪ le remporte"><small>💰 Jackpot</small><b id="cs-jackpot">…</b></div>
       <div class="cs-picks">${GAMES.map((g, i) => `<button type="button" class="cs-pick item" style="--i:${i + 1}" data-game="${g.id}">
         <span class="cs-pick-icon" aria-hidden="true">${g.icon}</span><span>${g.name}</span></button>`).join('')}</div>
       <button type="button" class="btn ghost cs-mute" title="Couper / remettre le son"></button>
     </div>
+    <div class="cs-night" hidden>🌙 <b>Heure de nuit</b> : le casino paie <b>+20 %</b> sur tous les gains jusqu'à 6 h.</div>
     <div class="cs-closed hud-card" hidden>🔒 <b>Le casino est fermé</b> par l'orga pour l'instant. Reviens plus tard !</div>
     <div class="cs-bet item" style="--i:5">
       <span class="cs-bet-label">Mise</span>
@@ -138,6 +140,8 @@
             <li><i class="ticket"></i><b>Ticket</b> un ticket d'or de la boutique offert</li>
             <li><i class="gage"></i><b>Gage</b> un gage gratuit infligé à un pote au hasard</li>
           </ul>
+          <button type="button" class="btn play cs-free" data-go="free" hidden>🎁 Tour gratuit (30 pts offerts) ▸</button>
+          <p class="cs-free-next muted" hidden></p>
           <button type="button" class="btn primary cs-go" data-go="wheel">Faire tourner ▸</button>
           <div class="cs-result" data-r="wheel"></div>
         </div>
@@ -238,7 +242,7 @@
   function renderPaytable() {
     if (!info) return;
     $c('.slot-pay-rows').innerHTML = info.slots.slice().reverse().map((x) =>
-      `<div class="slot-pay-row${x.s === '⛪' ? ' jackpot' : ''}"><span>${x.s}${x.s}${x.s}</span><b>×${x.three}</b></div>`).join('')
+      `<div class="slot-pay-row${x.s === '⛪' ? ' jackpot' : ''}"><span>${x.s}${x.s}${x.s}</span><b>×${x.three}${x.s === '⛪' ? ' + 💰' : ''}</b></div>`).join('')
       + `<div class="slot-pay-row two"><span>2 identiques</span><b>×1</b></div>`
       + info.slots.filter((x) => x.two > 1).map((x) => `<div class="slot-pay-row two"><span>2 × ${x.s}</span><b>×${x.two}</b></div>`).join('');
   }
@@ -275,7 +279,13 @@
     clearInterval(ticker);
     $c('.slot').classList.remove('spinning');
     const net = res.payout - res.bet;
-    if (res.mult >= 20) {
+    if (typeof res.pot === 'number') setJackpot(res.pot);
+    if (res.jackpot) {
+      $c('.slot').classList.add('won', 'jackpot');
+      showResult('slots', `<b>💰 JACKPOT STDID !</b> Tu remportes la cagnotte de ${res.jackpot} pts · <em>${signed(net)} pts</em>`, 'win big');
+      celebrate($c('.slot-window'), true);
+      setTimeout(() => celebrate($c('.cs-jackpot'), true), 600);
+    } else if (res.mult >= 20) {
       $c('.slot').classList.add('won', 'jackpot');
       showResult('slots', `<b>${res.reels[0] === '⛪' ? 'JACKPOT STDID' : 'GROS LOT'} !</b> ×${res.mult} · <em>${signed(net)} pts</em>`, 'win big');
       celebrate($c('.slot-window'), true);
@@ -651,17 +661,19 @@
       requestAnimationFrame(step);
     });
   }
-  async function playWheel() {
-    if (!info || !guard(minBet())) return;
+  async function playWheel(free = false) {
+    if (!info) return;
+    if (free) { if (busy || (info && !info.open)) return; } else if (!guard(minBet())) return;
     setBusy(true);
     showResult('wheel', '');
     let res;
-    try { res = await call('/api/casino/wheel', { bet }); } catch (err) { toast(esc(err.message), 'error'); setBusy(false); return; }
+    try { res = await call('/api/casino/wheel', free ? { free: true } : { bet }); } catch (err) { toast(esc(err.message), 'error'); setBusy(false); return; }
+    if (free) { info.freeSpinAt = res.freeSpinAt; renderFree(); }
     await wfSpin(res.index);
     const net = res.payout - res.bet;
     const box = $c('.wf');
     if (res.segment === 'x2') { showResult('wheel', `<b>DOUBLÉ !</b> · <em>${signed(net)} pts</em>`, 'win'); celebrate(box, false); }
-    else if (res.segment === 'x1') showResult('wheel', '<b>Remboursé</b> · tu récupères ta mise', 'push');
+    else if (res.segment === 'x1') showResult('wheel', res.free ? `<b>Mise offerte gagnée</b> · <em>+${res.payout} pts</em>` : '<b>Remboursé</b> · tu récupères ta mise', res.free ? 'win' : 'push');
     else if (res.segment === 'ticket' && res.prize) {
       showResult('wheel', `<b>🎫 Ticket offert !</b> « ${esc(res.prize.name)} » (valeur ${res.prize.value} pts) est dans tes tickets.`, 'win big');
       celebrate(box, true);
@@ -675,7 +687,7 @@
       if (p.outcome === 'ok') celebrate(box, true); else sfx.lose();
     } else if (res.prize === null && (res.segment === 'ticket' || res.segment === 'gage')) {
       showResult('wheel', '<b>Boutique vide</b> · mise remboursée', 'push');
-    } else { showResult('wheel', `<b>Perdu</b> · <em>${signed(net)} pts</em>`, 'lose'); sfx.lose(); }
+    } else { showResult('wheel', res.free ? '<b>Perdu</b> · rien de perdu, c\'était gratuit 😉' : `<b>Perdu</b> · <em>${signed(net)} pts</em>`, 'lose'); sfx.lose(); }
     settle(res.points, net);
     setBusy(false);
   }
@@ -698,7 +710,26 @@
   $c('[data-go="slots"]').addEventListener('click', playSlots);
   $c('[data-go="roulette"]').addEventListener('click', playRoulette);
   $c('[data-go="blackjack"]').addEventListener('click', () => bjAction('deal'));
-  $c('[data-go="wheel"]').addEventListener('click', playWheel);
+  $c('[data-go="wheel"]').addEventListener('click', () => playWheel(false));
+  $c('[data-go="free"]').addEventListener('click', () => playWheel(true));
+
+  // ---------- Jackpot commun, tour gratuit (toutes les 12 h), heure de nuit ----------
+  function setJackpot(v) {
+    const el = $('#cs-jackpot');
+    const old = Number(el.textContent);
+    if (Number.isFinite(old) && old !== v) countUp(el, old, v, 800); else el.textContent = v;
+  }
+  const fmtWait = (ms) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+  function renderFree() {
+    if (!info) return;
+    const ready = info.freeSpinAt === 0;
+    $c('[data-go="free"]').hidden = !ready;
+    const next = $c('.cs-free-next');
+    next.hidden = ready || !info.freeSpinAt;
+    if (!ready && info.freeSpinAt) next.textContent = `🎁 Prochain tour gratuit dans ${fmtWait(info.freeSpinAt - Date.now())}`;
+    // Pastille sur l'onglet Casino quand un tour gratuit attend
+    $('.tabs [data-tab="casino"]')?.classList.toggle('has-gift', ready);
+  }
 
   const muteBtn = $c('.cs-mute');
   const renderMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son'); };
@@ -716,7 +747,8 @@
     const feed = info?.feed || [];
     $c('.cs-feed').innerHTML = feed.length ? feed.slice(0, 12).map((f) => {
       const net = f.payout - f.bet;
-      const prize = f.prize ? ` · ${f.prize.icon || '🎫'} ${esc(f.prize.name)}${f.prize.victim ? ` → ${esc(f.prize.victim)}` : ''}` : '';
+      const prize = (f.prize ? ` · ${f.prize.icon || '🎫'} ${esc(f.prize.name)}${f.prize.victim ? ` → ${esc(f.prize.victim)}` : ''}` : '')
+        + (f.jackpot ? ` · <b class="cs-feed-jackpot">💰 JACKPOT ${f.jackpot} pts</b>` : '') + (f.free ? ' · tour gratuit' : '');
       const mine = f.profileId === state.me?.id ? ' mine' : '';
       return `<div class="cs-feed-row ${net > 0 ? 'win' : net < 0 ? 'lose' : 'push'}${mine}">
         <span class="cs-feed-game">${GAMES.find((g) => g.id === f.game)?.icon || '🎲'}</span>
@@ -734,6 +766,9 @@
       root.classList.toggle('closed', !info.open);
       renderPaytable();
       renderFeed();
+      renderFree();
+      setJackpot(info.jackpot ?? 0);
+      $c('.cs-night').hidden = !info.night;
       betInput.max = info.maxBet;
       if (first) {
         setBet(bet);
@@ -750,6 +785,16 @@
   selectGame(game);
   drawRoulette();
 
+  // Onglet fermé : jackpot, tour gratuit (pastille sur l'onglet) et heure de nuit arrivent avec /api/state
+  afterRefresh.push(() => {
+    const lite = state.bonus?.casino;
+    if (!lite) return;
+    // Casino pas encore ouvert : juste la pastille de l'onglet
+    if (!info) { $('.tabs [data-tab="casino"]')?.classList.toggle('has-gift', lite.freeSpinAt === 0); return; }
+    Object.assign(info, { open: lite.open, freeSpinAt: lite.freeSpinAt, night: lite.night });
+    if (!busy) { renderFree(); setJackpot(lite.jackpot); $c('.cs-night').hidden = !lite.night; }
+  });
+
   // L'onglet devient visible / caché : on charge et on (dés)active les animations
   let feedTimer = 0;
   new MutationObserver(() => {
@@ -758,7 +803,7 @@
     if (visible) {
       loadInfo();
       syncBalance(0);
-      feedTimer = setInterval(() => { if (!busy) { loadInfo(); syncBalance(0); } }, 8000);
+      feedTimer = setInterval(() => { if (!busy) { loadInfo(); syncBalance(0); } }, 15000);
     }
     rlLoop(visible && game === 'roulette');
     wfLoop(visible && game === 'wheel');

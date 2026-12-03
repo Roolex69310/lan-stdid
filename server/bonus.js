@@ -1,0 +1,378 @@
+// =========================================================
+// Bonus de la LAN : dons de points, équipes de 2, le Boss, l'heure de nuit, le Killer, le Wrapped.
+// Monté par server.js (comme casino.js). Données dans db :
+//   gifts   : [{ id, fromId, toId, amount, message, at }]          → points (publicProfile : champ gifts)
+//   teams   : [{ id, name, members: [id, id] }]                    → score d'équipe = somme des points
+//   killer  : { active, finished, startedAt, players: { id: { targetId, mission, alive, killedBy, kills } },
+//               claims: [{ id, killerId, victimId, mission, status, at }], winnerId, missions: [] }
+//   wrappedOpen : true quand l'orga dévoile le récap de fin de LAN
+// =========================================================
+const crypto = require('crypto');
+
+// ---------- Heure de nuit : de 2 h à 6 h (heure de la LAN, Europe/Paris par défaut : Vercel tourne en UTC) ----------
+const NIGHT = { from: 2, to: 6, xpMult: 2, casinoBonus: 0.2 };
+let timeZone = 'Europe/Paris';
+// Heure (0-23) dans un fuseau donné. formatToParts : en français, format() donne « 03 h », pas « 03 ».
+function hourIn(tz, date = new Date()) {
+  const part = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).formatToParts(date).find((x) => x.type === 'hour');
+  return Number(part ? part.value : new Date(date).getHours());
+}
+function isNight(date = new Date()) {
+  const h = hourIn(timeZone, date);
+  return h >= NIGHT.from && h < NIGHT.to;
+}
+// Gain du casino la nuit : +20 % sur le bénéfice (pas sur la mise rendue)
+function nightPayout(bet, payout) {
+  if (!isNight() || payout <= bet) return payout;
+  return bet + Math.ceil((payout - bet) * (1 + NIGHT.casinoBonus));
+}
+
+// ---------- Le Boss : le 1er du classement, les gages contre lui coûtent moins cher ----------
+const BOSS = { discount: 0.3 };
+
+// ---------- Killer ----------
+const KILLER = { killPoints: 30, winPoints: 100 };
+const DEFAULT_MISSIONS = [
+  'Fais-lui dire « baguette ».',
+  'Fais-lui dire « six seven ».',
+  'Fais-lui boire une gorgée de ta boisson.',
+  'Fais-lui tenir ta souris ou ta manette pendant 5 secondes.',
+  'Fais-lui faire un high five.',
+  'Fais-lui dire « gg » à voix haute.',
+  'Fais-lui dire « je suis nul ».',
+  'Fais-lui lire à voix haute une phrase écrite sur ton téléphone.',
+  'Fais-lui chanter au moins une phrase d\'une chanson.',
+  'Fais-lui prendre une photo de toi.',
+  'Fais-lui ramasser un objet que tu as fait tomber.',
+  'Fais-lui goûter quelque chose que tu lui proposes.',
+  'Fais-lui te donner l\'heure.',
+  'Fais-lui imiter un animal.',
+  'Fais-lui répéter mot pour mot une phrase que tu viens de dire.',
+  'Fais-lui porter un de tes objets (casquette, sweat, lunettes…).',
+  'Fais un selfie avec lui.',
+  'Fais-lui dire « j\'ai faim ».',
+  'Fais-lui changer de place ou de chaise.',
+  'Fais-le rire pendant qu\'il est en pleine partie.',
+  'Fais-lui citer le nom d\'un jeu qui n\'est pas dans la liste de la LAN.',
+  'Fais-lui dire le mot « église ».',
+];
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+
+module.exports = function mountBonus(app, ctx) {
+  const { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames } = ctx;
+  // Champs de la base créés à la demande : en ligne (Vercel), la base peut être rechargée depuis Redis
+  // entre deux requêtes, donc on ne compte pas sur une initialisation unique au démarrage.
+  function ensure() {
+    if (!db.gifts) db.gifts = [];
+    if (!db.teams) db.teams = [];
+    if (!db.killer) db.killer = { active: false, finished: false, players: {}, claims: [], missions: [...DEFAULT_MISSIONS] };
+    if (!db.killer.missions?.length) db.killer.missions = [...DEFAULT_MISSIONS];
+    if (db.wrappedOpen === undefined) db.wrappedOpen = false;
+  }
+  ensure();
+  app.use('/api', (req, res, next) => { ensure(); next(); }); // pour les routes ci-dessous
+
+  const nameOf = (id) => db.profiles.find((p) => p.id === id)?.name || '???';
+  const ranking = () => db.profiles.map(publicProfile).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+
+  // ---------- Dons de points ----------
+  app.post('/api/gifts', (req, res) => {
+    const from = findProfile(req.body.fromId);
+    const to = findProfile(req.body.toId);
+    if (from.id === to.id) throw new HttpError(400, 'Tu ne peux pas te faire un don à toi-même');
+    const amount = Math.round(Number(req.body.amount));
+    if (!Number.isFinite(amount) || amount < 1) throw new HttpError(400, 'Montant invalide');
+    const { points } = publicProfile(from);
+    if (points < amount) throw new HttpError(409, `Pas assez de points : tu as ${Math.max(0, points)} pts`);
+    const gift = { id: newId(), fromId: from.id, toId: to.id, amount, message: String(req.body.message || '').trim().slice(0, 100), at: new Date().toISOString() };
+    db.gifts.push(gift);
+    saveDb();
+    console.log(`🎁 ${from.name} donne ${amount} pts à ${to.name}`);
+    res.status(201).json({ gift, points: points - amount });
+  });
+  app.delete('/api/admin/gifts/:id', requireAdmin, (req, res) => {
+    db.gifts = db.gifts.filter((g) => g.id !== req.params.id);
+    saveDb();
+    res.json({ ok: true });
+  });
+
+  // ---------- Équipes ----------
+  function teamsView() {
+    const ranked = ranking();
+    return db.teams.map((t) => {
+      const members = t.members.map((id) => ranked.find((p) => p.id === id)).filter(Boolean);
+      return { id: t.id, name: t.name, members: members.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, points: p.points })),
+        points: members.reduce((s, p) => s + p.points, 0) };
+    }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  }
+  app.post('/api/admin/teams', requireAdmin, (req, res) => {
+    const name = String(req.body.name || '').trim().slice(0, 30);
+    if (!name) throw new HttpError(400, "Nom d'équipe manquant");
+    const members = [...new Set((req.body.members || []).map(String))];
+    if (members.length !== 2) throw new HttpError(400, 'Une équipe = 2 joueurs différents');
+    members.forEach(findProfile);
+    const taken = members.find((id) => db.teams.some((t) => t.members.includes(id)));
+    if (taken) throw new HttpError(409, `${nameOf(taken)} est déjà dans une équipe`);
+    const team = { id: newId(), name, members };
+    db.teams.push(team);
+    saveDb();
+    res.status(201).json(team);
+  });
+  app.delete('/api/admin/teams/:id', requireAdmin, (req, res) => {
+    db.teams = db.teams.filter((t) => t.id !== req.params.id);
+    saveDb();
+    res.json({ ok: true });
+  });
+  // Trophée « Équipe championne » donné aux 2 membres de l'équipe choisie
+  app.post('/api/admin/teams/:id/trophy', requireAdmin, (req, res) => {
+    const team = db.teams.find((t) => t.id === req.params.id);
+    if (!team) throw new HttpError(404, 'Équipe introuvable');
+    let trophy = db.trophies.find((t) => t.special === 'team-champion');
+    if (!trophy) {
+      trophy = { id: newId(), icon: '🤝', name: 'Équipe championne', description: "Finir 1re équipe de la LAN.", points: 50, category: 'irl', game: '', special: 'team-champion' };
+      db.trophies.push(trophy);
+    }
+    for (const id of team.members) {
+      if (!db.awards.some((a) => a.trophyId === trophy.id && a.profileId === id)) {
+        db.awards.push({ id: newId(), trophyId: trophy.id, profileId: id, note: `équipe ${team.name}`, at: new Date().toISOString() });
+      }
+    }
+    saveDb();
+    res.json({ ok: true });
+  });
+
+  // ---------- Le Boss ----------
+  function boss() {
+    const r = ranking();
+    if (r.length < 2 || r[0].points <= 0) return null;
+    return { id: r[0].id, name: r[0].name, discount: BOSS.discount };
+  }
+
+  // ---------- Killer ----------
+  const K = () => db.killer;
+  function killerView(profileId) {
+    const k = K();
+    const alive = Object.entries(k.players).filter(([, p]) => p.alive).map(([id]) => id);
+    const feed = k.claims.filter((c) => c.status === 'yes').map((c) => ({ killer: nameOf(c.killerId), victim: nameOf(c.victimId), killerId: c.killerId, victimId: c.victimId, mission: c.mission, at: c.at }));
+    const view = {
+      active: k.active, finished: k.finished, startedAt: k.startedAt || null,
+      players: Object.keys(k.players).length, alive: alive.length, aliveIds: alive,
+      winner: k.winnerId ? { id: k.winnerId, name: nameOf(k.winnerId) } : null,
+      feed: feed.reverse(), points: KILLER,
+    };
+    const me = profileId && k.players[profileId];
+    if (me) {
+      view.me = { alive: me.alive, kills: me.kills || 0, killedBy: me.killedBy ? nameOf(me.killedBy) : null };
+      if (me.alive && k.active) {
+        view.me.target = { id: me.targetId, name: nameOf(me.targetId) };
+        view.me.mission = me.mission;
+        view.me.pending = k.claims.find((c) => c.killerId === profileId && c.status === 'pending') ? true : false;
+        view.me.rejected = k.claims.filter((c) => c.killerId === profileId && c.status === 'no').map((c) => c.id);
+      }
+      // Quelqu'un dit m'avoir eu : je dois confirmer
+      const claim = k.claims.find((c) => c.victimId === profileId && c.status === 'pending');
+      if (claim) view.me.claim = { id: claim.id, killer: nameOf(claim.killerId), mission: claim.mission };
+    }
+    return view;
+  }
+  function confirmKill(claim) {
+    const k = K();
+    claim.status = 'yes';
+    claim.doneAt = new Date().toISOString();
+    const killer = k.players[claim.killerId], victim = k.players[claim.victimId];
+    victim.alive = false;
+    victim.killedBy = claim.killerId;
+    killer.kills = (killer.kills || 0) + 1;
+    // Le tueur hérite de la cible et de la mission de sa victime
+    killer.targetId = victim.targetId;
+    killer.mission = victim.mission;
+    db.adjustments.push({ id: newId(), profileId: claim.killerId, delta: KILLER.killPoints, reason: `Killer : tu as eu ${nameOf(claim.victimId)}`, source: 'killer', at: new Date().toISOString() });
+    // Les autres demandes en attente contre cette victime n'ont plus de sens
+    for (const c of k.claims) if ((c.status === 'pending' || c.status === 'no') && c.victimId === claim.victimId && c !== claim) c.status = 'void';
+    const alive = Object.values(k.players).filter((p) => p.alive);
+    if (alive.length <= 1 || killer.targetId === claim.killerId) {
+      k.active = false; k.finished = true; k.winnerId = claim.killerId;
+      db.adjustments.push({ id: newId(), profileId: claim.killerId, delta: KILLER.winPoints, reason: 'Killer : dernier survivant, tu gagnes la partie !', source: 'killer', at: new Date().toISOString() });
+      console.log(`🔪 ${nameOf(claim.killerId)} gagne le Killer`);
+    }
+    console.log(`🔪 ${nameOf(claim.killerId)} élimine ${nameOf(claim.victimId)}`);
+  }
+
+  app.post('/api/killer/claim', (req, res) => {
+    const k = K();
+    const profile = findProfile(req.body.profileId);
+    const me = k.players[profile.id];
+    if (!k.active || !me || !me.alive) throw new HttpError(409, "Tu n'es pas (ou plus) dans la partie de Killer");
+    if (k.claims.some((c) => c.killerId === profile.id && c.status === 'pending')) throw new HttpError(409, 'Ta cible doit encore confirmer');
+    const claim = { id: newId(), killerId: profile.id, victimId: me.targetId, mission: me.mission, status: 'pending', at: new Date().toISOString() };
+    k.claims.push(claim);
+    saveDb();
+    res.status(201).json(killerView(profile.id));
+  });
+  app.post('/api/killer/answer', (req, res) => {
+    const k = K();
+    const profile = findProfile(req.body.profileId);
+    const claim = k.claims.find((c) => c.id === req.body.claimId && c.victimId === profile.id && c.status === 'pending');
+    if (!claim) throw new HttpError(404, 'Aucune demande en attente');
+    if (req.body.yes) confirmKill(claim); else claim.status = 'no';
+    saveDb();
+    res.json(killerView(profile.id));
+  });
+
+  app.post('/api/admin/killer/start', requireAdmin, (req, res) => {
+    const ids = (req.body.players && req.body.players.length ? req.body.players : db.profiles.map((p) => p.id)).map(String);
+    ids.forEach(findProfile);
+    if (ids.length < 3) throw new HttpError(400, 'Il faut au moins 3 joueurs pour un Killer');
+    const k = K();
+    const order = shuffle(ids);
+    const missions = shuffle(k.missions);
+    k.players = {};
+    order.forEach((id, i) => {
+      k.players[id] = { targetId: order[(i + 1) % order.length], mission: missions[i % missions.length], alive: true, kills: 0 };
+    });
+    k.claims = []; k.active = true; k.finished = false; k.winnerId = null; k.startedAt = new Date().toISOString();
+    saveDb();
+    console.log(`🔪 Killer lancé avec ${ids.length} joueurs`);
+    res.json(adminKiller());
+  });
+  app.post('/api/admin/killer/stop', requireAdmin, (req, res) => {
+    const k = K();
+    k.active = false;
+    saveDb();
+    res.json(adminKiller());
+  });
+  app.post('/api/admin/killer/missions', requireAdmin, (req, res) => {
+    const list = String(req.body.missions || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 100);
+    if (list.length < 3) throw new HttpError(400, 'Mets au moins 3 missions (une par ligne)');
+    K().missions = list;
+    saveDb();
+    res.json(adminKiller());
+  });
+  // L'orga tranche une contestation : valide ou refuse une demande
+  app.post('/api/admin/killer/claims/:id', requireAdmin, (req, res) => {
+    const claim = K().claims.find((c) => c.id === req.params.id && (c.status === 'pending' || c.status === 'no'));
+    if (!claim) throw new HttpError(404, 'Demande introuvable');
+    if (!K().players[claim.victimId]?.alive) throw new HttpError(409, 'Cette cible est déjà éliminée');
+    if (req.body.yes) confirmKill(claim); else claim.status = 'no';
+    saveDb();
+    res.json(adminKiller());
+  });
+  function adminKiller() {
+    const k = K();
+    return {
+      ...killerView(null), missions: k.missions,
+      table: Object.entries(k.players).map(([id, p]) => ({ id, name: nameOf(id), alive: p.alive, kills: p.kills || 0, target: nameOf(p.targetId), mission: p.mission, killedBy: p.killedBy ? nameOf(p.killedBy) : null })),
+      // demandes encore utiles : en attente, ou contestées alors que la cible est toujours en vie et toujours visée
+      claims: k.claims.filter((c) => c.status === 'pending' || (c.status === 'no' && k.players[c.victimId]?.alive && k.players[c.killerId]?.alive && k.players[c.killerId].targetId === c.victimId)).map((c) => ({ id: c.id, status: c.status, killer: nameOf(c.killerId), victim: nameOf(c.victimId), mission: c.mission, at: c.at })),
+    };
+  }
+
+  // ---------- Vue d'ensemble pour le site (aussi incluse dans /api/state : une seule requête) ----------
+  function stateFor(profileId) {
+    ensure();
+    return {
+      night: isNight(), nightInfo: NIGHT,
+      teams: teamsView(),
+      gifts: db.gifts.slice(-30).reverse().map((g) => ({ ...g, from: nameOf(g.fromId), to: nameOf(g.toId) })),
+      boss: boss(),
+      killer: killerView(profileId),
+      wrappedOpen: db.wrappedOpen,
+    };
+  }
+  app.get('/api/bonus', (req, res) => res.json(stateFor(req.query.profileId ? String(req.query.profileId) : null)));
+  app.get('/api/admin/bonus', requireAdmin, (req, res) => {
+    res.json({ teams: teamsView(), killer: adminKiller(), wrappedOpen: db.wrappedOpen,
+      gifts: db.gifts.slice().reverse().map((g) => ({ ...g, from: nameOf(g.fromId), to: nameOf(g.toId) })) });
+  });
+  app.post('/api/admin/wrapped', requireAdmin, (req, res) => {
+    db.wrappedOpen = req.body.open !== false;
+    saveDb();
+    console.log(db.wrappedOpen ? '🎁 Wrapped dévoilé' : '🎁 Wrapped caché');
+    res.json({ open: db.wrappedOpen });
+  });
+
+  // ---------- Wrapped : le récap de fin de LAN ----------
+  function wrappedFor(profileId) {
+    const p = findProfile(profileId);
+    const pub = publicProfile(p);
+    const ranked = ranking();
+    const games = loadGames();
+    const gameName = (id) => games.find((g) => g.id === id)?.name || id;
+    const play = db.playtime[p.id] || { minutes: 0, games: {} };
+    const topGame = Object.entries(play.games || {}).sort((a, b) => b[1] - a[1])[0];
+    const given = db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy && !i.casino);
+    const received = db.inflictions.filter((i) => i.toId === p.id && !i.blocked);
+    const mostCommon = (ids) => {
+      const c = {};
+      for (const id of ids) c[id] = (c[id] || 0) + 1;
+      const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+      return best ? { name: nameOf(best[0]), count: best[1] } : null;
+    };
+    const casino = (db.casino || []).filter((c) => c.profileId === p.id && c.done);
+    const bestWin = casino.reduce((m, c) => Math.max(m, c.payout - c.bet), 0);
+    const team = teamsView().find((t) => t.members.some((m) => m.id === p.id));
+    const kp = db.killer.players[p.id];
+    return {
+      name: p.name, avatar: p.avatar, rank: ranked.findIndex((x) => x.id === p.id) + 1, of: ranked.length, points: pub.points,
+      level: pub.level, xp: pub.xp, minutes: play.minutes || 0, night: play.nightMinutes || 0,
+      topGame: topGame ? { name: gameName(topGame[0]), minutes: topGame[1] } : null,
+      gagesGiven: given.length, favoriteVictim: mostCommon(given.map((i) => i.toId)),
+      gagesReceived: received.length, nemesis: mostCommon(received.map((i) => i.reversedBy || i.fromId)),
+      casino: { games: casino.length, net: casino.reduce((s, c) => s + c.payout - c.bet, 0), bestWin },
+      trophies: db.awards.filter((a) => a.profileId === p.id).map((a) => db.trophies.find((t) => t.id === a.trophyId)?.icon).filter(Boolean),
+      giftsGiven: db.gifts.filter((g) => g.fromId === p.id).reduce((s, g) => s + g.amount, 0),
+      giftsReceived: db.gifts.filter((g) => g.toId === p.id).reduce((s, g) => s + g.amount, 0),
+      team: team ? { name: team.name, rank: teamsView().indexOf(team) + 1 } : null,
+      killer: kp ? { kills: kp.kills || 0, alive: kp.alive, winner: db.killer.winnerId === p.id } : null,
+    };
+  }
+  function awards() {
+    const all = db.profiles.map((p) => wrappedFor(p.id));
+    const top = (key, label, icon, unit, filter = (v) => v > 0, low = false) => {
+      const list = all.filter((w) => filter(key(w))).sort((a, b) => (low ? key(a) - key(b) : key(b) - key(a)));
+      return list.length ? { label, icon, name: list[0].name, value: key(list[0]), unit } : null;
+    };
+    const minutesByGame = {};
+    for (const play of Object.values(db.playtime)) for (const [g, m] of Object.entries(play.games || {})) minutesByGame[g] = (minutesByGame[g] || 0) + m;
+    const bestGame = Object.entries(minutesByGame).sort((a, b) => b[1] - a[1])[0];
+    const games = loadGames();
+    return [
+      top((w) => w.minutes, 'Le plus accro', '🕹️', 'min de jeu'),
+      top((w) => w.night, 'Oiseau de nuit', '🦉', 'min jouées entre 3 h et 6 h'),
+      top((w) => w.gagesGiven, 'Le bourreau', '😈', 'gages infligés'),
+      top((w) => w.gagesReceived, 'Le souffre-douleur', '🎯', 'gages reçus'),
+      top((w) => w.casino.net, 'Roi du casino', '🎰', 'pts gagnés au casino'),
+      top((w) => w.casino.net, 'Ruiné au casino', '💸', 'pts au casino', (v) => v < 0, true),
+      top((w) => w.giftsGiven, 'Le plus généreux', '🎁', 'pts donnés'),
+      top((w) => w.killer?.kills || 0, 'Le tueur', '🔪', 'éliminations au Killer'),
+      bestGame ? { label: 'Le jeu de la LAN', icon: '🏆', name: games.find((g) => g.id === bestGame[0])?.name || bestGame[0], value: bestGame[1], unit: 'min jouées en tout' } : null,
+    ].filter(Boolean);
+  }
+  app.get('/api/wrapped', (req, res) => {
+    const admin = ctx.adminOk(req);
+    if (!db.wrappedOpen && !admin) throw new HttpError(403, "Le Wrapped n'est pas encore dévoilé 👀");
+    res.json({ me: req.query.profileId ? wrappedFor(String(req.query.profileId)) : null, awards: awards(), lanName: ctx.lanName });
+  });
+
+  return { stateFor };
+
+};
+
+module.exports.isNight = isNight;
+module.exports.hourIn = hourIn;
+module.exports.setTimeZone = (tz) => { if (tz) timeZone = tz; };
+module.exports.nightPayout = nightPayout;
+module.exports.NIGHT = NIGHT;
+module.exports.BOSS = BOSS;
+// Gain net des dons pour un joueur (reçu − donné), utilisé par publicProfile
+module.exports.giftsNet = (db, id) => (db.gifts || []).reduce((s, g) => s + (g.toId === id ? g.amount : 0) - (g.fromId === id ? g.amount : 0), 0);
+// Le 1er du classement (null si personne n'a de points) : utilisé pour le prix des gages
+module.exports.bossId = (profiles) => {
+  const r = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  return r.length >= 2 && r[0].points > 0 ? r[0].id : null;
+};

@@ -228,3 +228,16 @@
   .slot.spinning .slot-strip { filter: none; }
   .slot-lights { animation: none; }
 }
+
+/* ---------- Jackpot commun, tour gratuit, heure de nuit ---------- */
+.cs-jackpot { display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; min-width: 120px;
+  background: linear-gradient(120deg, rgba(255, 79, 216, .18), rgba(19, 10, 34, .9) 70%); border: 1px solid rgba(255, 79, 216, .4);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.cs-jackpot small { font: 600 11px var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--pink); }
+.cs-jackpot b { font: 700 24px/1.1 var(--display); color: var(--gold); text-shadow: 0 0 16px rgba(255, 200, 61, .6); font-variant-numeric: tabular-nums; }
+.cs-night { padding: 10px 16px; border: 1px solid rgba(140, 170, 255, .35); background: rgba(40, 60, 160, .2); }
+.cs-free { animation: badge-pulse 1.4s ease-in-out infinite; }
+.cs-free-next { margin: 0; font-size: 13px; }
+.cs-feed-jackpot { color: var(--gold); }
+.tabs [data-tab="casino"].has-gift { position: relative; }
+.tabs [data-tab="casino"].has-gift::after { content: "🎁"; position: absolute; top: -4px; right: -6px; font-size: 13px; animation: badge-pulse 1.4s ease-in-out infinite; }

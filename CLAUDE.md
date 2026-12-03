@@ -14,6 +14,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   import-redis.js copie data/ locale vers Redis
   games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
   casino.js       casino (roulette, machine à sous, blackjack, roue) : tirages + routes /api/casino/*
+  bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
   web/            LE site des joueurs (index.html, style.css, app.js) — vanilla JS, pas de build
@@ -21,8 +22,10 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                     (barre du haut) → « 6 7 » plein écran, puis bouton Arcade dans l'onglet Jeux
                     son : web/sons/six-seven.mp3 s'il existe, sinon voix de synthèse + klaxon (Web Audio)
     casino.js/.css  onglet Casino (animations seulement, tout est tiré par server/casino.js)
+    bonus.js/.css   équipes + dons (Classement), Killer (Trophées), thème nuit, Wrapped (overlay de fin de LAN)
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
-                  casino-admin.js = ouvrir / fermer le casino + bilan par joueur
+                  casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
+                  bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
@@ -37,9 +40,21 @@ Choix importants :
   **dans les deux modes** (navigateur et launcher).
 - Pas de framework ni de bundler : HTML/CSS/JS à la main, à garder ainsi.
 - Identité joueur = `profileId` en localStorage (pas de mot de passe, c'est entre potes).
-- **Points = gagnés − dépensés + casino** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
-  non remboursés, `casino` = gain net au casino (`netFor()` de casino.js, négatif si perte), `points` = earned − spent
-  + casino ; `balance` = `points`, gardé pour compatibilité). Le classement est trié sur ces points, puis le nom.
+- **Points = gagnés − dépensés + casino + dons** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
+  non remboursés, `casino` = gain net au casino (`netFor()` de casino.js, négatif si perte), `gifts` = dons reçus − donnés
+  (`giftsNet()` de bonus.js), `points` = earned − spent + casino + gifts ; `balance` = `points`, gardé pour compatibilité).
+  Le classement est trié sur ces points, puis le nom.
+- **Bonus** (`server/bonus.js`, monté par server.js, champs créés à la demande par `ensure()` car en ligne la base est
+  rechargée depuis Redis) : `db.gifts` (dons libres), `db.teams` (équipes de 2, score = somme des points, trophée
+  « Équipe championne » donné par l'orga), le **Boss** = 1er du classement (gages contre lui −30 %, `bossId()`),
+  l'**heure de nuit** 2 h-6 h dans `TIME_ZONE` (`isNight()` / `hourIn()` : XP ×2, casino +20 % sur les gains via
+  `nightPayout()`, thème nuit sur le site), le **Killer** (`db.killer` : cibles en boucle, mission, demande → confirmation
+  de la cible ou de l'orga, +30 pts par victime / +100 au gagnant via `db.adjustments` `source: 'killer'`), le **Wrapped**
+  (`/api/wrapped`, visible quand `db.wrappedOpen`). Le tout arrive dans `/api/state?profileId=` (champ `bonus`, + `boss`),
+  le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, `seedGameTrophies()`,
+  `auto: 'game:<id>'`) pour chaque jeu de games.json qui a un champ `process`.
+- Casino en plus : **jackpot commun** (`db.jackpot`, 5 % des mises de la machine à sous, ⛪⛪⛪ le remporte) et **tour de roue
+  gratuit** toutes les 12 h (mise de 30 pts offerte, `detail.free`).
 - **Casino** (`server/casino.js`, monté par server.js) : `db.casino` = parties `{ profileId, game, bet, payout, done,
   detail }`, net = payout − bet (main de blackjack en cours : payout 0, mise déjà retirée). Tirages côté serveur
   (`crypto.randomInt`), mise 1-500 pts (roue : 30 min), jamais plus que ses points. `db.casinoOpen` (admin).
@@ -86,6 +101,7 @@ Choix importants :
   settings, remis à la fin / avant de quitter / au redémarrage) → `swap-mouse` (`src/mouse.js`, SwapMouseButton 2 min),
   `flip-screen` (`src/flip.js`, ChangeDisplaySettingsEx 180° 30 s, non enregistré), `mute-mic` (`src/mic.js`, Core Audio :
   tous les micros actifs en muet 2 min — persistant dans Windows, d'où la restauration au redémarrage).
+  `slow-mouse` (`src/slowmouse.js`, SPI_SETMOUSESPEED vitesse ÷ 4 pendant 2 min, même principe que swap-mouse).
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
