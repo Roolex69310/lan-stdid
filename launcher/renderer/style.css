@@ -25,6 +25,8 @@ input, button { font: inherit; color: inherit; }
 @keyframes drift { to { transform: translate(4%, -3%) rotate(4deg) scale(1.08); } }
 @keyframes grid-run { to { background-position: 0 64px, 0 0; } }
 
+/* Sous la barre de titre maison du launcher (preload.js) */
+html.lan-frame main { height: calc(100% - var(--lan-bar)); }
 main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; }
 .mark { width: 120px; height: 120px; border-radius: 26px; filter: drop-shadow(0 0 22px rgba(185, 140, 255, .7)); animation: pop .9s var(--ease-out) both, float 3.5s 1s ease-in-out infinite; }
 .logo { font: 700 54px var(--display); letter-spacing: .08em; animation: track .9s .2s var(--ease-out) both; }

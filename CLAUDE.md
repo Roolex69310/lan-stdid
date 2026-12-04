@@ -29,6 +29,9 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
+                  + barre de titre maison : fenêtre `frame: false`, le preload injecte `#lan-titlebar` (34 px, drag,
+                  boutons réduire / agrandir / fermer → IPC `win-*`) et la classe `html.lan-frame` (`--lan-bar`) ;
+                  le site se cale dessous via les règles `html.lan-frame` en bas de style.css
   src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
   renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
