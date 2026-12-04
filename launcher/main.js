@@ -348,6 +348,8 @@ async function checkNewTrophies(state) {
   }
 }
 
+const winState = () => ({ maximized: !!win && !win.isDestroyed() && win.isMaximized(), focused: !!win && !win.isDestroyed() && win.isFocused() });
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1200,
@@ -356,12 +358,16 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#0b0614',
     title: 'LAN STDID',
+    frame: false, // barre de titre maison (néon), dessinée par preload.js
     icon: path.join(__dirname, 'renderer', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   showConnectPage();
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  // Barre de titre maison : on lui signale si la fenêtre est agrandie et si elle a le focus
+  const sendWinState = () => send('win-state', winState());
+  for (const ev of ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen']) win.on(ev, sendWinState);
   // Le titre de la fenêtre reste "LAN STDID" même quand le site change le sien
   win.on('page-title-updated', (e) => e.preventDefault());
   win.on('closed', () => { fly.close(); bsod.close(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
@@ -415,6 +421,11 @@ app.whenReady().then(() => {
     showConnectPage({ manual: '1' });
   });
   handle('settings', () => settings.get());
+  // Boutons de la barre de titre maison (preload.js)
+  handle('win-minimize', () => win.minimize());
+  handle('win-toggle-maximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()));
+  handle('win-close', () => win.close());
+  handle('win-state', () => winState());
   handle('api', (method, urlPath, body) => api(method, urlPath, body));
   // Le site indique quel profil est utilisé ; les trophées et gages déjà reçus ne déclenchent pas de notification
   handle('set-profile', async (profileId) => {

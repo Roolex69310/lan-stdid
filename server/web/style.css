@@ -814,3 +814,8 @@ h1 { font-size: 30px; line-height: 1.1; }
 @media (max-width: 760px) { .happy { font-size: 11px; gap: 8px; } .happy b { font-size: 13px; } }
 .unlock-desc.big-msg { font: 700 clamp(24px, 4.5vw, 40px)/1.2 var(--display); color: #fff; overflow-wrap: anywhere; margin: 14px auto 6px; max-width: 90vw;
   text-shadow: 0 0 18px rgba(255, 79, 216, .9), 0 2px 0 #000; }
+
+/* ---------- Launcher : barre de titre maison (34 px, injectée par launcher/preload.js, classe lan-frame) ---------- */
+html.lan-frame .screen.center { min-height: calc(100vh - var(--lan-bar)); }
+html.lan-frame .topbar { top: var(--lan-bar); }
+html.lan-frame :is(#wipe, #unlock, .modal, #arcade, #sixseven, #wrapped) { top: var(--lan-bar); }
