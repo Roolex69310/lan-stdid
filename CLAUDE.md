@@ -38,7 +38,7 @@ launcher/   appli Electron Windows « LAN STDID »
                   jeu `externe` avec `localExe` (ex. Roblox) : exe cherché (`findPath()`, %VAR% et *) → « Prêt » + Jouer
                   raccourci bureau vers l'exe après chaque install LAN (`desktopShortcut()`, une seule fois : `installed[id].shortcut`)
                   correctif `patch` (+ `patchVersion`) : zip collé par-dessus le dossier de l'exe (`applyPatch()`, auto après
-                  l'install, `installed[id].patched`), bouton « 🔧 FIX » du site → `window.lan.patch(id)` (IPC `patch`)
+                  l'install, `installed[id].patched`). Plus de bouton FIX sur le site (retiré) ; `window.lan.patch(id)` existe encore
   renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
 
