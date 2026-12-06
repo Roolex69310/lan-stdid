@@ -33,6 +33,7 @@ launcher/   appli Electron Windows « LAN STDID »
                   boutons réduire / agrandir / fermer → IPC `win-*`) et la classe `html.lan-frame` (`--lan-bar`) ;
                   le site se cale dessous via les règles `html.lan-frame` en bas de style.css
   src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
+                  jeux téléchargés **au clic** (« ⬇ Télécharger ») : `autoInstall` vaut false par défaut (loadGames de server.js)
                   jeu `lan` avec `download` (lien Google Drive / Dropbox / direct) au lieu d'`archive` : `directUrl()`
                   + page d'avertissement Drive suivie (`driveConfirmUrl()`), redirections, https
                   jeu `externe` avec `localExe` (ex. Roblox) : exe cherché (`findPath()`, %VAR% et *) → « Prêt » + Jouer

@@ -604,7 +604,7 @@ function renderGames() {
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
       hint = `<a href="https://store.steampowered.com/app/${encodeURIComponent(g.steamAppId)}" target="_blank" rel="noopener">Page Steam ↗</a>`;
     }
-    const meta = [g.type === 'lan' && g.version ? `v${esc(g.version)}` : '', g.autoInstall === false ? 'Optionnel' : ''].filter(Boolean).join(' · ');
+    const meta = [g.type === 'lan' && g.version ? `v${esc(g.version)}` : '', ''].filter(Boolean).join(' · ');
     return `<article class="game item" style="--i:${i}" data-id="${esc(g.id)}">
       <div class="game-in">
         <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
@@ -676,7 +676,7 @@ $('#games').addEventListener('click', (e) => {
 // ---------- Jeux en mode launcher : installation automatique ----------
 const INSTALL_LABEL = {
   installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
-  steam: 'Via Steam', missing: 'À installer', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
+  steam: 'Via Steam', missing: 'À installer', available: 'À télécharger', unavailable: 'Bientôt', error: 'Erreur',
   external: 'À part', patching: 'Correctif',
 };
 
@@ -684,7 +684,7 @@ function renderLauncherGames() {
   const box = $('#games');
   const statusOf = (g) => state.install[g.id] || { status: 'queued', message: 'Vérification…' };
 
-  const required = state.games.filter((g) => g.autoInstall !== false && g.type !== 'externe');
+  const required = state.games.filter((g) => g.type === 'lan' && g.available);
   const ready = required.filter((g) => statusOf(g).status === 'installed').length;
   const sum = $('#install-summary');
   sum.hidden = false;
@@ -701,7 +701,8 @@ function renderLauncherGames() {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
           + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
-      else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
+      else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Télécharger</button>';
+      else if (s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
       else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
@@ -733,7 +734,7 @@ function patchProgress() {
     if (!s || !card) continue;
     card.querySelector('.progress i').style.width = `${Math.round((s.progress || 0) * 100)}%`;
     const st = card.querySelector('.status');
-    st.textContent = s.message || '';
+    st.textContent = s.status === 'available' && s.message === 'Optionnel' ? '' : (s.message || ''); // ancien texte du launcher
     st.classList.toggle('err', s.status === 'error');
   }
 }
