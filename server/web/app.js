@@ -596,7 +596,6 @@ function renderGames() {
           : `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`)
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
-      if (g.patch) hint += `${hint ? ' · ' : ''}<a href="${esc(g.patch)}" target="_blank" rel="noopener">Correctif ↗</a> (à coller dans le dossier du jeu)`;
     } else if (g.type === 'externe') {
       // Pas encore de lien : le bouton est là, mais prévient que ça arrive
       actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
@@ -700,8 +699,7 @@ function renderLauncherGames() {
       let actions = '';
       if (s.status === 'installed') {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
-          + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '')
-          + (g.patch && LAUNCHER.patch ? '<button class="btn ghost" data-act="patch" title="Le jeu bloque ? Recolle les fichiers du correctif">🔧 FIX</button>' : '');
+          + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
       else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
       else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
@@ -753,10 +751,6 @@ $('#games').addEventListener('click', async (e) => {
     }
     if (btn.dataset.act === 'install') await LAUNCHER.install(id);
     if (btn.dataset.act === 'folder') await LAUNCHER.openFolder(id);
-    if (btn.dataset.act === 'patch') {
-      await LAUNCHER.patch(id);
-      toast(`Correctif de <b>${esc(g.name)}</b> en cours…`);
-    }
   } catch (err) {
     toast(esc(err.message), 'error');
   }
@@ -1421,6 +1415,7 @@ function renderXpStatus() {
   const p = state.playing;
   el.className = 'xp-status';
   if (!LAUNCHER) el.innerHTML = `<i></i>L'XP se gagne en jouant, launcher ouvert${played}`;
+  else if (p && p.bg) { el.classList.add('afk'); el.innerHTML = `<i></i>⏸ ${esc(p.name)} est ouvert en arrière-plan : pas d'XP${played}`; }
   else if (p && p.afk) { el.classList.add('afk'); el.innerHTML = `<i></i>💤 AFK sur ${esc(p.name)} : pas d'XP${played}`; }
   else if (p) { el.classList.add('on'); el.innerHTML = `<i></i>En jeu : ${esc(p.name)} · +1 XP / min${played}`; }
   else el.innerHTML = `<i></i>Lance un jeu de la LAN pour gagner de l'XP${played}`;

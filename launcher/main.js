@@ -298,13 +298,20 @@ function nextPopup() {
 // Si un jeu de la LAN tourne et que le joueur n'est pas AFK, on crédite une minute de jeu au serveur.
 const AFK_S = 300; // plus de 5 min sans toucher clavier, souris ni manette = AFK, pas d'XP
 
-async function onPlaySample({ procs = [], idle = 0 }) {
+// Un jeu ne compte (XP, « en jeu ») que s'il a été au premier plan pendant la minute : un jeu resté ouvert
+// en arrière-plan (ex. Roblox fantôme sans fenêtre, ou accueil de Roblox derrière le navigateur) ne rapporte rien
+async function onPlaySample({ procs = [], fg = null, idle = 0 }) {
   const running = new Set(procs.map((n) => String(n).toLowerCase()));
-  const game = lastGames.find((g) => processesOf(g).some((n) => running.has(n.toLowerCase().replace(/\.exe$/, ''))));
+  const front = Array.isArray(fg) ? new Set(fg.map((n) => String(n).toLowerCase())) : null;
+  const name = (n) => n.toLowerCase().replace(/\.exe$/, '');
+  const isFront = (g) => !front || processesOf(g).some((n) => front.has(name(n)));
+  const open = lastGames.filter((g) => processesOf(g).some((n) => running.has(name(n))));
+  const game = open.find(isFront) || open[0]; // plusieurs jeux ouverts : celui qui est devant
+  const bg = !!game && !isFront(game);
   const afk = idle > AFK_S;
-  send('playing', game ? { id: game.id, name: game.name, afk } : null);
+  send('playing', game ? { id: game.id, name: game.name, afk, bg } : null);
   const { profileId } = settings.get();
-  if (!game || afk || !profileId || !serverUrl) return;
+  if (!game || bg || afk || !profileId || !serverUrl) return;
   await api('POST', '/api/xp/tick', { profileId, game: game.id }).catch(() => {});
   await checkLevelUp().catch(() => {});
 }
