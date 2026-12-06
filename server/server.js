@@ -202,7 +202,7 @@ const newId = () => crypto.randomBytes(8).toString('hex');
 function loadGames() {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
   return list.map((g) => {
-    const game = { autoInstall: true, ...g };
+    const game = { autoInstall: false, ...g }; // les jeux se téléchargent au clic (autoInstall: true = automatique)
     if (g.type === 'lan' && g.download) {
       game.available = true; // zip hébergé en ligne (Drive, Dropbox…), téléchargé par le launcher
     } else if (g.type === 'lan') {

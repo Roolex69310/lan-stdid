@@ -94,7 +94,7 @@ Les données (profils, trophées, gages…) sont dans `server/data/` du dossier 
 | `localExe` | pour `externe` : chemin(s) possible(s) de l'exe une fois installé (`%LOCALAPPDATA%`, `*` acceptés). Trouvé → le launcher affiche « Jouer » au lieu de « Télécharger » |
 | `process` | nom(s) du programme du jeu (ex. `["GTA5_Enhanced.exe"]`) : fermé par le gage « Alt+F4 ». Pour les jeux LAN, l'exe est pris en compte automatiquement |
 | `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
-| `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
+| `autoInstall` | (optionnel) `true` = le launcher télécharge le jeu tout seul. Par défaut, il attend que le joueur clique sur « Télécharger » |
 
 Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
 
