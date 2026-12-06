@@ -444,6 +444,7 @@ app.whenReady().then(() => {
   handle('install-state', () => installer.state);
   handle('install', (id) => installer.install(id));
   handle('launch', (id) => installer.launch(id));
+  handle('patch', (id) => installer.patch(id));
   handle('open-folder', (id) => { const dir = installer.folder(id); if (dir) shell.openPath(dir); });
   handle('refresh', () => poll());
   handle('choose-install-dir', async () => {

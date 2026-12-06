@@ -16,7 +16,9 @@ const { shell, app } = require('electron');
 const extract = require('extract-zip');
 const steam = require('./steam');
 
-const BUSY = ['queued', 'downloading', 'extracting'];
+const BUSY = ['queued', 'downloading', 'extracting', 'patching'];
+// Clé du correctif (champ `patch` : lien du zip à coller par-dessus le jeu ; `patchVersion` pour forcer une nouvelle copie)
+const patchKey = (g) => String(g.patchVersion || g.patch || '');
 
 class Installer extends EventEmitter {
   constructor(dbFile) {
@@ -74,7 +76,14 @@ class Installer extends EventEmitter {
     if (BUSY.includes(cur)) return;
     if (local && local.version === g.version && fs.existsSync(local.dir)) {
       if (!local.shortcut) this.desktopShortcut(g); // jeux installés avant les raccourcis : une seule fois
-      return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+      // Correctif pas encore collé (ou nouvelle version) : automatique, sauf juste après une erreur
+      if (g.patch && local.patched !== patchKey(g)) {
+        if (cur === 'error' && !manual) return;
+        this.setStatus(g.id, { status: 'queued', progress: 0, message: 'Correctif en attente' });
+        this.queue.push('patch:' + g.id);
+        return;
+      }
+      return this.setStatus(g.id, { status: 'installed', progress: 1, message: cur === 'installed' ? (this.state[g.id].message || '') : '' });
     }
     if (!g.available) {
       return this.setStatus(g.id, { status: 'unavailable', message: 'Bientôt disponible' });
@@ -92,13 +101,15 @@ class Installer extends EventEmitter {
     if (this.running) return;
     this.running = true;
     while (this.queue.length) {
-      const g = this.games.find((x) => x.id === this.queue[0]);
-      this.queue.shift();
+      const entry = this.queue.shift();
+      const isPatch = entry.startsWith('patch:');
+      const g = this.games.find((x) => x.id === (isPatch ? entry.slice(6) : entry));
       if (!g) continue;
       try {
-        await this.installLan(g);
+        if (isPatch) await this.applyPatch(g);
+        else await this.installLan(g);
       } catch (e) {
-        this.setStatus(g.id, { status: 'error', message: e.message });
+        this.setStatus(g.id, { status: 'error', message: isPatch ? `Correctif : ${e.message}` : e.message });
       }
     }
     this.running = false;
@@ -138,7 +149,51 @@ class Installer extends EventEmitter {
     this.installed[g.id] = { version: g.version, dir };
     this.desktopShortcut(g);
     this.saveInstalled();
+    if (g.patch) {
+      try { return await this.applyPatch(g); } catch (e) { throw new Error(`Correctif : ${e.message}`); }
+    }
     this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+  }
+
+  // Bouton FIX : recolle le correctif (même s'il l'a déjà été)
+  patch(id) {
+    const g = this.games.find((x) => x.id === id);
+    if (!g || !g.patch) throw new Error("Pas de correctif pour ce jeu");
+    if (!this.installed[id]) throw new Error("Le jeu n'est pas installé");
+    if (BUSY.includes(this.state[id] && this.state[id].status)) return;
+    this.setStatus(id, { status: 'queued', progress: 0, message: 'Correctif en attente' });
+    this.queue.push('patch:' + id);
+    this.pump();
+  }
+
+  // Correctif : zip téléchargé (Drive, Dropbox, lien direct) puis copié par-dessus le dossier du jeu
+  // (celui de l'exe), en remplaçant les fichiers. Zip avec un seul dossier dedans → on prend son contenu.
+  async applyPatch(g) {
+    const local = this.installed[g.id];
+    if (!local || !g.patch) return;
+    const root = g.exe ? path.dirname(path.join(local.dir, g.exe)) : local.dir;
+    const zipPath = path.join(this.installDir, `${g.id}-correctif.zip.part`);
+    const tmp = path.join(this.installDir, `${g.id}-correctif`);
+    try {
+      this.setStatus(g.id, { status: 'patching', progress: 0, message: 'Correctif : téléchargement…' });
+      await fsp.rm(zipPath, { force: true });
+      await download(directUrl(g.patch), zipPath, (done, total) => {
+        this.setStatus(g.id, { progress: total ? done / total : 0, message: `Correctif : ${fmtSize(done)} / ${fmtSize(total)}` }, true);
+      });
+      this.setStatus(g.id, { progress: 1, message: 'Correctif : copie des fichiers…' });
+      await fsp.rm(tmp, { recursive: true, force: true });
+      await extract(zipPath, { dir: tmp });
+      let src = tmp;
+      const top = await fsp.readdir(tmp, { withFileTypes: true });
+      if (top.length === 1 && top[0].isDirectory() && !fs.existsSync(path.join(root, top[0].name))) src = path.join(tmp, top[0].name);
+      await fsp.cp(src, root, { recursive: true, force: true });
+    } finally {
+      await fsp.rm(zipPath, { force: true }).catch(() => {});
+      await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {});
+    }
+    local.patched = patchKey(g);
+    this.saveInstalled();
+    this.setStatus(g.id, { status: 'installed', progress: 1, message: 'Correctif appliqué ✔' });
   }
 
   // Raccourci sur le bureau vers l'exe du jeu (Windows). Tenté une seule fois par installation :

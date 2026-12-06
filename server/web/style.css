@@ -475,7 +475,7 @@ h1 { font-size: 30px; line-height: 1.1; }
 .game .status { font: 12px Consolas, monospace; color: var(--muted); min-height: 18px; }
 .game .status.err { color: var(--danger); }
 .badge.st-installed { background: var(--lime); color: #0d1a00; }
-.badge.st-downloading, .badge.st-extracting { background: var(--violet); color: #16062a; animation: badge-pulse 1.2s ease-in-out infinite; }
+.badge.st-downloading, .badge.st-extracting, .badge.st-patching { background: var(--violet); color: #16062a; animation: badge-pulse 1.2s ease-in-out infinite; }
 .badge.st-error { background: var(--danger); color: #fff; }
 .badge.st-steam { background: var(--pink); color: #fff; }
 .badge.st-missing { background: var(--violet); color: #16062a; }
