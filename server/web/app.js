@@ -596,6 +596,7 @@ function renderGames() {
           : `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`)
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
+      if (g.patch) hint += `${hint ? ' · ' : ''}<a href="${esc(g.patch)}" target="_blank" rel="noopener">Correctif ↗</a> (à coller dans le dossier du jeu)`;
     } else if (g.type === 'externe') {
       // Pas encore de lien : le bouton est là, mais prévient que ça arrive
       actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
@@ -677,7 +678,7 @@ $('#games').addEventListener('click', (e) => {
 const INSTALL_LABEL = {
   installed: 'Prêt', queued: 'En attente', downloading: 'Téléchargement', extracting: 'Extraction',
   steam: 'Via Steam', missing: 'À installer', available: 'Optionnel', unavailable: 'Bientôt', error: 'Erreur',
-  external: 'À part',
+  external: 'À part', patching: 'Correctif',
 };
 
 function renderLauncherGames() {
@@ -699,13 +700,14 @@ function renderLauncherGames() {
       let actions = '';
       if (s.status === 'installed') {
         actions = '<button class="btn play" data-act="launch">▶ Jouer</button>'
-          + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '');
+          + (g.type === 'lan' ? '<button class="btn ghost icon" data-act="folder" title="Ouvrir le dossier du jeu">📁</button>' : '')
+          + (g.patch && LAUNCHER.patch ? '<button class="btn ghost" data-act="patch" title="Le jeu bloque ? Recolle les fichiers du correctif">🔧 FIX</button>' : '');
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
       else if (s.status === 'available' || s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
       else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
-      const busy = s.status === 'downloading' || s.status === 'extracting';
+      const busy = s.status === 'downloading' || s.status === 'extracting' || s.status === 'patching';
       return `<article class="game item" style="--i:${i}" data-id="${esc(g.id)}">
         <div class="game-in">
           <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
@@ -751,6 +753,10 @@ $('#games').addEventListener('click', async (e) => {
     }
     if (btn.dataset.act === 'install') await LAUNCHER.install(id);
     if (btn.dataset.act === 'folder') await LAUNCHER.openFolder(id);
+    if (btn.dataset.act === 'patch') {
+      await LAUNCHER.patch(id);
+      toast(`Correctif de <b>${esc(g.name)}</b> en cours…`);
+    }
   } catch (err) {
     toast(esc(err.message), 'error');
   }

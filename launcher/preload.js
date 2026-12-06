@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('lan', {
   installState: () => call('install-state'),
   install: (id) => call('install', id),
   launch: (id) => call('launch', id),
+  patch: (id) => call('patch', id),
   openFolder: (id) => call('open-folder', id),
   refresh: () => call('refresh'),
   chooseInstallDir: () => call('choose-install-dir'),
