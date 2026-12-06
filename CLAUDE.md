@@ -103,7 +103,8 @@ Choix importants :
   (actuellement `prout.wav`, son fourni, WAV PCM obligatoire pour SoundPlayer ; livrés via `extraResources` car PowerShell ne lit pas dans l'asar) pendant 2 min.
 - **XP / niveaux** : `launcher/src/playtime.js` (PowerShell permanent, lecture seule : processus lancés,
   GetLastInputInfo + XInput pour les manettes) → `onPlaySample()` dans main.js envoie `POST /api/xp/tick`
-  une fois par minute si un jeu (champ `process` de games.json) tourne et que le joueur n'est pas AFK (5 min).
+  une fois par minute si un jeu (champ `process` de games.json) tourne, a été **au premier plan** pendant la minute
+  (fenêtre active relevée toutes les 2 s, champ `fg` ; sinon `bg` → « en arrière-plan : pas d'XP ») et que le joueur n'est pas AFK (5 min).
   Serveur : `db.playtime`, constantes `XP` (60 XP/h, niveau n→n+1 = 25 + 9n XP, +10 pts/niveau, +20 tous les
   5 niveaux, `levelInfo()` / `levelPoints()`), points des niveaux comptés dans `earned`. Site : barre « tube
   de verre » `#xp` (canvas `xpFx` : bulles + étincelles, masque CSS en vague), overlay `#unlock.level` ;

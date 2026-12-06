@@ -1415,6 +1415,7 @@ function renderXpStatus() {
   const p = state.playing;
   el.className = 'xp-status';
   if (!LAUNCHER) el.innerHTML = `<i></i>L'XP se gagne en jouant, launcher ouvert${played}`;
+  else if (p && p.bg) { el.classList.add('afk'); el.innerHTML = `<i></i>⏸ ${esc(p.name)} est ouvert en arrière-plan : pas d'XP${played}`; }
   else if (p && p.afk) { el.classList.add('afk'); el.innerHTML = `<i></i>💤 AFK sur ${esc(p.name)} : pas d'XP${played}`; }
   else if (p) { el.classList.add('on'); el.innerHTML = `<i></i>En jeu : ${esc(p.name)} · +1 XP / min${played}`; }
   else el.innerHTML = `<i></i>Lance un jeu de la LAN pour gagner de l'XP${played}`;
