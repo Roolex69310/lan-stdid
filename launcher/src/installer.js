@@ -3,7 +3,8 @@
 //   (`archive`), ou d'un lien en ligne (`download` : Google Drive, Dropbox ou lien direct)
 // - type "steam" : on détecte seulement si le jeu est installé ; Steam n'est ouvert
 //   (steam://install/<appid>) que si le joueur clique lui-même sur « Installer »
-// - type "externe" : rien à faire, le joueur l'installe de son côté (lien `url`)
+// - type "externe" : le joueur l'installe de son côté (lien `url`) ; si on trouve son exe (champ `localExe`),
+//   le jeu passe « Prêt » avec un bouton Jouer
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -11,7 +12,7 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
-const { shell } = require('electron');
+const { shell, app } = require('electron');
 const extract = require('extract-zip');
 const steam = require('./steam');
 
@@ -48,7 +49,7 @@ class Installer extends EventEmitter {
     this.games = games;
     for (const g of games) {
       if (g.type === 'steam') await this.checkSteam(g, false);
-      else if (g.type === 'externe') this.setStatus(g.id, { status: 'external', message: '' });
+      else if (g.type === 'externe') this.checkExternal(g);
       else this.checkLan(g, false);
     }
     this.pump();
@@ -72,6 +73,7 @@ class Installer extends EventEmitter {
     const cur = this.state[g.id] && this.state[g.id].status;
     if (BUSY.includes(cur)) return;
     if (local && local.version === g.version && fs.existsSync(local.dir)) {
+      if (!local.shortcut) this.desktopShortcut(g); // jeux installés avant les raccourcis : une seule fois
       return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
     }
     if (!g.available) {
@@ -134,8 +136,34 @@ class Installer extends EventEmitter {
     await fsp.rm(zipPath, { force: true });
 
     this.installed[g.id] = { version: g.version, dir };
+    this.desktopShortcut(g);
     this.saveInstalled();
     this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+  }
+
+  // Raccourci sur le bureau vers l'exe du jeu (Windows). Tenté une seule fois par installation :
+  // si le joueur le supprime, on ne le recrée pas
+  desktopShortcut(g) {
+    const local = this.installed[g.id];
+    if (!local || process.platform !== 'win32' || !g.exe) return;
+    const exe = path.join(local.dir, g.exe);
+    const name = String(g.name || g.id).replace(/[\\/:*?"<>|]/g, '').trim() || g.id;
+    const lnk = path.join(app.getPath('desktop'), `${name}.lnk`);
+    try {
+      if (fs.existsSync(exe)) {
+        shell.writeShortcutLink(lnk, 'create', { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, description: `${g.name} — LAN STDID` });
+      }
+    } catch {}
+    local.shortcut = lnk;
+    this.saveInstalled();
+  }
+
+  // Jeu externe déjà installé sur ce PC ? (champ `localExe` : chemins possibles de l'exe)
+  checkExternal(g) {
+    const exe = [].concat(g.localExe || []).map(findPath).find(Boolean);
+    this.externalExe = { ...this.externalExe, [g.id]: exe || null };
+    if (exe) this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+    else this.setStatus(g.id, { status: 'external', message: '' });
   }
 
   // Le launcher n'ouvre jamais Steam tout seul : seulement quand le joueur clique sur « Installer »
@@ -157,11 +185,16 @@ class Installer extends EventEmitter {
     const g = this.games.find((x) => x.id === id);
     if (!g) throw new Error('Jeu inconnu');
     if (g.type === 'steam') return shell.openExternal(`steam://rungameid/${g.steamAppId}`);
-    if (g.type === 'externe') throw new Error('Lance ce jeu depuis son propre launcher');
-    const local = this.installed[id];
-    if (!local) throw new Error("Le jeu n'est pas installé");
-    const exe = path.join(local.dir, g.exe);
-    if (!fs.existsSync(exe)) throw new Error(`Exécutable introuvable : ${g.exe}`);
+    let exe;
+    if (g.type === 'externe') {
+      exe = this.externalExe && this.externalExe[id];
+      if (!exe || !fs.existsSync(exe)) throw new Error('Lance ce jeu depuis son propre launcher');
+    } else {
+      const local = this.installed[id];
+      if (!local) throw new Error("Le jeu n'est pas installé");
+      exe = path.join(local.dir, g.exe);
+      if (!fs.existsSync(exe)) throw new Error(`Exécutable introuvable : ${g.exe}`);
+    }
     const child = spawn(exe, g.args || [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
     child.on('error', (e) => this.setStatus(id, { message: `Lancement impossible : ${e.message}` }));
     child.unref();
@@ -171,6 +204,33 @@ class Installer extends EventEmitter {
     const local = this.installed[id];
     return local ? local.dir : null;
   }
+}
+
+// « %LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxPlayerBeta.exe » → chemin trouvé (le plus récent si plusieurs), ou null.
+// Variables d'environnement %…% et * dans les noms de dossiers / fichiers acceptés.
+function findPath(pattern) {
+  const p = String(pattern).replace(/%([^%]+)%/g, (m, v) => process.env[v] || m);
+  if (p.includes('%')) return null;
+  const parts = p.split(/[\\/]+/);
+  let found = [parts.shift() + path.sep];
+  for (const part of parts) {
+    if (!part) continue;
+    const next = [];
+    for (const dir of found) {
+      if (!part.includes('*')) {
+        if (fs.existsSync(path.join(dir, part))) next.push(path.join(dir, part));
+        continue;
+      }
+      const re = new RegExp('^' + part.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i');
+      let names = [];
+      try { names = fs.readdirSync(dir); } catch {}
+      for (const n of names) if (re.test(n)) next.push(path.join(dir, n));
+    }
+    found = next;
+    if (!found.length) return null;
+  }
+  const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+  return found.sort((a, b) => mtime(b) - mtime(a))[0] || null;
 }
 
 // Lien de partage → lien qui donne directement le fichier
@@ -262,3 +322,4 @@ function fmtSize(n) {
 module.exports = Installer;
 module.exports.download = download; // pour les tests
 module.exports.directUrl = directUrl;
+module.exports.findPath = findPath;
