@@ -3,17 +3,22 @@
     "id": "minecraft",
     "name": "Minecraft",
     "type": "externe",
-    "url": "https://www.minecraft.net/fr-fr/download",
+    "url": "https://github.com/Pab-69/Minkey-Syndicraft-v1/releases/download/v1.5.7/MinkeySyndicraftLauncher-Setup-1.5.7.exe",
+    "localExe": [
+      "%LOCALAPPDATA%\\Programs\\*\\Minkey Syndicraft Launcher.exe",
+      "%ProgramFiles%\\*\\Minkey Syndicraft Launcher.exe"
+    ],
     "process": [
       "javaw.exe"
     ],
-    "description": "Java Edition, via le launcher officiel Minecraft (compte Microsoft requis)."
+    "description": "Via notre launcher maison Minkey Syndicraft : installe-le une fois, il se met à jour tout seul."
   },
   {
     "id": "gartic-phone",
     "name": "Gartic Phone",
     "type": "externe",
     "url": "https://garticphone.com/fr",
+    "browser": true,
     "cover": "gartic-phone.svg",
     "description": "Le téléphone arabe en dessins, dans le navigateur : un joueur crée la partie et partage le lien."
   },
