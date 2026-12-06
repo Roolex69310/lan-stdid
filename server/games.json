@@ -24,8 +24,6 @@
     "version": "1.0",
     "download": "https://drive.google.com/file/d/1D6XcCmS69u3pgqCU1aXyfSbJmAj6uwq5/view?usp=sharing",
     "exe": "MECCHA CHAMELEON/PenguinHotel.exe",
-    "patch": "https://drive.google.com/file/d/1zlm8kMszyec8kXaSE3vgjJLMFqInRxVL/view?usp=sharing",
-    "patchVersion": "1",
     "process": [
       "PenguinHotel.exe",
       "PenguinHotel-Win64-Shipping.exe"
