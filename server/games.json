@@ -42,7 +42,7 @@
     "type": "lan",
     "version": "1.0",
     "download": "https://drive.google.com/file/d/1_-cvhoDc92PsingG-YON93fLL4uabFz2/view?usp=sharing",
-    "exe": "lockdown-protocol/LOCKDOWN Protocol/LockdownProtocol.exe",
+    "exe": "LOCKDOWN Protocol/LockdownProtocol.exe",
     "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/2780980/header.jpg",
     "process": [
       "LockdownProtocol.exe",
@@ -56,7 +56,7 @@
     "type": "lan",
     "version": "1.0",
     "download": "https://www.dropbox.com/scl/fi/81mt7qetqz2q7dv70lgsa/Dale-and-Dawson-Stationery-Supplies.zip?rlkey=ud0byc07u7b7j2ao7n086zola&st=fpe0j9aj&dl=0",
-    "exe": "DaleDawsonStationerySupplies/DDSS.exe",
+    "exe": "Dale and Dawson Stationery Supplies/DDSS.exe",
     "process": [
       "DDSS.exe",
       "DDSS-Win64-Shipping.exe"
@@ -109,7 +109,7 @@
     "version": "1.0",
     "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/477160/header.jpg",
     "download": "https://drive.google.com/file/d/1hcTulma3VF2qw3333L2K4wS0WNgqFBk_/view?usp=sharing",
-    "exe": "human-fall-flat/Human Fall Flat/Human.exe",
+    "exe": "Human Fall Flat/Human.exe",
     "process": [
       "Human.exe"
     ],
