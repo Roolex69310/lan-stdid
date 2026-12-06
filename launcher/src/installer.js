@@ -1,5 +1,6 @@
 // Installation automatique des jeux :
-// - type "lan"   : téléchargement du .zip depuis le serveur (avec reprise) puis extraction
+// - type "lan"   : téléchargement du .zip (avec reprise) puis extraction. Le zip vient du serveur
+//   (`archive`), ou d'un lien en ligne (`download` : Google Drive, Dropbox ou lien direct)
 // - type "steam" : on détecte seulement si le jeu est installé ; Steam n'est ouvert
 //   (steam://install/<appid>) que si le joueur clique lui-même sur « Installer »
 // - type "externe" : rien à faire, le joueur l'installe de son côté (lien `url`)
@@ -7,6 +8,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const http = require('http');
+const https = require('https');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const { shell } = require('electron');
@@ -73,7 +75,7 @@ class Installer extends EventEmitter {
       return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
     }
     if (!g.available) {
-      return this.setStatus(g.id, { status: 'unavailable', message: "Pas encore disponible sur le serveur" });
+      return this.setStatus(g.id, { status: 'unavailable', message: 'Bientôt disponible' });
     }
     // Pas de nouvel essai automatique après une erreur, et les jeux optionnels attendent un clic
     if (!manual && (cur === 'error' || (!g.autoInstall && !local))) {
@@ -104,7 +106,8 @@ class Installer extends EventEmitter {
     await fsp.mkdir(this.installDir, { recursive: true });
     const safeVersion = String(g.version || '0').replace(/[^\w.-]/g, '_');
     const zipPath = path.join(this.installDir, `${g.id}-${safeVersion}.zip.part`);
-    const url = `${this.serverUrl}/files/${encodeURIComponent(path.basename(g.archive))}`;
+    const url = g.download ? directUrl(g.download)
+      : `${this.serverUrl}/files/${encodeURIComponent(path.basename(g.archive))}`;
 
     this.setStatus(g.id, { status: 'downloading', progress: 0, message: 'Téléchargement…' });
     const t0 = Date.now();
@@ -170,25 +173,78 @@ class Installer extends EventEmitter {
   }
 }
 
-function download(url, dest, onProgress) {
+// Lien de partage → lien qui donne directement le fichier
+function directUrl(link) {
+  let u;
+  try { u = new URL(String(link).trim()); } catch { return link; }
+  const host = u.hostname.replace(/^www\./, '');
+  if (host === 'dropbox.com') { // dl=0 (page) → dl=1 (fichier), en gardant rlkey
+    u.searchParams.set('dl', '1');
+    return u.href;
+  }
+  if (host === 'drive.google.com' || host === 'docs.google.com') {
+    const id = (u.pathname.match(/\/d\/([\w-]+)/) || [])[1] || u.searchParams.get('id');
+    if (id) return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+  }
+  return u.href;
+}
+
+// Page « impossible d'analyser les virus » de Google Drive : on suit son formulaire « Télécharger quand même »
+function driveConfirmUrl(html, base) {
+  const form = (html.match(/<form[^>]*id="download-form"[^>]*>/) || [])[0];
+  const action = form && (form.match(/action="([^"]+)"/) || [])[1];
+  if (!action) return null;
+  const u = new URL(action.replace(/&amp;/g, '&'), base);
+  for (const m of html.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
+    const name = (m[0].match(/name="([^"]+)"/) || [])[1];
+    const value = (m[0].match(/value="([^"]*)"/) || [])[1];
+    if (name) u.searchParams.set(name, (value || '').replace(/&amp;/g, '&'));
+  }
+  return u.href;
+}
+
+// Téléchargement avec reprise (en-tête Range), redirections et http ou https
+function download(url, dest, onProgress, hops = 0) {
   return new Promise((resolve, reject) => {
+    if (hops > 10) return reject(new Error('Trop de redirections'));
     let start = 0;
     try { start = fs.statSync(dest).size; } catch {}
-    const req = http.get(url, { headers: start ? { Range: `bytes=${start}-` } : {} }, (res) => {
-      if (res.statusCode === 416) { res.resume(); return resolve(); } // déjà complet
-      if (res.statusCode !== 200 && res.statusCode !== 206) {
+    const lib = url.startsWith('https:') ? https : http;
+    const headers = { 'User-Agent': 'LAN-STDID-Launcher' };
+    if (start) headers.Range = `bytes=${start}-`;
+    const again = (next) => download(next, dest, onProgress, hops + 1).then(resolve, reject);
+    const req = lib.get(url, { headers }, (res) => {
+      const code = res.statusCode;
+      if (code >= 300 && code < 400 && res.headers.location) { res.resume(); return again(new URL(res.headers.location, url).href); }
+      if (code === 416) { res.resume(); return resolve(); } // déjà complet
+      if (code !== 200 && code !== 206) {
         res.resume();
-        return reject(new Error(`Le serveur a répondu ${res.statusCode}`));
+        return reject(new Error(code === 404 ? 'Fichier introuvable (lien supprimé ?)' : `Le serveur a répondu ${code}`));
       }
-      if (res.statusCode === 200) start = 0; // le serveur a ignoré la reprise
-      const total = start + Number(res.headers['content-length'] || 0);
+      // Une page web au lieu du zip : page d'avertissement de Google Drive, ou lien pas partagé
+      if (/text\/html/i.test(res.headers['content-type'] || '')) {
+        let html = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { if (html.length < 2e6) html += c; });
+        res.on('end', () => {
+          const next = driveConfirmUrl(html, url);
+          if (next && next !== url) return again(next);
+          reject(new Error(/quota|trop d.utilisateurs|too many users/i.test(html)
+            ? 'Google Drive bloque le fichier (trop de téléchargements) : réessaie plus tard'
+            : "Le lien donne une page web et pas le zip : vérifie qu'il est partagé à « tous ceux qui ont le lien »"));
+        });
+        return;
+      }
+      if (code === 200) start = 0; // le serveur a ignoré la reprise : on repart de zéro
+      const range = /\/(\d+)\s*$/.exec(res.headers['content-range'] || '');
+      const total = code === 206 && range ? Number(range[1]) : start + Number(res.headers['content-length'] || 0);
       let done = start;
       const out = fs.createWriteStream(dest, { flags: start ? 'a' : 'w' });
       res.on('data', (chunk) => { done += chunk.length; onProgress(done, total); });
       res.on('error', (e) => { out.destroy(); reject(e); });
       res.on('aborted', () => { out.destroy(); reject(new Error('Connexion interrompue (la reprise se fera au prochain essai)')); });
       out.on('error', reject);
-      out.on('finish', () => (done >= total ? resolve() : reject(new Error('Téléchargement incomplet'))));
+      out.on('finish', () => (done >= total ? resolve() : reject(new Error('Téléchargement incomplet (la reprise se fera au prochain essai)'))));
       res.pipe(out);
     });
     req.on('error', (e) => reject(new Error(`Serveur injoignable : ${e.message}`)));
@@ -204,3 +260,5 @@ function fmtSize(n) {
 }
 
 module.exports = Installer;
+module.exports.download = download; // pour les tests
+module.exports.directUrl = directUrl;
