@@ -42,7 +42,7 @@
     "type": "lan",
     "version": "1.0",
     "download": "https://drive.google.com/file/d/1_-cvhoDc92PsingG-YON93fLL4uabFz2/view?usp=sharing",
-    "exe": "LockdownProtocol/LockdownProtocol.exe",
+    "exe": "lockdown-protocol/LOCKDOWN Protocol/LockdownProtocol.exe",
     "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/2780980/header.jpg",
     "process": [
       "LockdownProtocol.exe",
