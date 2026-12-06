@@ -12,7 +12,7 @@ const http = require('http');
 const https = require('https');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
-const { shell } = require('electron');
+const { shell, app } = require('electron');
 const extract = require('extract-zip');
 const steam = require('./steam');
 
@@ -73,6 +73,7 @@ class Installer extends EventEmitter {
     const cur = this.state[g.id] && this.state[g.id].status;
     if (BUSY.includes(cur)) return;
     if (local && local.version === g.version && fs.existsSync(local.dir)) {
+      if (!local.shortcut) this.desktopShortcut(g); // jeux installés avant les raccourcis : une seule fois
       return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
     }
     if (!g.available) {
@@ -135,8 +136,26 @@ class Installer extends EventEmitter {
     await fsp.rm(zipPath, { force: true });
 
     this.installed[g.id] = { version: g.version, dir };
+    this.desktopShortcut(g);
     this.saveInstalled();
     this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
+  }
+
+  // Raccourci sur le bureau vers l'exe du jeu (Windows). Tenté une seule fois par installation :
+  // si le joueur le supprime, on ne le recrée pas
+  desktopShortcut(g) {
+    const local = this.installed[g.id];
+    if (!local || process.platform !== 'win32' || !g.exe) return;
+    const exe = path.join(local.dir, g.exe);
+    const name = String(g.name || g.id).replace(/[\\/:*?"<>|]/g, '').trim() || g.id;
+    const lnk = path.join(app.getPath('desktop'), `${name}.lnk`);
+    try {
+      if (fs.existsSync(exe)) {
+        shell.writeShortcutLink(lnk, 'create', { target: exe, cwd: path.dirname(exe), icon: exe, iconIndex: 0, description: `${g.name} — LAN STDID` });
+      }
+    } catch {}
+    local.shortcut = lnk;
+    this.saveInstalled();
   }
 
   // Jeu externe déjà installé sur ce PC ? (champ `localExe` : chemins possibles de l'exe)

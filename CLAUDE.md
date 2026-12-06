@@ -36,6 +36,7 @@ launcher/   appli Electron Windows « LAN STDID »
                   jeu `lan` avec `download` (lien Google Drive / Dropbox / direct) au lieu d'`archive` : `directUrl()`
                   + page d'avertissement Drive suivie (`driveConfirmUrl()`), redirections, https
                   jeu `externe` avec `localExe` (ex. Roblox) : exe cherché (`findPath()`, %VAR% et *) → « Prêt » + Jouer
+                  raccourci bureau vers l'exe après chaque install LAN (`desktopShortcut()`, une seule fois : `installed[id].shortcut`)
   renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
 
