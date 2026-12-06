@@ -86,6 +86,7 @@ Les données (profils, trophées, gages…) sont dans `server/data/` du dossier 
 | `type` | `lan` (zip partagé par l'orga), `steam`, ou `externe` (jeu à installer soi-même, ex. Minecraft) |
 | `version` | pour les jeux LAN : **change-la** quand tu remplaces le zip |
 | `archive` | nom du .zip dans `server/games/` |
+| `download` | (à la place d'`archive`) lien du .zip hébergé en ligne : Google Drive, Dropbox ou lien direct. Le launcher le télécharge et l'installe tout seul (voir ci-dessous) |
 | `exe` | chemin de l'exécutable **à l'intérieur du zip** (affiché aux joueurs) |
 | `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
 | `url` | pour `externe` : lien de téléchargement affiché aux joueurs |
@@ -94,6 +95,32 @@ Les données (profils, trophées, gages…) sont dans `server/data/` du dossier 
 | `autoInstall` | (optionnel) `false` = affiché comme « Optionnel » |
 
 Ne partage que des jeux gratuits / sans DRM que vous avez le droit de copier.
+
+### Jeux hébergés en ligne (Google Drive, Dropbox)
+
+Pour que les joueurs installent un jeu à l'avance, de chez eux (le site est sur Vercel, qui ne peut pas servir de gros fichiers) :
+
+1. Mets le jeu dans un **.zip** et envoie-le sur Google Drive ou Dropbox.
+2. Partage-le : Drive → « Tous les utilisateurs disposant du lien » ; Dropbox → « Copier le lien ».
+3. Colle le lien dans `games.json` :
+
+```json
+{
+  "id": "mon-jeu",
+  "name": "Mon Jeu",
+  "type": "lan",
+  "version": "1.0",
+  "download": "https://drive.google.com/file/d/XXXXXXXX/view?usp=sharing",
+  "exe": "MonJeu/MonJeu.exe"
+}
+```
+
+Le launcher (v1.12.0 et plus) transforme le lien de partage en téléchargement direct, passe la page
+« impossible d'analyser les virus » de Google Drive, reprend le téléchargement s'il coupe, extrait le zip
+et affiche le bouton Jouer. Dans un navigateur, le bouton ouvre simplement le lien.
+
+Limites des offres gratuites : Google Drive 15 Go (il peut bloquer un fichier ~24 h s'il est téléchargé trop souvent),
+Dropbox 2 Go de stockage et 20 Go de téléchargements par jour. Pour remplacer le zip, change aussi `version`.
 
 ### Dates de la LAN
 

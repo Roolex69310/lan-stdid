@@ -33,6 +33,8 @@ launcher/   appli Electron Windows « LAN STDID »
                   boutons réduire / agrandir / fermer → IPC `win-*`) et la classe `html.lan-frame` (`--lan-bar`) ;
                   le site se cale dessous via les règles `html.lan-frame` en bas de style.css
   src/            installer.js (zip LAN + reprise, steam://), steam.js, discovery.js, settings.js
+                  jeu `lan` avec `download` (lien Google Drive / Dropbox / direct) au lieu d'`archive` : `directUrl()`
+                  + page d'avertissement Drive suivie (`driveConfirmUrl()`), redirections, https
   renderer/       écran de connexion local (avant de trouver le serveur) + notify.* (pop-up gage)
 ```
 

@@ -592,7 +592,8 @@ function renderGames() {
       if (dl && dl === g.version) badges.push('<span class="badge done">✔ Téléchargé</span>');
       else if (dl) badges.push('<span class="badge new">Nouvelle version</span>');
       actions = g.available
-        ? `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`
+        ? (g.download ? `<a class="btn primary" href="${esc(g.download)}" target="_blank" rel="noopener" data-dl="${esc(g.id)}">⬇ Télécharger ↗</a>`
+          : `<a class="btn primary" href="/files/${encodeURIComponent(g.archive)}" download data-dl="${esc(g.id)}">⬇ Télécharger${g.size ? ` · ${fmtSize(g.size)}` : ''}</a>`)
         : `<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>`;
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
     } else if (g.type === 'externe') {

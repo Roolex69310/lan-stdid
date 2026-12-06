@@ -203,7 +203,9 @@ function loadGames() {
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
   return list.map((g) => {
     const game = { autoInstall: true, ...g };
-    if (g.type === 'lan') {
+    if (g.type === 'lan' && g.download) {
+      game.available = true; // zip hébergé en ligne (Drive, Dropbox…), téléchargé par le launcher
+    } else if (g.type === 'lan') {
       try {
         game.size = fs.statSync(path.join(GAMES_DIR, path.basename(g.archive))).size;
         game.available = true;
@@ -440,7 +442,7 @@ app.get('/api/games', (req, res) => res.json(loadGames()));
 // Téléchargement des archives (gère la reprise via l'en-tête Range)
 app.get('/files/:archive', (req, res, next) => {
   const name = path.basename(req.params.archive);
-  const known = loadGames().some((g) => g.type === 'lan' && path.basename(g.archive) === name);
+  const known = loadGames().some((g) => g.type === 'lan' && g.archive && path.basename(g.archive) === name);
   if (!known) return next(new HttpError(404, 'Archive inconnue'));
   res.download(name, name, { root: GAMES_DIR });
 });
