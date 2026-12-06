@@ -569,7 +569,9 @@ function changed(name, data) {
 
 // ---------- Jeux ----------
 const TYPE_LABEL = { steam: 'Steam', lan: 'LAN', externe: 'Externe' };
-const typeBadge = (g) => `<span class="badge">${TYPE_LABEL[g.type] || esc(g.type)}</span>`;
+const typeBadge = (g) => `<span class="badge">${g.browser ? 'Navigateur' : TYPE_LABEL[g.type] || esc(g.type)}</span>`;
+// Jeu dans le navigateur (champ `browser`, ex. Gartic Phone) : rien à télécharger, le bouton ouvre le site du jeu
+const browserPlay = (g) => `<a class="btn play" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>▶ Jouer ↗</a>`;
 
 function renderGames() {
   const box = $('#games');
@@ -598,7 +600,7 @@ function renderGames() {
       if (g.exe) hint = `Après extraction, lance <code>${esc(g.exe)}</code>`;
     } else if (g.type === 'externe') {
       // Pas encore de lien : le bouton est là, mais prévient que ça arrive
-      actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
+      actions = g.browser && g.url ? browserPlay(g) : g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener" data-fx>⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
     } else {
       actions = `<a class="btn primary" href="steam://install/${encodeURIComponent(g.steamAppId)}" data-fx>Installer</a>
         <a class="btn play" href="steam://rungameid/${encodeURIComponent(g.steamAppId)}" data-fx>▶ Jouer</a>`;
@@ -703,7 +705,7 @@ function renderLauncherGames() {
       } else if (s.status === 'error') actions = '<button class="btn primary" data-act="install">↻ Réessayer</button>';
       else if (s.status === 'available') actions = '<button class="btn primary" data-act="install">⬇ Télécharger</button>';
       else if (s.status === 'missing') actions = '<button class="btn primary" data-act="install">⬇ Installer</button>';
-      else if (s.status === 'external') actions = g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
+      else if (s.status === 'external') actions = g.browser && g.url ? browserPlay(g) : g.url ? `<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">⬇ Télécharger ↗</a>` : '<button class="btn primary" data-soon title="Lien de téléchargement bientôt disponible">⬇ Télécharger</button>';
       else if (s.status === 'steam') actions = '<button class="btn ghost" data-act="install">Relancer Steam</button>';
       else if (s.status === 'unavailable') actions = '<span class="btn ghost" aria-disabled="true">Bientôt dispo</span>';
       const busy = s.status === 'downloading' || s.status === 'extracting' || s.status === 'patching';
@@ -711,7 +713,7 @@ function renderLauncherGames() {
         <div class="game-in">
           <div class="cover">${esc(g.name.slice(0, 2).toUpperCase())}
             ${g.cover ? `<img src="${esc(g.cover)}" alt="" onerror="this.remove()">` : ''}
-            <div class="badges">${typeBadge(g)}<span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span></div>
+            <div class="badges">${typeBadge(g)}${g.browser && s.status === 'external' ? '<span class="badge st-installed">Prêt</span>' : `<span class="badge st-${s.status}">${INSTALL_LABEL[s.status] || s.status}</span>`}</div>
           </div>
           <div class="body">
             <div class="title">${esc(g.name)}</div>

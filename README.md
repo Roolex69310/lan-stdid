@@ -91,6 +91,7 @@ Les données (profils, trophées, gages…) sont dans `server/data/` du dossier 
 | `steamAppId` | pour Steam : le nombre dans l'URL du jeu sur le Store (`store.steampowered.com/app/730/…`) |
 | `url` | pour `externe` : lien de téléchargement affiché aux joueurs |
 | `patch` | (jeux LAN) lien d'un zip de correctif (traduction, réglages LAN…) collé par-dessus le dossier de l'exe en remplaçant les fichiers : automatiquement après l'install. `patchVersion` : à changer pour forcer une nouvelle copie |
+| `browser` | pour `externe` : `true` = jeu dans le navigateur (ex. Gartic Phone) → bouton « ▶ Jouer » qui ouvre `url`, badge « Navigateur » |
 | `localExe` | pour `externe` : chemin(s) possible(s) de l'exe une fois installé (`%LOCALAPPDATA%`, `*` acceptés). Trouvé → le launcher affiche « Jouer » au lieu de « Télécharger » |
 | `process` | nom(s) du programme du jeu (ex. `["GTA5_Enhanced.exe"]`) : fermé par le gage « Alt+F4 ». Pour les jeux LAN, l'exe est pris en compte automatiquement |
 | `cover` | (optionnel) image dans `server/games/covers/` ou URL ; automatique pour Steam |
