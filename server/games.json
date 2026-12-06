@@ -22,6 +22,12 @@
     "name": "Meccha Chameleon",
     "type": "lan",
     "version": "1.0",
+    "download": "https://drive.google.com/file/d/1D6XcCmS69u3pgqCU1aXyfSbJmAj6uwq5/view?usp=sharing",
+    "exe": "MECCHA CHAMELEON/PenguinHotel.exe",
+    "process": [
+      "PenguinHotel.exe",
+      "PenguinHotel-Win64-Shipping.exe"
+    ],
     "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/4704690/163e2a742e5fb8e1f5d1e3a890da98f04ab809d4/header.jpg",
     "description": "Cache-cache où l'on se peint le corps pour se fondre dans le décor."
   },
