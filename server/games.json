@@ -108,6 +108,8 @@
     "type": "lan",
     "version": "1.0",
     "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/477160/header.jpg",
+    "download": "https://drive.google.com/file/d/1hcTulma3VF2qw3333L2K4wS0WNgqFBk_/view?usp=sharing",
+    "exe": "HumanFallFlat/Human.exe",
     "process": [
       "Human.exe"
     ],
