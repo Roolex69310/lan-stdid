@@ -20,15 +20,17 @@
   {
     "id": "meccha-chameleon",
     "name": "Meccha Chameleon",
-    "type": "externe",
+    "type": "lan",
+    "version": "1.0",
     "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/4704690/163e2a742e5fb8e1f5d1e3a890da98f04ab809d4/header.jpg",
     "description": "Cache-cache où l'on se peint le corps pour se fondre dans le décor."
   },
   {
     "id": "lockdown-protocol",
     "name": "LOCKDOWN Protocol",
-    "type": "steam",
-    "steamAppId": 2780980,
+    "type": "lan",
+    "version": "1.0",
+    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/2780980/header.jpg",
     "process": [
       "LockdownProtocol.exe",
       "LockdownProtocol-Win64-Shipping.exe"
@@ -38,15 +40,17 @@
   {
     "id": "dale-dawson",
     "name": "Dale & Dawson Stationery Supplies",
-    "type": "externe",
+    "type": "lan",
+    "version": "1.0",
     "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2920570/header.jpg",
     "description": "Jeu de bluff au bureau : démasque les tire-au-flanc avant qu'ils coulent la boîte."
   },
   {
     "id": "repo",
     "name": "R.E.P.O.",
-    "type": "steam",
-    "steamAppId": 3241660,
+    "type": "lan",
+    "version": "1.0",
+    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/3241660/header.jpg",
     "process": [
       "REPO.exe"
     ],
@@ -62,8 +66,9 @@
   {
     "id": "in-silence",
     "name": "In Silence",
-    "type": "steam",
-    "steamAppId": 1361000,
+    "type": "lan",
+    "version": "1.0",
+    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/1361000/header.jpg",
     "process": [
       "In Silence.exe",
       "InSilence.exe"
@@ -73,8 +78,9 @@
   {
     "id": "human-fall-flat",
     "name": "Human: Fall Flat",
-    "type": "steam",
-    "steamAppId": 477160,
+    "type": "lan",
+    "version": "1.0",
+    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/477160/header.jpg",
     "process": [
       "Human.exe"
     ],
@@ -83,8 +89,9 @@
   {
     "id": "project-zomboid",
     "name": "Project Zomboid",
-    "type": "steam",
-    "steamAppId": 108600,
+    "type": "lan",
+    "version": "1.0",
+    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/108600/header.jpg",
     "process": [
       "ProjectZomboid64.exe",
       "ProjectZomboid32.exe"

@@ -75,7 +75,7 @@ class Installer extends EventEmitter {
       return this.setStatus(g.id, { status: 'installed', progress: 1, message: '' });
     }
     if (!g.available) {
-      return this.setStatus(g.id, { status: 'unavailable', message: "Pas encore disponible sur le serveur" });
+      return this.setStatus(g.id, { status: 'unavailable', message: 'Bientôt disponible' });
     }
     // Pas de nouvel essai automatique après une erreur, et les jeux optionnels attendent un clic
     if (!manual && (cur === 'error' || (!g.autoInstall && !local))) {
