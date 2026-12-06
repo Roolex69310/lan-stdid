@@ -27,7 +27,7 @@
     "name": "Meccha Chameleon",
     "type": "lan",
     "version": "1.0",
-    "download": "https://drive.google.com/file/d/1D6XcCmS69u3pgqCU1aXyfSbJmAj6uwq5/view?usp=sharing",
+    "download": "https://drive.google.com/file/d/1oI-CzakRM9Svnl1KhVlKVk5-Vh5gx-Oq/view?usp=sharing",
     "exe": "MECCHA CHAMELEON/PenguinHotel.exe",
     "process": [
       "PenguinHotel.exe",
@@ -41,6 +41,8 @@
     "name": "LOCKDOWN Protocol",
     "type": "lan",
     "version": "1.0",
+    "download": "https://drive.google.com/file/d/1_-cvhoDc92PsingG-YON93fLL4uabFz2/view?usp=sharing",
+    "exe": "LockdownProtocol/LockdownProtocol.exe",
     "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/2780980/header.jpg",
     "process": [
       "LockdownProtocol.exe",
@@ -53,6 +55,12 @@
     "name": "Dale & Dawson Stationery Supplies",
     "type": "lan",
     "version": "1.0",
+    "download": "https://drive.google.com/file/d/1jOWPHk8KE8Gzyh7HGRMkMk0LunD4ZqHo/view?usp=sharing",
+    "exe": "DaleDawsonStationerySupplies/DDSS.exe",
+    "process": [
+      "DDSS.exe",
+      "DDSS-Win64-Shipping.exe"
+    ],
     "cover": "https://shared.steamstatic.com/store_item_assets/steam/apps/2920570/header.jpg",
     "description": "Jeu de bluff au bureau : démasque les tire-au-flanc avant qu'ils coulent la boîte."
   },
