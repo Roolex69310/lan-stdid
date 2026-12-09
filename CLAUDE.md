@@ -14,6 +14,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   import-redis.js copie data/ locale vers Redis
   games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
   casino.js       casino (roulette, machine à sous, blackjack, roue) : tirages + routes /api/casino/*
+  happening.js    happenings (défi avant une game, annoncé sur tous les écrans) : routes /api/happening/*, /api/admin/happening*
   bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
@@ -23,9 +24,14 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                     son : web/sons/six-seven.mp3 s'il existe, sinon voix de synthèse + klaxon (Web Audio)
     casino.js/.css  onglet Casino (animations seulement, tout est tiré par server/casino.js)
     bonus.js/.css   équipes + dons (Classement), Killer (Trophées), thème nuit, Wrapped (overlay de fin de LAN)
+    happening-fx.js + happening.css   annonce plein écran d'un happening + sons + lecteur ASMR (partagés site / launcher)
+    happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
+    happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
+    sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
                   casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
                   bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
+                  happening-admin.js = happenings (lancer au hasard / au choix, perdant, roulette, couper l'ASMR, liste)
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
@@ -63,6 +69,15 @@ Choix importants :
   (`/api/wrapped`, visible quand `db.wrappedOpen`). Le tout arrive dans `/api/state?profileId=` (champ `bonus`, + `boss`),
   le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, `seedGameTrophies()`,
   `auto: 'game:<id>'`) pour chaque jeu de games.json qui a un champ `process`.
+- **Happenings** (`server/happening.js`) : l'orga lance un défi (`db.happenings`, défauts `DEFAULT_HAPPENINGS` avec id fixe,
+  suivi `db.seededHappenings`) → `db.happening` ; après la game il désigne le perdant. `kind` : `message` (rien de plus),
+  `roulette` (le perdant mise TOUS ses points rouge/noir, `POST /api/happening/roulette`, partie ajoutée à `db.casino`,
+  l'orga peut tirer à sa place ; pas de nouveau happening tant qu'elle attend), `asmr` (`db.asmr` à part car il dure pendant
+  le happening suivant : `web/sons/asmr.mp3` en boucle chez le perdant jusqu'à `POST /api/admin/asmr/stop`, 2 h max).
+  Le serveur prépare les annonces (`announces`, clé unique, `revealAt` = +16 s pour que tous les clients, qui interrogent
+  toutes les 15 s, l'affichent en même temps ; `now` dans `/api/state` pour corriger l'écart d'horloge). Launcher récent
+  (`window.lan.features` contient `'happening'`, `launcher/src/happening.js`) : fenêtres par-dessus le jeu sur chaque écran
+  + ASMR en fenêtre cachée, le site n'affiche alors que la roulette ; navigateur / ancien launcher : tout dans le site.
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).
