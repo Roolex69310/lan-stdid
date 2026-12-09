@@ -14,6 +14,9 @@ async function call(channel, ...args) {
 // (le site détecte window.lan et active alors l'installation automatique des jeux)
 contextBridge.exposeInMainWorld('lan', {
   isLauncher: true,
+  // Ce que ce launcher sait faire lui-même (le site s'adapte aux anciens launchers) :
+  // 'happening' = annonces des happenings par-dessus le jeu + ASMR du perdant (src/happening.js)
+  features: ['happening'],
   connect: (url) => call('connect', url),
   changeServer: () => call('change-server'),
   settings: () => call('settings'),

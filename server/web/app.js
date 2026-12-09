@@ -534,6 +534,7 @@ async function loadAll() {
     forfeits: s.forfeits, inflictions: s.inflictions, happyHour: s.happyHour || null, adjustments: s.adjustments,
     boss: s.boss || null, // le 1er du classement : gages moins chers contre lui (bonus.js côté serveur)
     bonus: s.bonus || null, // équipes, dons, Killer, heure de nuit, Wrapped, jackpot (bonus.js / casino.js)
+    happening: s.happening || null, clockOffset: s.now ? s.now - Date.now() : 0, // happenings (happening.js) à l'heure du serveur
   });
 }
 

@@ -15,6 +15,7 @@ const flip = require('./src/flip');
 const mic = require('./src/mic');
 const fly = require('./src/fly');
 const bsod = require('./src/bsod');
+const happening = require('./src/happening');
 
 const POLL_MS = 15000;
 // Serveur en ligne (Vercel) essayé avant la recherche sur le réseau local : champ « lanServerUrl » de package.json
@@ -139,6 +140,15 @@ async function poll() {
   await checkNewForfeits(state).catch(() => {});
   await checkLevelUp(state).catch(() => {});
   await checkHappyHour(state).catch(() => {});
+  try { happening.check(state, serverUrl, bringToFront); } catch {} // happenings : annonce par-dessus le jeu, ASMR du perdant
+}
+
+// Perdant d'un happening « roulette » : le launcher passe devant pour qu'il choisisse rouge ou noir
+function bringToFront() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 }
 
 // Happy hour lancée par l'orga : annonce en pop-up (même en jeu), une fois par happy hour
@@ -377,7 +387,7 @@ function createWindow() {
   for (const ev of ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen']) win.on(ev, sendWinState);
   // Le titre de la fenêtre reste "LAN STDID" même quand le site change le sien
   win.on('page-title-updated', (e) => e.preventDefault());
-  win.on('closed', () => { fly.close(); bsod.close(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
+  win.on('closed', () => { fly.close(); bsod.close(); happening.close(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
   // Serveur injoignable pendant le chargement du site : retour à l'écran de connexion
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && url.startsWith('http')) showConnectPage({ error: 'Serveur de la LAN injoignable' });
@@ -424,6 +434,7 @@ app.whenReady().then(() => {
   });
   handle('change-server', () => {
     clearInterval(pollTimer);
+    happening.close();
     serverUrl = null;
     showConnectPage({ manual: '1' });
   });
@@ -473,6 +484,7 @@ app.on('before-quit', (e) => {
   ghost.stop();  // gage « Notif fantôme »
   fly.close();   // gage « La mouche »
   bsod.close();  // gage « Écran bleu »
+  happening.close(); // ASMR du perdant d'un happening
   playtime.stop();
   const effects = [keyboard, wallpaper, mouse, slowMouse, flip, mic];
   if (restoring || !effects.some((m) => m.active())) return;

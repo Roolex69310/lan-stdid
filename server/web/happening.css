@@ -1,0 +1,118 @@
+/* =========================================================
+   Happenings : annonce plein écran (happening-fx.js), roulette du perdant (happening.js)
+   Utilisé par le site ET par la fenêtre du launcher (happening.html) : les variables ont une valeur de repli.
+   ========================================================= */
+.hp-overlay { --hp-a: var(--pink, #ff4fd8); --hp-b: var(--violet, #b98cff); --hp-c: var(--gold, #ffc83d);
+  --hp-font: var(--display, "Chakra Petch", Bahnschrift, "Arial Narrow", system-ui, sans-serif);
+  position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  color: #fff; font-family: var(--hp-font); text-align: center; user-select: none;
+  background: radial-gradient(ellipse 75% 65% at 50% 50%, rgba(11, 6, 20, .88), rgba(11, 6, 20, .55) 70%, rgba(11, 6, 20, .25));
+  animation: hp-in .35s ease-out both; }
+.hp-overlay.hp-loser { --hp-a: #ff3d6e; --hp-b: #ff8a3d; --hp-c: #ffd0dc; }
+.hp-overlay.hp-win { --hp-a: var(--lime, #b6ff3b); --hp-b: #3dffa8; --hp-c: var(--gold, #ffc83d); }
+.hp-overlay.hp-lose { --hp-a: #ff3d6e; --hp-b: var(--pink, #ff4fd8); --hp-c: #ffd0dc; }
+.hp-overlay.hp-out { animation: hp-out .45s ease-in forwards; }
+
+/* Éclair blanc à l'arrivée + rayons qui tournent derrière le texte */
+.hp-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: hp-flash .7s .85s ease-out both; pointer-events: none; }
+.hp-rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; pointer-events: none; opacity: .22;
+  background: repeating-conic-gradient(from 0deg, var(--hp-a) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0, transparent 45%); mask: radial-gradient(circle, #000 0, transparent 45%);
+  animation: hp-spin 24s linear infinite, hp-fade 1s .8s both; }
+
+/* Bandes « ruban de chantier » en haut et en bas */
+.hp-tape { position: absolute; left: -5vw; right: -5vw; height: clamp(34px, 4.6vw, 62px); display: flex; align-items: center; overflow: hidden;
+  background: repeating-linear-gradient(-45deg, var(--hp-c) 0 22px, #120826 22px 44px); box-shadow: 0 0 30px var(--hp-a); }
+.hp-tape span { flex: none; white-space: nowrap; padding: 2px 14px; font: 700 clamp(16px, 2.2vw, 30px) var(--hp-font); letter-spacing: .3em;
+  color: #fff; background: #120826; text-shadow: 0 0 10px var(--hp-a); animation: hp-tape 16s linear infinite; }
+.hp-top { top: 7vh; transform: rotate(-3deg); animation: hp-tape-in .6s .2s cubic-bezier(.2, 1.4, .4, 1) both; }
+.hp-bottom { bottom: 7vh; transform: rotate(2deg); animation: hp-tape-in2 .6s .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.hp-bottom span { animation-direction: reverse; }
+
+.hp-stage { position: relative; max-width: min(92vw, 1500px); padding: 0 3vw; }
+.hp-kicker { font: 700 clamp(16px, 2vw, 30px) var(--hp-font); letter-spacing: .5em; text-transform: uppercase; color: var(--hp-c);
+  text-shadow: 0 0 18px var(--hp-a), 0 2px 0 #000; animation: hp-track .9s .1s ease-out both; }
+.hp-icon { font-size: clamp(56px, 8vw, 130px); line-height: 1.1; margin: 1vh 0; filter: drop-shadow(0 0 26px var(--hp-a));
+  animation: hp-pop .6s .35s cubic-bezier(.2, 1.8, .4, 1) both, hp-bob 2.4s 1.2s ease-in-out infinite; }
+.hp-title { font: 700 clamp(18px, 2.4vw, 38px)/1.2 var(--hp-font); text-transform: uppercase; letter-spacing: .08em; color: var(--hp-b);
+  text-shadow: 0 0 14px rgba(0, 0, 0, .8), 0 2px 0 #000; animation: hp-up .5s .6s ease-out both; }
+.hp-text { margin-top: 1.2vh; font: 700 clamp(40px, 7vw, 132px)/1.02 var(--hp-font); text-transform: uppercase; overflow-wrap: anywhere;
+  text-shadow: 0 0 30px var(--hp-a), 0 0 70px var(--hp-a), 0 5px 0 #000, 0 0 2px #000;
+  animation: hp-slam .6s .85s cubic-bezier(.2, 1.6, .4, 1) both, hp-shake .5s 1.4s both, hp-glitch 4.5s 2s steps(1) infinite; }
+.hp-long .hp-text { font-size: clamp(30px, 4.8vw, 92px); }
+.hp-sub { display: inline-block; margin-top: 2.4vh; padding: 8px 22px; font: 700 clamp(15px, 1.7vw, 28px) var(--hp-font); letter-spacing: .12em;
+  text-transform: uppercase; color: #120826; background: var(--hp-c); box-shadow: 0 0 24px var(--hp-a);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); animation: hp-up .5s 1.5s ease-out both; }
+
+/* Perdant : son nom en énorme, le défi en dessous */
+.hp-loser .hp-title { font-size: clamp(48px, 8.5vw, 160px); line-height: 1; color: #fff; letter-spacing: .02em; overflow-wrap: anywhere;
+  text-shadow: 0 0 30px var(--hp-a), 0 0 70px var(--hp-a), 0 5px 0 #000;
+  animation: hp-slam .6s .85s cubic-bezier(.2, 1.6, .4, 1) both, hp-shake .5s 1.4s both; }
+.hp-loser .hp-text { font-size: clamp(20px, 2.8vw, 46px); line-height: 1.15; color: var(--hp-c); text-shadow: 0 0 16px var(--hp-a), 0 3px 0 #000;
+  animation: hp-up .5s 1.3s ease-out both; }
+.hp-self .hp-title { animation: hp-slam .6s .85s cubic-bezier(.2, 1.6, .4, 1) both, hp-shake .5s 1.4s both, hp-pulse 1s 2s ease-in-out infinite; }
+
+/* Barre de temps restant */
+.hp-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .08); }
+.hp-timer i { display: block; height: 100%; background: linear-gradient(90deg, var(--hp-b), var(--hp-a)); box-shadow: 0 0 12px var(--hp-a);
+  transform-origin: left; animation: hp-timer linear both; }
+
+@keyframes hp-in { from { opacity: 0; } }
+@keyframes hp-out { to { opacity: 0; transform: scale(1.06); filter: blur(6px); } }
+@keyframes hp-flash { 0% { opacity: .75; } 100% { opacity: 0; } }
+@keyframes hp-spin { to { transform: rotate(360deg); } }
+@keyframes hp-fade { from { opacity: 0; } }
+@keyframes hp-tape { to { transform: translateX(-50%); } }
+@keyframes hp-tape-in { from { transform: rotate(-3deg) translateX(-110%); } }
+@keyframes hp-tape-in2 { from { transform: rotate(2deg) translateX(110%); } }
+@keyframes hp-track { from { letter-spacing: 1.4em; opacity: 0; } }
+@keyframes hp-pop { from { transform: scale(0) rotate(-30deg); opacity: 0; } }
+@keyframes hp-bob { 50% { transform: translateY(-8px) rotate(-6deg); } }
+@keyframes hp-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes hp-slam { 0% { transform: scale(3.2) rotate(-5deg); opacity: 0; filter: blur(12px); } 100% { transform: none; opacity: 1; filter: none; } }
+@keyframes hp-shake { 20% { transform: translate(-14px, 4px) rotate(-1deg); } 40% { transform: translate(12px, -4px) rotate(1deg); } 60% { transform: translate(-7px, 2px); } 80% { transform: translate(4px, 0); } }
+@keyframes hp-glitch { 0%, 90%, 100% { transform: none; } 92% { transform: translate(-4px, 1px) skewX(-6deg); color: #ffe3f8; } 95% { transform: translate(4px, -1px) skewX(4deg); } }
+@keyframes hp-pulse { 50% { transform: scale(1.06); } }
+@keyframes hp-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Fenêtre du launcher (happening.html) : transparente, rien d'autre que l'annonce */
+body.hp-window { margin: 0; height: 100vh; overflow: hidden; background: transparent; }
+body.hp-window .hp-overlay { cursor: default; }
+
+/* ---------- Roulette du perdant (site) ---------- */
+.hp-roulette { z-index: 2147482000; }
+.hp-roulette .hud-panel { width: min(560px, 94vw); text-align: center; }
+.hp-roulette h1 { margin: 6px 0 4px; font-size: clamp(26px, 5vw, 38px); color: #fff; text-shadow: 0 0 18px #ff3d6e; }
+.hp-roulette .hp-bet { margin: 0 0 14px; color: var(--muted, #a99bc4); }
+.hp-roulette .hp-bet b { color: var(--gold, #ffc83d); font-family: var(--display); font-size: 1.25em; }
+.hp-strip { position: relative; height: 74px; margin: 0 auto 16px; overflow: hidden; border: 1px solid var(--line, #2a2140); background: #0b0614;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.hp-reel { position: absolute; left: 50%; top: 7px; display: flex; gap: 6px; will-change: transform; }
+.hp-cell { flex: none; width: 54px; height: 60px; display: grid; place-items: center; font: 700 24px var(--display); color: #fff;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.hp-cell.red { background: #e8295c; } .hp-cell.black { background: #24163f; } .hp-cell.green { background: #26c26b; }
+.hp-cell.hit { box-shadow: inset 0 0 0 3px #fff; animation: hp-pulse .6s ease-in-out 3; }
+.hp-needle { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--gold, #ffc83d);
+  box-shadow: 0 0 12px var(--gold, #ffc83d); z-index: 1; }
+.hp-colors { display: flex; gap: 12px; justify-content: center; }
+.hp-colors .btn { flex: 1; max-width: 220px; font-size: 20px; padding: 16px 10px; color: #fff; }
+.hp-colors [data-color="red"] { background: linear-gradient(120deg, #e8295c, #ff4f7e); box-shadow: 0 0 24px rgba(232, 41, 92, .5); }
+.hp-colors [data-color="black"] { background: linear-gradient(120deg, #1b0f30, #3a2470); border: 1px solid var(--violet, #b98cff); box-shadow: 0 0 24px rgba(185, 140, 255, .35); }
+.hp-colors .btn:disabled { opacity: .4; }
+.hp-result { min-height: 1.6em; margin-top: 14px; font: 700 20px var(--display); text-transform: uppercase; letter-spacing: .06em; }
+.hp-result.win { color: var(--lime, #b6ff3b); text-shadow: 0 0 14px var(--lime, #b6ff3b); }
+.hp-result.lose { color: #ff3d6e; text-shadow: 0 0 14px #ff3d6e; }
+
+/* ASMR bloqué par le navigateur : bouton pour le lancer */
+.hp-asmr-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147481000; display: flex; gap: 12px; align-items: center;
+  padding: 10px 16px; background: rgba(19, 10, 34, .95); border: 1px solid var(--pink, #ff4fd8); box-shadow: 0 0 24px rgba(255, 79, 216, .4);
+  font-family: var(--display); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-overlay, .hp-overlay *, .hp-cell.hit { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+  .hp-rays { display: none; }
+}
+@media (max-width: 640px) {
+  .hp-top { top: 3vh; } .hp-bottom { bottom: 3vh; }
+  .hp-colors .btn { font-size: 16px; }
+}
