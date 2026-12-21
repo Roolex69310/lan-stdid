@@ -75,6 +75,35 @@
 @keyframes hp-pulse { 50% { transform: scale(1.06); } }
 @keyframes hp-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
+/* Programme du week-end (theme 'program') : arrivée en fondu, jours en colonnes qui apparaissent en cascade */
+.hp-overlay.hp-program { --hp-a: var(--violet, #b98cff); --hp-b: var(--pink, #ff4fd8); --hp-c: var(--gold, #ffc83d);
+  background: rgba(11, 6, 20, .9); animation: hp-pg-in 1.4s ease-out both; }
+.hp-overlay.hp-program.hp-out { animation: hp-pg-out .9s ease-in forwards; }
+.hp-pg-glow { position: absolute; inset: -20%; pointer-events: none; opacity: .5;
+  background: radial-gradient(ellipse 40% 35% at 30% 30%, rgba(185, 140, 255, .35), transparent 70%),
+              radial-gradient(ellipse 40% 35% at 72% 70%, rgba(255, 79, 216, .28), transparent 70%);
+  animation: hp-fade 2s ease-out both, hp-pg-drift 14s ease-in-out infinite alternate; }
+.hp-pg { width: min(94vw, 1500px); max-width: none; }
+.hp-pg .hp-kicker { letter-spacing: .4em; animation: hp-pg-rise 1.1s .3s ease-out both; }
+.hp-pg .hp-title { margin-top: .6vh; font-size: clamp(30px, 4.4vw, 76px); color: #fff; letter-spacing: .06em;
+  text-shadow: 0 0 24px var(--hp-a), 0 0 60px var(--hp-b), 0 4px 0 #000; animation: hp-pg-rise 1.2s .5s ease-out both; }
+.hp-pg-days { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 26px); margin-top: 3.5vh; text-align: left; }
+.hp-pg-day { padding: clamp(12px, 1.6vw, 24px); background: linear-gradient(160deg, rgba(42, 24, 74, .92), rgba(19, 10, 34, .92));
+  border: 1px solid rgba(185, 140, 255, .45); box-shadow: 0 0 30px rgba(185, 140, 255, .18), inset 0 0 40px rgba(255, 79, 216, .06);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  animation: hp-pg-rise 1.1s calc(.9s + var(--i) * .25s) ease-out both; }
+.hp-pg-day h2 { margin: 0 0 clamp(8px, 1.2vh, 16px); font: 700 clamp(17px, 1.9vw, 32px) var(--hp-font); text-transform: uppercase; letter-spacing: .1em;
+  color: var(--hp-c); text-shadow: 0 0 14px rgba(255, 200, 61, .5); border-bottom: 1px solid rgba(255, 200, 61, .3); padding-bottom: 6px; }
+.hp-pg-day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(4px, .8vh, 10px); }
+.hp-pg-day li { display: flex; gap: .8em; align-items: baseline; font: 600 clamp(14px, 1.35vw, 24px)/1.25 var(--hp-font);
+  animation: hp-pg-rise .8s calc(1.2s + var(--i) * .25s + var(--j) * .07s) ease-out both; }
+.hp-pg-day li b { flex: none; min-width: 3.6em; color: var(--hp-b); text-shadow: 0 0 10px var(--hp-b); }
+.hp-pg-day li span { color: #f1eaff; overflow-wrap: anywhere; }
+@keyframes hp-pg-in { from { opacity: 0; } }
+@keyframes hp-pg-out { to { opacity: 0; } }
+@keyframes hp-pg-rise { from { opacity: 0; transform: translateY(18px); filter: blur(4px); } }
+@keyframes hp-pg-drift { to { transform: translate(4%, -3%) scale(1.08); } }
+
 /* Fenêtre du launcher (happening.html) : transparente, rien d'autre que l'annonce */
 body.hp-window { margin: 0; height: 100vh; overflow: hidden; background: transparent; }
 body.hp-window .hp-overlay { cursor: default; }
@@ -111,6 +140,10 @@ body.hp-window .hp-overlay { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .hp-overlay, .hp-overlay *, .hp-cell.hit { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
   .hp-rays { display: none; }
+}
+@media (max-width: 900px) {
+  .hp-overlay.hp-program { place-items: start center; overflow-y: auto; padding: 4vh 0; }
+  .hp-pg-days { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .hp-top { top: 3vh; } .hp-bottom { bottom: 3vh; }
