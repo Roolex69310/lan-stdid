@@ -1,4 +1,4 @@
-// Fenêtre cachée du launcher (soundbank.html) : gage « Boîte à sons ».
+// Fenêtre cachée du launcher (soundbank.html) : gage « Boîte à memes ».
 // Sons de sons/banque/ (liste donnée par GET /api/sound-bank) enchaînés sans pause, dans un ordre tiré au hasard
 // à chaque gage : on mélange toute la banque, on la joue, puis on la remélange (jamais deux fois le même d'affilée).
 // Deux gages de suite donnent donc deux séquences différentes. Tout s'arrête au bout de ?s= secondes.

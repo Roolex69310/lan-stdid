@@ -183,7 +183,7 @@ tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en 
   (30 min de jeu entre 3 h et 6 h), Bourreau (5 gages infligés), Souffre-douleur (5 reçus), Client fidèle (3 tickets).
   Décernés tout seuls ; si l'orga en retire un, il n'est pas redonné.
 - **Gages via le launcher** : 🖼️ Fond d'écran piégé (image choisie par l'acheteur, 1 h), 📢 Message en pleine face,
-  🔔 Notif fantôme (15 min de fausses notifications sonores), 🔊 Boîte à sons (45 s de bruitages au hasard, pris dans
+  🔔 Notif fantôme (15 min de fausses notifications sonores), 🔊 Boîte à memes (45 s de memes au hasard, pris dans
   `server/web/sons/banque/` : déposer un fichier suffit, pas besoin de nouveau launcher).
   🪰 La mouche (une mouche marche et fait de petits vols partout sur l'écran 5 min, les clics passent au travers), 🔀 Clic gauche ↔ droit
   (boutons de la souris inversés 2 min ; sans effet dans les jeux qui lisent la souris en « raw input », beaucoup de FPS),

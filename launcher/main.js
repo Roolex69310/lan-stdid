@@ -484,7 +484,7 @@ let restoring = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
   ghost.stop();  // gage « Notif fantôme »
-  soundbank.stop(); // gage « Boîte à sons »
+  soundbank.stop(); // gage « Boîte à memes »
   fly.close();   // gage « La mouche »
   bsod.close();  // gage « Écran bleu »
   happening.close(); // ASMR du perdant d'un happening

@@ -1,4 +1,4 @@
-// Gage « Boîte à sons » : pendant 45 secondes, des sons pris au hasard dans la banque du serveur
+// Gage « Boîte à memes » : pendant 45 secondes, des sons pris au hasard dans la banque du serveur
 // (server/web/sons/banque/) s'enchaînent dans le casque du joueur. Fenêtre cachée qui charge soundbank.html
 // depuis le serveur : on ajoute ou retire des sons sans mettre à jour le launcher (mp3, wav, ogg…).
 const { BrowserWindow } = require('electron');
