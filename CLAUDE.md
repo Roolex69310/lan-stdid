@@ -15,6 +15,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   games.json      liste des jeux (relue à chaque requête, pas de redémarrage)
   casino.js       casino (roulette, machine à sous, blackjack, roue) : tirages + routes /api/casino/*
   happening.js    happenings (défi avant une game, annoncé sur tous les écrans) : routes /api/happening/*, /api/admin/happening*
+  program.js      programme du week-end (texte `db.programText`, affichage `db.programShow`) : routes /api/admin/program*,
+                  annonce theme 'program' ajoutée aux annonces des happenings (`withProgram()` dans server.js)
   bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
@@ -31,6 +33,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
                   casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
                   bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
+                  program-admin.js = programme du week-end (modifier, aperçu, « Afficher sur tous les écrans » + durée)
                   happening-admin.js = happenings (lancer au hasard / au choix, perdant, roulette, couper l'ASMR, liste)
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
@@ -78,6 +81,9 @@ Choix importants :
   toutes les 15 s, l'affichent en même temps ; `now` dans `/api/state` pour corriger l'écart d'horloge). Launcher récent
   (`window.lan.features` contient `'happening'`, `launcher/src/happening.js`) : fenêtres par-dessus le jeu sur chaque écran
   + ASMR en fenêtre cachée, le site n'affiche alors que la roulette ; navigateur / ancien launcher : tout dans le site.
+- **Programme du week-end** (`server/program.js`) : l'orga l'écrit dans l'admin (ligne sans heure = un jour, « 14h00 Truc » =
+  un créneau, `parse()`) et l'affiche 8-30 s sur tous les écrans. Passe par `happening.announces` (theme `program`, champ
+  `days`) : site et launcher existant l'affichent sans mise à jour du .exe ; rendu en fondu dans `happening-fx.js` / `happening.css`.
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).

@@ -4,7 +4,8 @@
 // happening.html (annonce par-dessus le jeu) et asmr.html (son du perdant, fenêtre cachée) :
 // le look et les sons changent sans mettre à jour le .exe.
 // Les annonces sont préparées par le serveur (server/happening.js) : { key, theme, kicker, icon, title, text,
-// sub, selfTitle, selfSub, target, duration }. theme : go (lancement), loser (perdant), win / lose (roulette).
+// sub, selfTitle, selfSub, target, duration }. theme : go (lancement), loser (perdant), win / lose (roulette),
+// program (programme du week-end, server/program.js : champ days = [{ title, items: [{ time, text }] }]).
 // =========================================================
 window.HappeningFX = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,6 +67,11 @@ window.HappeningFX = (() => {
       [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.22, { type: 'square', gain: 0.045, at: i * 0.09 }));
       [784, 1047, 1319].forEach((f) => tone(f, 0.8, { type: 'triangle', gain: 0.04, at: 0.6 }));
     },
+    // Programme du week-end : petit carillon doux (arrivée en fondu, pas d'alarme)
+    program() {
+      [659, 784, 988, 1319].forEach((f, i) => tone(f, 1.1, { type: 'triangle', gain: 0.045, at: i * 0.16 }));
+      tone(1976, 1.4, { type: 'sine', gain: 0.02, at: 0.7 });
+    },
     lose() {
       boom(0, 0.35);
       tone(330, 0.3, { type: 'sawtooth', gain: 0.06, at: 0.1, to: 200, lp: 1500 });
@@ -81,6 +87,23 @@ window.HappeningFX = (() => {
     el.play().then(() => { done = true; }).catch(fallback);
   }
 
+  // ---------- Programme du week-end (theme 'program', server/program.js) : fondu, jours en colonnes ----------
+  function programHtml(a) {
+    const days = Array.isArray(a.days) ? a.days : [];
+    return `
+      <div class="hp-pg-glow"></div>
+      <div class="hp-stage hp-pg">
+        <div class="hp-kicker">${esc(a.kicker || 'Programme')}</div>
+        <div class="hp-title">${esc(a.icon || '📅')} ${esc(a.title || '')}</div>
+        <div class="hp-pg-days" style="--n:${Math.max(1, Math.min(days.length, 3))}">
+          ${days.map((d, i) => `<section class="hp-pg-day" style="--i:${i}">
+            ${d.title ? `<h2>${esc(d.title)}</h2>` : ''}
+            <ul>${(d.items || []).map((it, j) => `<li style="--j:${j}"><b>${esc(it.time)}</b><span>${esc(it.text)}</span></li>`).join('')}</ul>
+          </section>`).join('')}
+        </div>
+      </div>`;
+  }
+
   // ---------- Annonce plein écran ----------
   const TAPE = { go: 'HAPPENING', loser: 'PERDANT', win: 'DOUBLÉ', lose: 'RUINÉ' };
   // a : annonce du serveur ; me : profil du joueur (« C'est toi ! ») ; opts.sound / opts.clickable
@@ -92,10 +115,11 @@ window.HappeningFX = (() => {
     const tape = `<span>${`${TAPE[a.theme] || 'HAPPENING'} ⚡ `.repeat(14)}</span>`;
     const el = document.createElement('div');
     el.className = `hp-overlay hp-${a.theme || 'go'}${self ? ' hp-self' : ''}`;
+    const program = a.theme === 'program';
     const main = a.theme === 'loser' ? title : a.text; // le plus gros texte : le défi, ou le nom du perdant
     el.classList.toggle('hp-long', String(main || '').length > 55);
     el.setAttribute('role', 'alert');
-    el.innerHTML = `
+    el.innerHTML = program ? `${programHtml(a)}<div class="hp-timer"><i style="animation-duration:${duration}ms"></i></div>` : `
       <div class="hp-flash"></div><div class="hp-rays"></div>
       <div class="hp-tape hp-top">${tape}</div><div class="hp-tape hp-bottom">${tape}</div>
       <div class="hp-stage">
@@ -108,13 +132,13 @@ window.HappeningFX = (() => {
       <div class="hp-timer"><i style="animation-duration:${duration}ms"></i></div>`;
     document.body.append(el);
     if (withSound) sound(a.theme);
-    if (onBurst) setTimeout(onBurst, REDUCED ? 0 : 900);
+    if (onBurst && !program) setTimeout(onBurst, REDUCED ? 0 : 900); // le programme arrive en douceur : pas de confettis
     return new Promise((resolve) => {
       let timer = 0;
       const close = () => {
         clearTimeout(timer);
         el.classList.add('hp-out');
-        setTimeout(() => { el.remove(); resolve(); }, REDUCED ? 0 : 450);
+        setTimeout(() => { el.remove(); resolve(); }, REDUCED ? 0 : program ? 900 : 450);
       };
       if (clickable) el.addEventListener('click', close, { once: true });
       timer = setTimeout(close, duration);

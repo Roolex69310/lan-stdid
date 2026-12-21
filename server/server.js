@@ -14,6 +14,7 @@ const storage = require('./storage');
 const casinoNet = casinoModule.netFor;
 const bonusModule = require('./bonus');
 const happeningModule = require('./happening');
+const programModule = require('./program');
 
 const ROOT = __dirname;
 const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
@@ -436,7 +437,8 @@ app.get('/api/state', (req, res) => {
     boss: { id: bonusModule.bossId(profiles), discount: bonusModule.BOSS.discount },
     bonus: bonusApi ? { ...bonusApi.stateFor(profileId), casino: casinoApi.lite(profileId) } : null,
     // Happenings (happening.js) : annonces à afficher à l'heure du serveur (now = son horloge, pour se caler dessus)
-    happening: happeningApi ? happeningApi.stateFor() : null, now: Date.now(),
+    // + le programme du week-end (program.js), affiché par le même canal
+    happening: happeningApi ? withProgram(happeningApi.stateFor()) : null, now: Date.now(),
   });
 });
 
@@ -790,6 +792,9 @@ const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, Http
   adminOk: isAdmin });
 // ---------- Happenings (défi avant une game, annoncé sur tous les écrans) : voir happening.js ----------
 const happeningApi = happeningModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies });
+// ---------- Programme du week-end (affiché quelques secondes sur tous les écrans) : voir program.js ----------
+const programApi = programModule(app, { db, saveDb, HttpError, newId, requireAdmin, lanName: config.lanName });
+const withProgram = (hp) => ({ ...hp, announces: [...(hp.announces || []), ...programApi.announces()] });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
