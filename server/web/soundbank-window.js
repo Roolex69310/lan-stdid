@@ -1,16 +1,27 @@
 // Fenêtre cachée du launcher (soundbank.html) : gage « Boîte à sons ».
-// Sons pris au hasard dans sons/banque/ (liste donnée par GET /api/sound-bank), à la suite, avec une petite
-// pause aléatoire entre deux, jamais deux fois le même d'affilée. Tout s'arrête au bout de ?s= secondes.
+// Sons de sons/banque/ (liste donnée par GET /api/sound-bank) enchaînés sans pause, dans un ordre tiré au hasard
+// à chaque gage : on mélange toute la banque, on la joue, puis on la remélange (jamais deux fois le même d'affilée).
+// Deux gages de suite donnent donc deux séquences différentes. Tout s'arrête au bout de ?s= secondes.
 (async () => {
   const q = new URLSearchParams(location.search);
   const end = Date.now() + Math.min(120, Math.max(5, Number(q.get('s')) || 45)) * 1000;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let list = [];
   try { list = (await (await fetch('/api/sound-bank')).json()).sounds || []; } catch {}
   if (!list.length) return; // banque vide : rien à jouer
   const sounds = list.map((src) => { const a = new Audio(src); a.preload = 'auto'; return a; });
-  let last = -1;
   let current = null;
+  // Paquet mélangé (Fisher-Yates) : chaque son passe une fois avant qu'on remélange
+  let bag = [];
+  let last = -1;
+  const next = () => {
+    if (!bag.length) {
+      bag = sounds.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      if (bag.length > 1 && bag[0] === last) bag.push(bag.shift()); // pas le même son à la jonction de deux paquets
+    }
+    last = bag.shift();
+    return sounds[last];
+  };
   setTimeout(() => { if (current) current.pause(); }, Math.max(0, end - Date.now())); // coupe le son en cours à la fin
 
   // Joue un son jusqu'au bout (ou jusqu'à la fin du gage) ; résout aussi si le fichier est illisible
@@ -23,14 +34,9 @@
     a.play().catch(done);
   });
 
-  await wait(300 + Math.random() * 1200);
-  while (Date.now() < end) {
-    let i = Math.floor(Math.random() * sounds.length);
-    if (sounds.length > 1 && i === last) i = (i + 1 + Math.floor(Math.random() * (sounds.length - 1))) % sounds.length;
-    last = i;
-    current = sounds[i];
+  while (Date.now() < end) { // sans pause : le son suivant part dès que le précédent se termine
+    current = next();
     await play(current);
-    if (Date.now() < end) await wait(400 + Math.random() * 2600);
   }
   if (current) current.pause();
 })();

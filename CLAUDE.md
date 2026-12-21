@@ -150,7 +150,7 @@ Choix importants :
   `fake-bsod` (`src/bsod.js` + `renderer/bsod.*`) : faux écran bleu sur tous les écrans pendant 8 s (fenêtres non cliquables, ne volent pas le focus).
   `slow-mouse` (`src/slowmouse.js`, SPI_SETMOUSESPEED vitesse ÷ 4 pendant 2 min, même principe que swap-mouse).
   `sound-bank` (« Boîte à sons ») : `src/soundbank.js` ouvre une fenêtre cachée sur `web/soundbank.html` (chargée depuis le
-  serveur) qui enchaîne au hasard les sons de `server/web/sons/banque/` pendant 45 s (liste : `GET /api/sound-bank`, incluse
+  serveur) qui enchaîne sans pause, dans un ordre mélangé à chaque gage, les sons de `server/web/sons/banque/` pendant 45 s (liste : `GET /api/sound-bank`, incluse
   dans la fonction Vercel par `includeFiles`) → ajouter un son = déposer le fichier, sans nouveau .exe.
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
