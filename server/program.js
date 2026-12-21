@@ -14,18 +14,21 @@ const PROGRAM = {
   defaultDuration: 15,
 };
 const DEFAULT_TEXT = `Vendredi 8 janvier
-18h00 Arrivée + installation des PC
-20h00 Apéro + pizzas
-21h30 Premier tournoi
+18h00 Installation
+20h00 Début de l'aventure Minecraft moddée
 Samedi 9 janvier
-11h00 Réveil (ou pas) + brunch
-14h00 Tournoi de l'après-midi
-20h00 Repas
-22h00 Soirée casino
+10h00 LOCKDOWN Protocol
+12h00 Dale & Dawson
+14h00 Minecraft
+20h00 Soirée Roblox Horror
+22h00 In Silence
+00h00 Surprise du chef
 Dimanche 10 janvier
-11h00 Brunch
-14h00 Finale + remise des trophées
-17h00 Rangement`;
+10h00 R.E.P.O.
+12h00 Human: Fall Flat
+14h00 Minecraft
+18h00 Gartic Phone
+20h00 Fin de la LAN`;
 
 // « 18h00 Arrivée », « 18:00 - Arrivée », « 9h Brunch » → créneau ; toute autre ligne → nouveau jour
 const SLOT = /^(\d{1,2}\s*(?:[h:]\s*\d{0,2})?)\s*[-–—·:]?\s+(.+)$/i;
