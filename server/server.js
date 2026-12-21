@@ -103,7 +103,8 @@ if (rewardsChanged) saveDb();
 // action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
 //          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
 //          'fly' = une mouche sur l'écran 5 min, 'swap-mouse' = boutons de souris inversés 2 min,
-//          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min, 'slow-mouse' = souris lente 2 min).
+//          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min, 'slow-mouse' = souris lente 2 min,
+//          'sound-bank' = sons au hasard de web/sons/banque/ pendant 45 s).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -130,6 +131,7 @@ const DEFAULT_FORFEITS = [
   { icon: '🐢', name: 'Souris au ralenti', description: 'Ta souris rame pendant 2 minutes : le curseur avance 4 fois moins vite. Bon courage pour viser.', cost: 40, action: 'slow-mouse' },
   { icon: '🔀', name: 'Clic gauche ↔ droit', description: 'Les boutons de ta souris sont inversés pendant 2 minutes. Viser, tirer… tout est à l\'envers.', cost: 45, action: 'swap-mouse' },
   { icon: '🙃', name: "Écran à l'envers", description: "Ton écran se retourne à 180° pendant 30 secondes. Accroche-toi.", cost: 70, action: 'flip-screen' },
+  { icon: '🔊', name: 'Boîte à sons', description: "Pendant 45 secondes, des bruitages pris au hasard s'enchaînent dans ton casque. Bon courage pour rester concentré.", cost: 35, action: 'sound-bank' },
   { icon: '🎙️', name: 'Micro coupé', description: 'Ton micro est coupé pendant 2 minutes. Tu peux parler, personne ne t\'entend.', cost: 40, action: 'mute-mic' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
@@ -417,6 +419,13 @@ if (storage.REMOTE) {
 }
 app.use('/admin', express.static(path.join(ROOT, 'public')));
 app.use('/', express.static(path.join(ROOT, 'web')));
+// Gage « Boîte à sons » : sons de web/sons/banque/, joués au hasard par le launcher de la victime (web/soundbank.html)
+const SOUND_BANK_DIR = path.join(ROOT, 'web', 'sons', 'banque');
+app.get('/api/sound-bank', (req, res) => {
+  let files = [];
+  try { files = fs.readdirSync(SOUND_BANK_DIR).filter((f) => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f)).sort(); } catch {}
+  res.json({ sounds: files.map((f) => 'sons/banque/' + encodeURIComponent(f)) });
+});
 
 // En ligne : base rechargée / verrouillée / enregistrée autour de chaque requête (voir storage.js)
 app.use('/api', storage.middleware());
