@@ -131,15 +131,24 @@ const DEFAULT_FORFEITS = [
   { icon: '🐢', name: 'Souris au ralenti', description: 'Ta souris rame pendant 2 minutes : le curseur avance 4 fois moins vite. Bon courage pour viser.', cost: 40, action: 'slow-mouse' },
   { icon: '🔀', name: 'Clic gauche ↔ droit', description: 'Les boutons de ta souris sont inversés pendant 2 minutes. Viser, tirer… tout est à l\'envers.', cost: 45, action: 'swap-mouse' },
   { icon: '🙃', name: "Écran à l'envers", description: "Ton écran se retourne à 180° pendant 30 secondes. Accroche-toi.", cost: 70, action: 'flip-screen' },
-  { icon: '🔊', name: 'Boîte à sons', description: "Pendant 45 secondes, des bruitages pris au hasard s'enchaînent dans ton casque. Bon courage pour rester concentré.", cost: 35, action: 'sound-bank' },
+  { icon: '🔊', name: 'Boîte à memes', description: "Pendant 45 secondes, des memes pris au hasard s'enchaînent dans ton casque. Bon courage pour rester concentré.", cost: 35, action: 'sound-bank',
+    renamedFrom: ['Boîte à sons'], previous: ["Pendant 45 secondes, des bruitages pris au hasard s'enchaînent dans ton casque. Bon courage pour rester concentré."] },
   { icon: '🎙️', name: 'Micro coupé', description: 'Ton micro est coupé pendant 2 minutes. Tu peux parler, personne ne t\'entend.', cost: 40, action: 'mute-mic' },
 ];
 // previous : anciennes descriptions d'un gage par défaut, remplacées au démarrage si l'orga ne les a pas modifiées
+// renamedFrom : anciens noms d'un gage par défaut : renommé dans les bases existantes au lieu d'être ajouté en double
 // Bases créées avant cette liste : les 4 premiers gages y avaient déjà été ajoutés
 if (!db.seededForfeits) db.seededForfeits = db.forfeits ? DEFAULT_FORFEITS.slice(0, 4).map((f) => f.name) : [];
 if (!db.forfeits) db.forfeits = [];
 let forfeitsChanged = false;
-for (const { previous = [], ...f } of DEFAULT_FORFEITS) {
+for (const { previous = [], renamedFrom = [], ...f } of DEFAULT_FORFEITS) {
+  const oldName = renamedFrom.find((n) => db.seededForfeits.includes(n));
+  if (!db.seededForfeits.includes(f.name) && oldName) {
+    const old = db.forfeits.find((x) => x.name === oldName);
+    if (old) old.name = f.name; // supprimé par l'orga : il ne revient pas
+    db.seededForfeits.push(f.name);
+    forfeitsChanged = true;
+  }
   if (!db.seededForfeits.includes(f.name)) {
     db.forfeits.push({ id: crypto.randomBytes(8).toString('hex'), ...f });
     db.seededForfeits.push(f.name);
@@ -419,7 +428,7 @@ if (storage.REMOTE) {
 }
 app.use('/admin', express.static(path.join(ROOT, 'public')));
 app.use('/', express.static(path.join(ROOT, 'web')));
-// Gage « Boîte à sons » : sons de web/sons/banque/, joués au hasard par le launcher de la victime (web/soundbank.html)
+// Gage « Boîte à memes » : sons de web/sons/banque/, joués au hasard par le launcher de la victime (web/soundbank.html)
 const SOUND_BANK_DIR = path.join(ROOT, 'web', 'sons', 'banque');
 app.get('/api/sound-bank', (req, res) => {
   let files = [];
