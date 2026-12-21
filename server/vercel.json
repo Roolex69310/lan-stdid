@@ -9,7 +9,7 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "{public/**,games/covers/**,games.json,config.example.json}"
+      "includeFiles": "{public/**,games/covers/**,games.json,config.example.json,web/sons/banque/**}"
     }
   },
   "rewrites": [

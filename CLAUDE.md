@@ -29,7 +29,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     happening-fx.js + happening.css   annonce plein écran d'un happening + sons + lecteur ASMR (partagés site / launcher)
     happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
-    sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse
+    sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
+                    sons/banque/ = sons du gage « Boîte à sons » (soundbank.html / soundbank-window.js)
   public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
                   casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
                   bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
@@ -148,6 +149,9 @@ Choix importants :
   tous les micros actifs en muet 2 min — persistant dans Windows, d'où la restauration au redémarrage).
   `fake-bsod` (`src/bsod.js` + `renderer/bsod.*`) : faux écran bleu sur tous les écrans pendant 8 s (fenêtres non cliquables, ne volent pas le focus).
   `slow-mouse` (`src/slowmouse.js`, SPI_SETMOUSESPEED vitesse ÷ 4 pendant 2 min, même principe que swap-mouse).
+  `sound-bank` (« Boîte à sons ») : `src/soundbank.js` ouvre une fenêtre cachée sur `web/soundbank.html` (chargée depuis le
+  serveur) qui enchaîne sans pause, dans un ordre mélangé à chaque gage, les sons de `server/web/sons/banque/` pendant 45 s (liste : `GET /api/sound-bank`, incluse
+  dans la fonction Vercel par `includeFiles`) → ajouter un son = déposer le fichier, sans nouveau .exe.
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
   dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.

@@ -16,6 +16,7 @@ const mic = require('./src/mic');
 const fly = require('./src/fly');
 const bsod = require('./src/bsod');
 const happening = require('./src/happening');
+const soundbank = require('./src/soundbank');
 
 const POLL_MS = 15000;
 // Serveur en ligne (Vercel) essayé avant la recherche sur le réseau local : champ « lanServerUrl » de package.json
@@ -218,6 +219,7 @@ function applyAction(inf, from) {
   if (inf.action === 'flip-screen') flip.start().catch(() => {});
   if (inf.action === 'mute-mic') mic.start().catch(() => {});
   if (inf.action === 'fly') fly.start();
+  if (inf.action === 'sound-bank') soundbank.start(serverUrl);
 }
 
 // ---------- Gage « Message en pleine face » ----------
@@ -387,7 +389,7 @@ function createWindow() {
   for (const ev of ['maximize', 'unmaximize', 'focus', 'blur', 'enter-full-screen', 'leave-full-screen']) win.on(ev, sendWinState);
   // Le titre de la fenêtre reste "LAN STDID" même quand le site change le sien
   win.on('page-title-updated', (e) => e.preventDefault());
-  win.on('closed', () => { fly.close(); bsod.close(); happening.close(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
+  win.on('closed', () => { fly.close(); bsod.close(); happening.close(); soundbank.stop(); }); // sinon la mouche / l'écran bleu garderaient le launcher ouvert
   // Serveur injoignable pendant le chargement du site : retour à l'écran de connexion
   win.webContents.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && url.startsWith('http')) showConnectPage({ error: 'Serveur de la LAN injoignable' });
@@ -482,6 +484,7 @@ let restoring = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
   ghost.stop();  // gage « Notif fantôme »
+  soundbank.stop(); // gage « Boîte à sons »
   fly.close();   // gage « La mouche »
   bsod.close();  // gage « Écran bleu »
   happening.close(); // ASMR du perdant d'un happening
