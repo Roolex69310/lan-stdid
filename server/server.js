@@ -58,11 +58,12 @@ const DEFAULT_REWARDS = [
   { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", cost: 100 },
   // ruby : « Ticket <person> », dédié à une personne de la LAN (n'importe qui peut l'acheter), rangé à part sur le site.
   //   win : défi gagné = l'acheteur récupère le prix × win (l'orga tranche dans l'admin) ; max : nombre d'exemplaires en tout
-  { name: 'Lancer de fromage', ruby: true, person: 'Lebig', win: 1,
-    description: "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le ticket. Raté : tes points sont perdus.", cost: 100,
+  { name: 'Lancer de fromage', ruby: true, person: 'Lebig', win: 2,
+    description: 'Un lancer de fromage sur le crâne du Big. Un seul lancer : il touche, tu gagnes. Il rate, tes points sont perdus.', cost: 100,
     previous: [
       "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.",
       "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.",
+      "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le ticket. Raté : tes points sont perdus.",
     ] },
   // effect : ticket qui agit tout seul (pas besoin de le présenter à l'orga)
   { name: 'Double XP', description: "Ton XP compte double pendant 1 h, dès l'achat.", cost: 70, effect: 'double-xp' },
@@ -70,7 +71,7 @@ const DEFAULT_REWARDS = [
   { name: 'Bouclier', description: "Bloque le prochain gage qu'on t'inflige. L'envoyeur perd ses points.", cost: 60, effect: 'shield' },
   { name: 'Je choisis le jeu', description: "Tu imposes le prochain jeu à toute la LAN. Présente ton ticket d'or à l'orga.", cost: 80 },
   { name: 'Viens en 1v1', ruby: true, person: 'Valentos', win: 2, cost: 100,
-    description: "Un 1v1 contre Valentos sur MW3, l'original. Pas d'excuse de manette, pas de « ça a laggé »." },
+    description: "Un 1v1 contre Valentos sur MW3, celui de 2011. Pas d'excuse de manette, pas de « ça a laggé »." },
   { name: 'Le premier qui rit', ruby: true, person: 'Vincent', win: 2, cost: 100,
     description: "Toi et Vincent côte à côte devant un « Essayez de ne pas rire ». Le premier qui craque a perdu, et un sourire ça compte." },
   { name: 'Dans le pif', ruby: true, person: 'Viktor', win: 2, cost: 100,

@@ -143,8 +143,8 @@ Rangés sous les tickets d'or : chaque ticket est **dédié à une personne** (�
 
 | Ticket | Nom | Principe | Prix |
 |---|---|---|---|
-| Valentos | Viens en 1v1 | 1v1 sur MW3 : gagné = le double du prix | 100 |
-| Lebig | Lancer de fromage | lancer réussi = ticket remboursé | 100 |
+| Valentos | Viens en 1v1 | 1v1 sur MW3 (2011) : gagné = le double du prix | 100 |
+| Lebig | Lancer de fromage | un seul lancer sur son crâne : touché = le double | 100 |
 | Vincent | Le premier qui rit | 1v1 « Essayez de ne pas rire » : gagné = le double | 100 |
 | Viktor | Dans le pif | un seul lancer de squishy sur son nez : touché = le double | 100 |
 | Emilien | Cul sec | la Despé 25 cL la plus vite finie : gagné = le double | 100 |
