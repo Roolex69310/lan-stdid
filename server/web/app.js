@@ -544,7 +544,7 @@ async function loadAll() {
   const s = await api('GET', `/api/state${state.me ? `?profileId=${encodeURIComponent(state.me.id)}` : ''}`);
   Object.assign(state, {
     games: s.games, profiles: s.profiles, trophies: s.trophies, awards: s.awards,
-    rewards: s.rewards, purchases: s.purchases,
+    rewards: s.rewards, purchases: s.purchases, startPoints: s.startPoints || 0,
     forfeits: s.forfeits, inflictions: s.inflictions, happyHour: s.happyHour || null, adjustments: s.adjustments,
     boss: s.boss || null, // le 1er du classement : gages moins chers contre lui (bonus.js côté serveur)
     bonus: s.bonus || null, // équipes, dons, Killer, heure de nuit, Wrapped, jackpot (bonus.js / casino.js)
@@ -570,6 +570,7 @@ async function refresh() {
     for (const fn of afterRefresh) fn(); // bonus.js, casino.js
     checkNewTrophies();
     checkTicketChanges();
+    checkTicketLocks();
     checkNewForfeits();
     checkNewAdjustments();
     checkHappyHour();
@@ -779,16 +780,25 @@ $('#games').addEventListener('click', async (e) => {
   }
 });
 
-// ---------- Récompenses (tickets d'or) ----------
+// ---------- Récompenses (tickets d'or, ruby et diamant) ----------
 let ticketUid = 0;
-// Ticket d'or en SVG (dégradé doré, encoches, pointillés, étoile, reflet animé)
-function ticketSvg(size = '') {
+// Ticket en SVG (dégradé, encoches, pointillés, reflet animé). t = ticket ou achat : doré avec une étoile, ruby avec
+// une pierre taillée et le prénom de la personne visée (person), ou diamant
+function ticketSvg(size = '', t = {}) {
   const u = `tk${++ticketUid}`;
-  return `<svg class="ticket-svg ${size}" viewBox="0 0 120 64" aria-hidden="true">
+  const kind = t.diamond ? 'diamond' : t.ruby ? 'ruby' : '';
+  const [c1, c2, c3, c4, line, ink] = {
+    ruby: ['#ffb8c6', '#ff3f63', '#d3083a', '#7d0020', '#4d0014', '#ffe9ee'],
+    diamond: ['#ffffff', '#c9f5ff', '#7fd8ff', '#9db4ff', '#1d4f8f', '#123a6d'],
+  }[kind] || ['#fff3b0', '#ffd34d', '#f5a800', '#b87400', '#8a5a00', '#6b4400'];
+  // Facettes de la pierre : fond, table, gauche, droite, centre, ombre
+  const gem = { ruby: ['#ff6d8a', '#ffd7df', '#ff9db0', '#c20535', '#f02250', '#94002a'], diamond: ['#8fe3ff', '#ffffff', '#d8f8ff', '#6fb9f5', '#a9ecff', '#4a86d8'] }[kind];
+  const [big, small] = t.diamond ? ['DIAMANT', "L'UNIQUE"] : [String(t.person || '').toUpperCase(), 'TICKET RUBY'];
+  return `<svg class="ticket-svg ${size} ${kind}" viewBox="0 0 120 64" aria-hidden="true">
     <defs>
       <linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd34d"/>
-        <stop offset=".7" stop-color="#f5a800"/><stop offset="1" stop-color="#b87400"/>
+        <stop offset="0" stop-color="${c1}"/><stop offset=".35" stop-color="${c2}"/>
+        <stop offset=".7" stop-color="${c3}"/><stop offset="1" stop-color="${c4}"/>
       </linearGradient>
       <clipPath id="${u}c"><path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z"/></clipPath>
     </defs>
@@ -796,32 +806,66 @@ function ticketSvg(size = '') {
       <rect width="120" height="64" fill="url(#${u}g)"/>
       <rect class="ticket-shine" x="-60" y="-10" width="26" height="90" fill="#fff" opacity=".55" transform="skewX(-20)"/>
     </g>
-    <path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z" fill="none" stroke="#8a5a00" stroke-width="1.5"/>
-    <rect x="9" y="8" width="102" height="48" rx="3" fill="none" stroke="#8a5a00" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>
-    <line x1="36" y1="9" x2="36" y2="55" stroke="#8a5a00" stroke-width="1.5" stroke-dasharray="3 3"/>
-    <text x="21" y="32" fill="#6b4400" font-size="7" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 32)" font-family="Chakra Petch, Bahnschrift, sans-serif">STDID</text>
-    <path transform="translate(77 27)" fill="#8a5a00" d="M0-11L3.2-4.4L10.5-3.4L5.2 1.7L6.5 9L0 5.5L-6.5 9L-5.2 1.7L-10.5-3.4L-3.2-4.4Z"/>
+    <path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z" fill="none" stroke="${line}" stroke-width="1.5"/>
+    <rect x="9" y="8" width="102" height="48" rx="3" fill="none" stroke="${line}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>
+    <line x1="36" y1="9" x2="36" y2="55" stroke="${line}" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="21" y="32" fill="${ink}" font-size="7" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 32)" font-family="Chakra Petch, Bahnschrift, sans-serif">STDID</text>
+    ${kind ? `<g transform="translate(74 21)" stroke="${line}" stroke-width=".7" stroke-linejoin="round">
+      <path fill="${gem[0]}" d="M-7-8H7L12-2L0 11L-12-2Z"/><path fill="${gem[1]}" d="M-7-8H7L4-2H-4Z"/>
+      <path fill="${gem[2]}" d="M-7-8L-4-2H-12Z"/><path fill="${gem[3]}" d="M7-8L12-2H4Z"/>
+      <path fill="${gem[4]}" d="M-4-2H4L0 11Z"/><path fill="${gem[5]}" d="M12-2L0 11L4-2Z"/>
+    </g>
+    <text x="74" y="46" fill="${t.diamond ? ink : '#fff'}" font-size="12" font-weight="700" letter-spacing=".6" text-anchor="middle" ${big.length > 8 ? 'textLength="66" lengthAdjust="spacingAndGlyphs"' : ''} font-family="Chakra Petch, Bahnschrift, sans-serif">${esc(big)}</text>
+    <text x="74" y="53.5" fill="${ink}" font-size="5" font-weight="700" letter-spacing="1.6" text-anchor="middle" font-family="Chakra Petch, Bahnschrift, sans-serif">${small}</text>
+  </svg>` : `<path transform="translate(77 27)" fill="#8a5a00" d="M0-11L3.2-4.4L10.5-3.4L5.2 1.7L6.5 9L0 5.5L-6.5 9L-5.2 1.7L-10.5-3.4L-3.2-4.4Z"/>
     <text x="77" y="49" fill="#6b4400" font-size="7.5" font-weight="700" letter-spacing="2" text-anchor="middle" font-family="Chakra Petch, Bahnschrift, sans-serif">TICKET D'OR</text>
-  </svg>`;
+  </svg>`}`;
 }
 
-// Tickets d'or achetés par le joueur
+const RUBY_COLORS = ['#ff3f63', '#ffb8c6', '#d3083a', '#ffffff'];
+const DIAMOND_COLORS = ['#7fe3ff', '#ffffff', '#c9b8ff', '#a9ecff'];
+
+// Tickets achetés par le joueur
 function myTickets() {
   return state.me ? state.purchases.filter((u) => u.profileId === state.me.id) : [];
 }
 const ticketReady = (u) => !u.used && !u.refunded;
+// Ticket pas encore en vente (unlockAt, à l'heure du serveur) : { when: « samedi à 20 h », left: « dans 2 j 5 h » }, sinon null
+function ticketLock(r) {
+  const at = Date.parse(r.unlockAt || ''), ms = at - Date.now() - (state.clockOffset || 0);
+  if (!(ms > 0)) return null;
+  const d = new Date(at), min = Math.ceil(ms / 60000), h = Math.floor(min / 60), days = Math.floor(h / 24);
+  const when = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()} h${d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, '0')}` : ''}`;
+  return { when, left: `dans ${days ? `${days} j ${h % 24} h` : h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}` };
+}
+// Prévient quand un ticket verrouillé passe en vente
+const lockedTickets = new Set();
+function checkTicketLocks() {
+  for (const r of state.rewards) {
+    if (ticketLock(r)) lockedTickets.add(r.id);
+    else if (lockedTickets.delete(r.id) && state.me) {
+      toast(`${r.diamond ? '💎' : '🎫'} <b>${esc(r.name)}</b> est débloqué : ${r.cost} pts !`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 160, power: 13, confetti: true, ...(r.diamond ? { colors: DIAMOND_COLORS } : {}) });
+    }
+  }
+}
 
 function renderRewards() {
   const me = state.me;
   if (!me) return;
   const points = me.points || 0;
-  if (!changed('rewards', [state.rewards, state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
+  if (!changed('rewards', [state.rewards, state.rewards.map(ticketLock), state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
 
-  $('#rewards').innerHTML = state.rewards.length ? state.rewards.map((r, i) => {
+  const card = (r, i) => {
     const bought = state.purchases.filter((u) => u.rewardId === r.id && !u.refunded);
     const ready = bought.filter((u) => u.profileId === me.id && ticketReady(u)).length;
-    const missing = r.cost - points;
-    const cls = ready ? 'owned' : missing > 0 ? 'locked' : 'buyable';
+    // Ticket diamant : les points reçus en dons ne comptent pas (vérifié aussi par le serveur)
+    const usable = r.diamond ? points - Math.max(0, me.gifts || 0) : points;
+    const missing = r.cost - usable;
+    const soldOut = r.max && bought.length >= r.max; // exemplaire unique déjà vendu
+    const tried = r.perPlayer && bought.filter((u) => u.profileId === me.id).length >= r.perPlayer; // défi : un essai par joueur
+    const lock = ticketLock(r); // pas encore en vente
+    const cls = `${r.diamond ? 'diamond ' : r.ruby ? 'ruby ' : ''}${lock ? 'sealed ' : ''}${ready ? 'owned' : soldOut ? 'used' : missing > 0 ? 'locked' : 'buyable'}`;
     // Qui l'a acheté (grisé si tous ses tickets sont utilisés)
     const holders = [...new Set(bought.map((u) => u.profileId))].map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
     const holdersHtml = holders.map((p) => {
@@ -829,39 +873,58 @@ function renderRewards() {
       return `<img class="avatar xs ${left ? '' : 'dim'}" title="${esc(p.name)}${left ? '' : ' (utilisé)'}" src="${esc(avatarUrl(p))}" alt="">`;
     }).join('');
     return `<div class="reward item ${cls}" style="--i:${i}" data-id="${esc(r.id)}">
-      <div class="reward-ticket">${ticketSvg()}</div>
+      <div class="reward-ticket">${ticketSvg('', r)}${soldOut && !ready ? '<span class="stamp">Vendu</span>' : lock ? '<span class="padlock">🔒</span>' : ''}</div>
       <div class="reward-body">
+        ${r.diamond ? '<div class="ruby-who">Ticket diamant <b>Le seul de la LAN</b></div>' : ''}
+        ${r.ruby ? `<div class="ruby-who">Ticket ${esc(r.person)}${r.max === 1 ? ' <b>Exemplaire unique</b>' : ''}</div>` : ''}
         <div class="reward-head"><span class="name">${esc(r.name)}</span><span class="cost-chip">${r.cost} PTS</span>
           ${ready ? `<span class="reward-state ok">🎟️ ${ready > 1 ? `×${ready} ` : ''}à utiliser</span>` : ''}</div>
         <div class="desc">${esc(r.description)}</div>
         ${r.effect ? `<div class="f-note">⚡ Agit tout seul${r.effect === 'double-xp' ? " dès l'achat" : ' au prochain gage reçu'}, pas besoin de l'orga</div>` : ''}
-        ${missing > 0
+        ${r.win > 1 ? `<div class="f-note">🏆 Gagné : <b>+${r.cost * r.win} pts</b> (le double) · un seul essai</div>` : ''}
+        ${r.diamond ? `<div class="diamond-bar"><i style="width:${Math.min(100, Math.max(0, (usable / r.cost) * 100))}%"></i></div>
+        <div class="f-note"><b>${Math.max(0, usable)}</b> / ${r.cost} pts · les dons reçus ne comptent pas</div>` : ''}
+        ${soldOut
+          ? `<span class="btn ghost" aria-disabled="true">${ready ? 'Il est à toi' : 'Déjà vendu'}</span>`
+          : tried
+          ? `<span class="btn ghost" aria-disabled="true">${ready ? 'À toi de jouer' : 'Défi déjà tenté'}</span>`
+          : lock
+          ? `<div class="lock-row"><span class="btn ghost" aria-disabled="true">🔒 Se débloque ${esc(lock.when)}</span><span class="lock-left">${esc(lock.left)}</span></div>`
+          : missing > 0
           ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
           : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}
         ${holdersHtml ? `<div class="holders">${holdersHtml}</div>` : ''}
       </div>
     </div>`;
-  }).join('') : '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+  };
+  const gold = state.rewards.filter((r) => !r.ruby && !r.diamond), ruby = state.rewards.filter((r) => r.ruby), diamond = state.rewards.filter((r) => r.diamond);
+  $('#diamond').hidden = !diamond.length;
+  $('#diamond').innerHTML = diamond.map(card).join('');
+  $('#rewards').innerHTML = gold.map(card).join('') || '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+  $('#ruby-zone').hidden = !ruby.length;
+  $('#ruby').innerHTML = ruby.map((r, i) => card(r, gold.length + i)).join('');
 
   const mine = myTickets().reverse();
   $('#my-tickets-title').hidden = !mine.length;
   $('#my-tickets').innerHTML = mine.map((u, i) => {
     const EFFECT = { shield: '🛡️ En réserve', reverse: '🔄 En réserve', 'double-xp': '⚡ Activé' };
     const [cls, label] = u.refunded ? ['ok', '↩ Remboursé']
+      : u.won ? ['ok', `🏆 Gagné +${u.cost * u.win} pts`]
+      : u.win && u.used ? ['done', '✖ Perdu']
       : u.effect === 'double-xp' ? ['done', EFFECT['double-xp']]
         : u.effect && u.used ? ['done', '✔ Déclenché']
           : u.effect ? ['wait', EFFECT[u.effect]]
             : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
     return `<div class="infliction ticket-row item ${cls}" style="--i:${i}">
-      <span class="t-mini">${ticketSvg('mini')}</span>
-      <div class="grow"><span class="f-name">${esc(u.name)}</span> · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
+      <span class="t-mini">${ticketSvg('mini', u)}</span>
+      <div class="grow"><span class="f-name">${esc(u.name)}</span>${u.ruby ? ` · Ticket ${esc(u.person)}` : ''} · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
       <span class="state">${label}</span>
     </div>`;
   }).join('');
 }
 
 // Achat en deux clics (le premier demande confirmation), pour éviter les achats par erreur
-$('#rewards').addEventListener('click', async (e) => {
+$('#tab-rewards').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-buy-ticket]');
   if (!btn) return;
   const r = state.rewards.find((x) => x.id === btn.closest('.reward').dataset.id);
@@ -876,7 +939,7 @@ $('#rewards').addEventListener('click', async (e) => {
   btn.disabled = true;
   try {
     await api('POST', `/api/rewards/${r.id}/buy`, { profileId: state.me.id });
-    unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+    unlockQueue.push({ ticket: true, ruby: r.ruby ? r.person : '', person: r.person, diamond: r.diamond, prize: r.win > 1 ? r.cost * r.win : 0, name: r.name, description: r.description });
     if (!unlocking) nextUnlock();
     await refresh();
   } catch (err) {
@@ -886,7 +949,7 @@ $('#rewards').addEventListener('click', async (e) => {
 });
 
 // Notification quand l'orga rembourse ou marque un ticket utilisé
-const ticketState = (u) => (u.refunded ? 'refunded' : u.used ? 'used' : 'ready');
+const ticketState = (u) => (u.refunded ? 'refunded' : u.won ? 'won' : u.used ? 'used' : 'ready');
 function myTicketStates() {
   return Object.fromEntries(myTickets().map((u) => [u.id, ticketState(u)]));
 }
@@ -900,22 +963,26 @@ function checkTicketChanges() {
     if (u.refunded) {
       toast(`↩ Ticket <b>${esc(u.name)}</b> remboursé : <b>+${u.cost} pts</b> 🎉`);
       fx.burst(innerWidth / 2, innerHeight / 3, { count: 120, power: 12, confetti: true });
+    } else if (u.won) {
+      toast(`🏆 Défi gagné ! Ticket ${esc(u.person)} : <b>+${u.cost * u.win} pts</b> 🎉`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 160, power: 13, confetti: true, colors: RUBY_COLORS });
     } else if (u.used) {
-      toast(`✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
+      toast(u.win ? `✖ Défi perdu… ${esc(u.person)} te remercie pour les <b>${u.cost} pts</b>.` : `✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
     }
   }
 }
 
 // ---------- Classement ----------
+// Trié sur le total gagné (total) : dépenser vide le porte-monnaie (points) sans faire perdre de place
 function renderPlayers() {
-  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const sorted = [...state.profiles].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const playingLabel = (p) => {
     if (!p.playing) return '';
     const g = state.games.find((x) => x.id === p.playing.game);
     const min = Math.max(1, Math.round((Date.now() - p.playing.since) / 60000));
     return `${g ? g.name : p.playing.game} · ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}`;
   };
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id, playingLabel(p)]);
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.total, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id, playingLabel(p)]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -923,13 +990,13 @@ function renderPlayers() {
 
   box.innerHTML = sorted.length ? sorted.map((p, i) => {
     const icons = p.trophyIds.map((id) => state.trophies.find((t) => t.id === id)?.icon || '').join('');
-    const podium = p.points > 0 && i < 3 ? `p${i + 1}` : '';
+    const podium = p.total > (state.startPoints || 0) && i < 3 ? `p${i + 1}` : '';
     const mine = p.id === state.me?.id;
-    return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
+    return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.total}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
       <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}${p.id === state.boss?.id ? `<span class="boss" title="Le Boss : les gages contre lui coûtent ${Math.round(state.boss.discount * 100)} % moins cher">👑 BOSS</span>` : ''}</div><div class="icons">${esc(icons)}</div>${p.playing ? `<div class="now-playing"><i></i>🎮 ${esc(playingLabel(p))}</div>` : ''}</div>
-      <div class="pts"><b>${p.points}</b><small>PTS</small></div>
+      <div class="pts"><b>${p.total}</b><small>PTS</small></div>
       ${mine || !state.me ? '' : `<button type="button" class="gift-btn" data-gift="${esc(p.id)}" title="Donner des points à ${esc(p.name)}" aria-label="Donner des points à ${esc(p.name)}">🎁</button>`}
     </div>`;
   }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
@@ -999,11 +1066,13 @@ function nextUnlock() {
   unlocking = true;
   const el = $('#unlock');
   // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
-  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
+  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.diamond ? 'TICKET DIAMANT ACHETÉ' : t.ruby ? `TICKET ${t.ruby.toUpperCase()} ACHETÉ` : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
   el.classList.toggle('gage', !!t.gage);
   el.classList.toggle('level', !!t.level);
+  el.classList.toggle('ruby', !!t.ruby);
+  el.classList.toggle('diamond', !!t.diamond);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
-  if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
+  if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big', t);
   else if (t.level) el.querySelector('.unlock-icon').innerHTML = `<span class="unlock-lvl"><small>NIV</small>${t.level}</span>`;
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
@@ -1011,12 +1080,13 @@ function nextUnlock() {
   el.querySelector('.unlock-desc').classList.toggle('big-msg', !!t.message); // gage « Message en pleine face »
   const pts = el.querySelector('.unlock-points');
   if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">${esc(t.fromLabel || 'de la part de')} <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
-  else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
+  else pts.textContent = t.prize ? `Si tu gagnes : +${t.prize} pts` : t.ruby || t.diamond ? "Présente ton ticket à l'orga" : t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined;
+  const special = t.diamond ? DIAMOND_COLORS : t.ruby ? RUBY_COLORS : null;
+  const colors = special || (t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined);
   setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: special || (t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff']) }), 700);
 
   let timer;
   const close = () => {

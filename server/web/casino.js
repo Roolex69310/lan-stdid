@@ -68,7 +68,7 @@
         <span class="cs-pick-icon" aria-hidden="true">${g.icon}</span><span>${g.name}</span></button>`).join('')}</div>
       <button type="button" class="btn ghost cs-mute" title="Couper / remettre le son"></button>
     </div>
-    <div class="cs-night" hidden>🌙 <b>Heure de nuit</b> : le casino paie <b>+20 %</b> sur tous les gains jusqu'à 6 h.</div>
+    <div class="cs-night" hidden>🌙 <b>Heure de nuit</b> : <b>un tour de roue gratuit en plus</b> jusqu'à 6 h.</div>
     <div class="cs-closed hud-card" hidden>🔒 <b>Le casino est fermé</b> par l'orga pour l'instant. Reviens plus tard !</div>
     <div class="cs-bet item" style="--i:5">
       <span class="cs-bet-label">Mise</span>
@@ -155,7 +155,7 @@
   const betInput = $c('#cs-bet');
 
   // ---------- Mise ----------
-  const maxBet = () => Math.min(info?.maxBet ?? 500, pts());
+  const maxBet = () => Math.min(info?.maxBet ?? 100, pts());
   const minBet = () => (game === 'wheel' ? info?.wheelMinBet ?? 30 : info?.minBet ?? 1);
   function setBet(v, fromInput = false) {
     bet = Math.max(1, Math.round(Number(v) || 0));

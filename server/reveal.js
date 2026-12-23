@@ -32,7 +32,7 @@ const EMPTY = {
 };
 
 // Profil sans rien qui trahisse les points, l'XP ou les trophées (les champs restent là pour les anciens launchers)
-const strip = (p) => ({ id: p.id, name: p.name, avatar: p.avatar, createdAt: p.createdAt, points: 0, trophyIds: [], level: 1, levelPoints: 0 });
+const strip = (p) => ({ id: p.id, name: p.name, avatar: p.avatar, createdAt: p.createdAt, points: 0, total: 0, trophyIds: [], level: 1, levelPoints: 0 });
 
 module.exports = function mountReveal(app, ctx) {
   const { db, saveDb, HttpError, newId, requireAdmin, isAdmin } = ctx;

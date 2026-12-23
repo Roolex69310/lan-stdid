@@ -170,11 +170,11 @@
     if (on) {
       const n = data.nightInfo;
       nightBar.innerHTML = `<span class="night-moon" aria-hidden="true">🌙</span><b>Heure de nuit</b>
-        <span>XP <em>×${n.xpMult}</em> · casino <em>+${Math.round(n.casinoBonus * 100)} %</em> sur les gains</span>
+        <span>XP <em>×${n.xpMult}</em> · <em>un tour de roue offert</em> au casino</span>
         <span class="night-until">jusqu'à ${n.to} h</span>`;
       if (!was && store.get('nightSeen', '') !== new Date().toDateString()) {
         store.set('nightSeen', new Date().toDateString());
-        toast(`🌙 <b>Heure de nuit</b> jusqu'à ${n.to} h : XP ×${n.xpMult} et casino +${Math.round(n.casinoBonus * 100)} % !`);
+        toast(`🌙 <b>Heure de nuit</b> jusqu'à ${n.to} h : XP ×${n.xpMult} et un tour de roue offert au casino !`);
       }
     }
   }
@@ -190,10 +190,11 @@
     const key = JSON.stringify(teams);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
+    const started = teams[0].points > (state.startPoints || 0) * teams[0].members.length; // pas de couronne tant que personne n'a rien gagné
     box.innerHTML = `<h3 class="sub-title">Équipes</h3><div class="teams-grid">${teams.map((t, i) => {
       const mine = t.members.some((m) => m.id === state.me?.id);
-      return `<div class="team item ${i === 0 && t.points > 0 ? 'first' : ''} ${mine ? 'mine' : ''}" style="--i:${i}">
-        <div class="team-rank">${i === 0 && t.points > 0 ? '👑' : i + 1}</div>
+      return `<div class="team item ${i === 0 && started ? 'first' : ''} ${mine ? 'mine' : ''}" style="--i:${i}">
+        <div class="team-rank">${i === 0 && started ? '👑' : i + 1}</div>
         <div class="team-body">
           <div class="team-name"><span class="tn">${esc(t.name)}</span>${mine ? '<span class="you">TOI</span>' : ''}</div>
           <div class="team-members">${t.members.map((m) => `<span><img class="avatar xs" src="${esc(avatarUrl(m))}" alt="">${esc(m.name)}</span>`).join('')}</div>
@@ -236,6 +237,7 @@
   }
 
   let giftTo = null;
+  const giveable = () => Math.max(0, state.me.points - (state.startPoints || 0)); // les points de départ ne se donnent pas
   $('#players').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-gift]');
     if (!btn) return;
@@ -244,7 +246,7 @@
     if (!giftTo) return;
     giftModal.querySelector('.gift-to img').src = avatarUrl(giftTo);
     giftModal.querySelector('.gift-to b').textContent = giftTo.name;
-    giftModal.querySelector('.gift-balance').textContent = `Tu as ${Math.max(0, state.me.points)} pts.`;
+    giftModal.querySelector('.gift-balance').textContent = `Tu peux donner ${giveable()} pts${state.startPoints ? ` (tes ${state.startPoints} pts de départ ne se donnent pas)` : ''}.`;
     $('#gift-amount').value = '';
     $('#gift-message').value = '';
     $('#gift-error').textContent = '';
@@ -267,7 +269,7 @@
     if (busy || !giftTo) return;
     const amount = Math.round(Number($('#gift-amount').value));
     if (!amount || amount < 1) { $('#gift-error').textContent = 'Indique un nombre de points.'; return; }
-    if (amount > state.me.points) { $('#gift-error').textContent = `Tu n'as que ${Math.max(0, state.me.points)} pts.`; return; }
+    if (amount > giveable()) { $('#gift-error').textContent = `Tu peux donner ${giveable()} pts au maximum.`; return; }
     busy = true;
     try {
       await api('POST', '/api/gifts', { fromId: state.me.id, toId: giftTo.id, amount, message: $('#gift-message').value });

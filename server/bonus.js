@@ -2,7 +2,7 @@
 // Bonus de la LAN : dons de points, équipes de 2, le Boss, l'heure de nuit, le Killer, le Wrapped.
 // Monté par server.js (comme casino.js). Données dans db :
 //   gifts   : [{ id, fromId, toId, amount, message, at }]          → points (publicProfile : champ gifts)
-//   teams   : [{ id, name, members: [id, id] }]                    → score d'équipe = somme des points
+//   teams   : [{ id, name, members: [id, id] }]                    → score d'équipe = somme des totaux gagnés
 //   killer  : { active, finished, startedAt, players: { id: { targetId, mission, alive, killedBy, kills } },
 //               claims: [{ id, killerId, victimId, mission, status, at }], winnerId, missions: [] }
 //   wrappedOpen : true quand l'orga dévoile le récap de fin de LAN
@@ -10,7 +10,8 @@
 const crypto = require('crypto');
 
 // ---------- Heure de nuit : de 2 h à 6 h (heure de la LAN, Europe/Paris par défaut : Vercel tourne en UTC) ----------
-const NIGHT = { from: 2, to: 6, xpMult: 2, casinoBonus: 0.2 };
+// XP ×2, et un tour de roue gratuit en plus au casino (casino.js)
+const NIGHT = { from: 2, to: 6, xpMult: 2 };
 let timeZone = 'Europe/Paris';
 // Heure (0-23) dans un fuseau donné. formatToParts : en français, format() donne « 03 h », pas « 03 ».
 function hourIn(tz, date = new Date()) {
@@ -21,11 +22,9 @@ function isNight(date = new Date()) {
   const h = hourIn(timeZone, date);
   return h >= NIGHT.from && h < NIGHT.to;
 }
-// Gain du casino la nuit : +20 % sur le bénéfice (pas sur la mise rendue)
-function nightPayout(bet, payout) {
-  if (!isNight() || payout <= bet) return payout;
-  return bet + Math.ceil((payout - bet) * (1 + NIGHT.casinoBonus));
-}
+
+// ---------- Points de départ : chaque joueur commence avec, mais ils ne se donnent pas ----------
+const START_POINTS = 100;
 
 // ---------- Le Boss : le 1er du classement, les gages contre lui coûtent moins cher ----------
 const BOSS = { discount: 0.3 };
@@ -79,7 +78,7 @@ module.exports = function mountBonus(app, ctx) {
   app.use('/api', (req, res, next) => { ensure(); next(); }); // pour les routes ci-dessous
 
   const nameOf = (id) => db.profiles.find((p) => p.id === id)?.name || '???';
-  const ranking = () => db.profiles.map(publicProfile).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const ranking = () => db.profiles.map(publicProfile).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)); // total gagné, dépenses non comptées
 
   // ---------- Dons de points ----------
   app.post('/api/gifts', (req, res) => {
@@ -90,6 +89,7 @@ module.exports = function mountBonus(app, ctx) {
     if (!Number.isFinite(amount) || amount < 1) throw new HttpError(400, 'Montant invalide');
     const { points } = publicProfile(from);
     if (points < amount) throw new HttpError(409, `Pas assez de points : tu as ${Math.max(0, points)} pts`);
+    if (points - amount < START_POINTS) throw new HttpError(409, `Tes ${START_POINTS} pts de départ ne se donnent pas : tu peux donner ${Math.max(0, points - START_POINTS)} pts au maximum`);
     const gift = { id: newId(), fromId: from.id, toId: to.id, amount, message: String(req.body.message || '').trim().slice(0, 100), at: new Date().toISOString() };
     db.gifts.push(gift);
     saveDb();
@@ -119,8 +119,8 @@ module.exports = function mountBonus(app, ctx) {
     const ranked = ranking();
     return db.teams.map((t) => {
       const members = t.members.map((id) => ranked.find((p) => p.id === id)).filter(Boolean);
-      return { id: t.id, name: t.name, members: members.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, points: p.points })),
-        points: members.reduce((s, p) => s + p.points, 0) };
+      return { id: t.id, name: t.name, members: members.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, points: p.total })),
+        points: members.reduce((s, p) => s + p.total, 0) };
     }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   }
   app.post('/api/admin/teams', requireAdmin, (req, res) => {
@@ -162,7 +162,7 @@ module.exports = function mountBonus(app, ctx) {
   // ---------- Le Boss ----------
   function boss() {
     const r = ranking();
-    if (r.length < 2 || r[0].points <= 0) return null;
+    if (r.length < 2 || r[0].total <= START_POINTS) return null;
     return { id: r[0].id, name: r[0].name, discount: BOSS.discount };
   }
 
@@ -373,7 +373,7 @@ module.exports = function mountBonus(app, ctx) {
     const team = teamsView().find((t) => t.members.some((m) => m.id === p.id));
     const kp = db.killer.players[p.id];
     return {
-      name: p.name, avatar: p.avatar, rank: ranked.findIndex((x) => x.id === p.id) + 1, of: ranked.length, points: pub.points,
+      name: p.name, avatar: p.avatar, rank: ranked.findIndex((x) => x.id === p.id) + 1, of: ranked.length, points: pub.total,
       level: pub.level, xp: pub.xp, minutes: play.minutes || 0, night: play.nightMinutes || 0,
       topGame: topGame ? { name: gameName(topGame[0]), minutes: topGame[1] } : null,
       gagesGiven: given.length, favoriteVictim: mostCommon(given.map((i) => i.toId)),
@@ -480,13 +480,14 @@ module.exports.playingOf = (play) => (play && play.current && Date.now() - play.
 module.exports.isNight = isNight;
 module.exports.hourIn = hourIn;
 module.exports.setTimeZone = (tz) => { if (tz) timeZone = tz; };
-module.exports.nightPayout = nightPayout;
+module.exports.START_POINTS = START_POINTS;
+module.exports.DOUBLE_XP_HOURS = 3; // durée du ticket « Double XP »
 module.exports.NIGHT = NIGHT;
 module.exports.BOSS = BOSS;
 // Gain net des dons pour un joueur (reçu − donné), utilisé par publicProfile
 module.exports.giftsNet = (db, id) => (db.gifts || []).reduce((s, g) => s + (g.toId === id ? g.amount : 0) - (g.fromId === id ? g.amount : 0), 0);
 // Le 1er du classement (null si personne n'a de points) : utilisé pour le prix des gages
 module.exports.bossId = (profiles) => {
-  const r = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return r.length >= 2 && r[0].points > 0 ? r[0].id : null;
+  const r = [...profiles].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  return r.length >= 2 && r[0].total > START_POINTS ? r[0].id : null;
 };

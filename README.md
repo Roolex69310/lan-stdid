@@ -131,11 +131,35 @@ Dropbox 2 Go de stockage et 20 Go de téléchargements par jour. Pour remplacer 
 
 ### Tickets d'or
 
-Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (le prix est retiré de leur score),
-autant de fois qu'ils veulent, puis les présentent à l'orga. Par défaut : « Ticket pour la douche » et « Lancer de
-fromage » (100 pts chacun), dans `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
+Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (sans perdre de place au classement),
+autant de fois qu'ils veulent, puis les présentent à l'orga. Tickets par défaut (« Double XP », « Je choisis le
+jeu »…) : `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
 Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
-ticket **utilisé** ou **rembourse-le** (ex. lancer de fromage réussi : le joueur récupère ses points).
+ticket **utilisé** ou **rembourse-le**.
+
+### Ticket diamant
+
+Un seul ticket est en diamant, tout en haut de l'onglet : **Ticket pour la douche, 250 pts**. Il ne se débloque que le **samedi
+9 janvier à 20 h** : d'ici là, les points sont faits pour les gages. Un joueur normal a environ 410 pts à ce moment-là, il peut donc
+envoyer 4 gages avant et s'offrir la douche dès l'ouverture. Les points reçus en **dons ne comptent pas** (pas de cagnotte entre potes).
+Dans l'admin (« Tickets d'or ») : « Changer l'heure » ou « 🔓 Débloquer maintenant ».
+
+### Tickets ruby
+
+Rangés sous les tickets d'or : chaque ticket est **dédié à une personne** (« Ticket Viktor »), mais n'importe qui peut l'acheter.
+
+| Ticket | Nom | Principe | Prix |
+|---|---|---|---|
+| Valentos | Viens en 1v1 | 1v1 sur MW3 (2011) : gagné = le double du prix | 200 |
+| Lebig | Lancer de fromage | un seul lancer sur son crâne : touché = le double | 200 |
+| Vincent | Le premier qui rit | 1v1 « Essayez de ne pas rire » : gagné = le double | 200 |
+| Viktor | Dans le pif | un seul lancer de squishy sur son nez : touché = le double | 200 |
+| Emilien | Cul sec | la Despé 25 cL la plus vite finie : gagné = le double | 200 |
+| Maéva | Manucure imposée | pose de capsules d'ongles sur la personne de ton choix, **un seul exemplaire** | 300 |
+
+Chaque défi ne se tente qu'**une fois par joueur**. « Le double » : ticket à 200 pts gagné = +400 pts, donc 200 de bénéfice. Après le défi, l'orga clique sur **🏆 Gagné** ou
+**✖ Perdu** dans l'admin (« Tickets achetés ») : les points sont versés tout seuls, et le résultat peut être annulé.
+Pour en ajouter un : une ligne `ruby: true, person, win, perPlayer, max` dans `DEFAULT_REWARDS`. La roue du casino n'en offre jamais.
 
 ### XP et niveaux (qui gagne la LAN ?)
 
@@ -143,7 +167,8 @@ Le gagnant de la LAN est celui qui a le plus de **points** à la fin du week-end
 - **1 XP par minute de jeu** (60 XP/h), comptée par le launcher quand un jeu de la LAN tourne (champ `process`
   de `games.json`) et que le joueur n'est pas AFK (rien touché — clavier, souris ou manette — depuis 5 min) ;
 - passer du niveau n au niveau n+1 coûte `25 + 9 × n` XP : niveau 2 en ~35 min, 5 en ~3 h 20, 10 en ~11 h, 15 en ~23 h ;
-- chaque niveau rapporte **+10 pts**, avec **+20 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 130 pts, niveau 15 = 200 pts).
+- chaque niveau rapporte **+20 pts**, avec **+40 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 260 pts, niveau 15 = 400 pts) ;
+- tout le monde commence avec **100 pts**, qui ne peuvent pas être donnés à un autre joueur.
 
 L'orga peut aussi ajouter / retirer de l'XP à un joueur dans l'admin (section « Joueurs »). Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
 Sans le launcher ouvert, pas d'XP.
@@ -151,7 +176,8 @@ Sans le launcher ouvert, pas d'XP.
 ### Gages
 
 Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).
-Les points dépensés sont retirés de son score (et donc du classement).
+Les points dépensés sortent de son porte-monnaie, mais ne lui font pas perdre de place : le **classement** compte tous les points
+gagnés depuis le début (départ, niveaux, trophées, bonus / malus, défis ruby gagnés, gain net au casino s'il est positif). Les dons n'y comptent pas.
 La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
 de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
 conseille le mode « plein écran fenêtré » / « sans bordure ».
@@ -176,7 +202,7 @@ tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en 
 
 ### Tickets spéciaux, happy hour, trophées automatiques
 
-- **Tickets qui agissent tout seuls** : ⚡ Double XP (1 h, dès l'achat), 🔄 Uno Reverse (le prochain gage reçu repart chez
+- **Tickets qui agissent tout seuls** : ⚡ Double XP (3 h, dès l'achat), 🔄 Uno Reverse (le prochain gage reçu repart chez
   son envoyeur), 🛡️ Bouclier (bloque le prochain gage reçu, l'envoyeur perd ses points). Personne ne voit qui en a.
 - **Happy hour** : bouton dans l'admin → tous les gages à −20 % pendant 10 min, bandeau sur le site + pop-up dans le launcher.
 - **Trophées automatiques** (catégorie « auto ») : Premier sang, Premier niveau 5, Accro (10 h de jeu), Nuit blanche
