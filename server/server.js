@@ -894,6 +894,7 @@ const GAGE_NEWS = {
   delay: 18000,  // le launcher de la victime applique le gage à sa prochaine interrogation (15 s max) : toujours l'effet AVANT le pop-up
   duration: 6000, gap: 800, // un seul à la fois : les gages rapprochés s'affichent l'un après l'autre
   expire: 20000, // raté depuis plus de 20 s : on ne le montre plus
+  secret: ['fake-bsod', 'mute-mic', 'ghost-notif'], // la victime n'est pas prévenue, sinon la blague tombe à l'eau (les autres si)
 };
 function gageAnnounces() {
   const now = Date.now(), list = [];
@@ -905,9 +906,9 @@ function gageAnnounces() {
     free = revealAt + GAGE_NEWS.duration + GAGE_NEWS.gap;
     if (now > revealAt + GAGE_NEWS.expire) continue;
     const who = (id) => { const p = db.profiles.find((x) => x.id === id); return { id, name: p ? p.name : '???' }; };
-    // La victime ne le voit pas : pour l'écran bleu (il doit avoir l'air vrai), et quand elle a déjà son propre pop-up
+    // La victime ne le voit pas : pour les gages secrets (GAGE_NEWS.secret), et quand elle a déjà son propre pop-up
     // (gage IRL reçu, bouclier). Pareil pour celui dont l'Uno Reverse vient de renvoyer le gage.
-    const skipTarget = i.action === 'fake-bsod' || !i.action || !!i.blocked;
+    const skipTarget = GAGE_NEWS.secret.includes(i.action) || !i.action || !!i.blocked;
     list.push({ key: `gage:${i.id}`, theme: 'gage', revealAt, until: revealAt + GAGE_NEWS.expire, duration: GAGE_NEWS.duration,
       icon: i.icon, title: i.name, from: who(i.fromId), to: who(i.toId), by: i.reversedBy ? who(i.reversedBy) : null, blocked: !!i.blocked,
       target: i.toId, skipTarget, hide: [...(skipTarget ? [i.toId] : []), ...(i.reversedBy ? [i.reversedBy] : [])] });
