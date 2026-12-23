@@ -10,7 +10,8 @@
 const crypto = require('crypto');
 
 // ---------- Heure de nuit : de 2 h à 6 h (heure de la LAN, Europe/Paris par défaut : Vercel tourne en UTC) ----------
-const NIGHT = { from: 2, to: 6, xpMult: 2, casinoBonus: 0.2 };
+// XP ×2, et un tour de roue gratuit en plus au casino (casino.js)
+const NIGHT = { from: 2, to: 6, xpMult: 2 };
 let timeZone = 'Europe/Paris';
 // Heure (0-23) dans un fuseau donné. formatToParts : en français, format() donne « 03 h », pas « 03 ».
 function hourIn(tz, date = new Date()) {
@@ -21,11 +22,9 @@ function isNight(date = new Date()) {
   const h = hourIn(timeZone, date);
   return h >= NIGHT.from && h < NIGHT.to;
 }
-// Gain du casino la nuit : +20 % sur le bénéfice (pas sur la mise rendue)
-function nightPayout(bet, payout) {
-  if (!isNight() || payout <= bet) return payout;
-  return bet + Math.ceil((payout - bet) * (1 + NIGHT.casinoBonus));
-}
+
+// ---------- Points de départ : chaque joueur commence avec, mais ils ne se donnent pas ----------
+const START_POINTS = 100;
 
 // ---------- Le Boss : le 1er du classement, les gages contre lui coûtent moins cher ----------
 const BOSS = { discount: 0.3 };
@@ -90,6 +89,7 @@ module.exports = function mountBonus(app, ctx) {
     if (!Number.isFinite(amount) || amount < 1) throw new HttpError(400, 'Montant invalide');
     const { points } = publicProfile(from);
     if (points < amount) throw new HttpError(409, `Pas assez de points : tu as ${Math.max(0, points)} pts`);
+    if (points - amount < START_POINTS) throw new HttpError(409, `Tes ${START_POINTS} pts de départ ne se donnent pas : tu peux donner ${Math.max(0, points - START_POINTS)} pts au maximum`);
     const gift = { id: newId(), fromId: from.id, toId: to.id, amount, message: String(req.body.message || '').trim().slice(0, 100), at: new Date().toISOString() };
     db.gifts.push(gift);
     saveDb();
@@ -162,7 +162,7 @@ module.exports = function mountBonus(app, ctx) {
   // ---------- Le Boss ----------
   function boss() {
     const r = ranking();
-    if (r.length < 2 || r[0].points <= 0) return null;
+    if (r.length < 2 || r[0].points <= START_POINTS) return null;
     return { id: r[0].id, name: r[0].name, discount: BOSS.discount };
   }
 
@@ -480,7 +480,8 @@ module.exports.playingOf = (play) => (play && play.current && Date.now() - play.
 module.exports.isNight = isNight;
 module.exports.hourIn = hourIn;
 module.exports.setTimeZone = (tz) => { if (tz) timeZone = tz; };
-module.exports.nightPayout = nightPayout;
+module.exports.START_POINTS = START_POINTS;
+module.exports.DOUBLE_XP_HOURS = 3; // durée du ticket « Double XP »
 module.exports.NIGHT = NIGHT;
 module.exports.BOSS = BOSS;
 // Gain net des dons pour un joueur (reçu − donné), utilisé par publicProfile
@@ -488,5 +489,5 @@ module.exports.giftsNet = (db, id) => (db.gifts || []).reduce((s, g) => s + (g.t
 // Le 1er du classement (null si personne n'a de points) : utilisé pour le prix des gages
 module.exports.bossId = (profiles) => {
   const r = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return r.length >= 2 && r[0].points > 0 ? r[0].id : null;
+  return r.length >= 2 && r[0].points > START_POINTS ? r[0].id : null;
 };

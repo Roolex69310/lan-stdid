@@ -55,30 +55,34 @@ storage.attach(db);
 // (un ticket supprimé dans l'admin ne revient pas au redémarrage).
 // previous : anciennes descriptions d'un ticket par défaut, remplacées au démarrage si l'orga ne les a pas modifiées.
 const DEFAULT_REWARDS = [
-  { name: 'Ticket pour la douche', description: "Une douche bien méritée. Présente ton ticket d'or à l'orga.", cost: 100 },
+  // diamond : le seul ticket diamant, très cher exprès (les points reçus en dons ne comptent pas pour l'acheter)
+  { name: 'Ticket pour la douche', diamond: true, description: "Le luxe ultime de la LAN : une vraie douche. Il se mérite, présente ton ticket diamant à l'orga.", cost: 1000,
+    previous: ["Une douche bien méritée. Présente ton ticket d'or à l'orga."] },
   // ruby : « Ticket <person> », dédié à une personne de la LAN (n'importe qui peut l'acheter), rangé à part sur le site.
-  //   win : défi gagné = l'acheteur récupère le prix × win (l'orga tranche dans l'admin) ; max : nombre d'exemplaires en tout
-  { name: 'Lancer de fromage', ruby: true, person: 'Lebig', win: 2,
-    description: 'Un lancer de fromage sur le crâne du Big. Un seul lancer : il touche, tu gagnes. Il rate, tes points sont perdus.', cost: 100,
+  //   win : défi gagné = l'acheteur récupère le prix × win (l'orga tranche dans l'admin) ; max : nombre d'exemplaires en tout ;
+  //   perPlayer : nombre d'essais par joueur (sinon deux complices pourraient gagner en boucle)
+  { name: 'Lancer de fromage', ruby: true, person: 'Lebig', win: 2, perPlayer: 1,
+    description: 'Un lancer de fromage sur le crâne du Big. Un seul lancer : il touche, tu gagnes. Il rate, tes points sont perdus.', cost: 200,
     previous: [
       "Un lancer de fromage sur le crâne du Big. Présente ton ticket d'or à l'orga.",
       "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le prix du ticket (100 pts). Présente ton ticket d'or à l'orga.",
       "Un lancer de fromage sur le crâne du Big. Lancer réussi : l'orga te rembourse le ticket. Raté : tes points sont perdus.",
     ] },
   // effect : ticket qui agit tout seul (pas besoin de le présenter à l'orga)
-  { name: 'Double XP', description: "Ton XP compte double pendant 1 h, dès l'achat.", cost: 70, effect: 'double-xp' },
-  { name: 'Uno Reverse', description: "Le prochain gage qu'on t'inflige repart direct chez celui qui l'a envoyé.", cost: 100, effect: 'reverse' },
-  { name: 'Bouclier', description: "Bloque le prochain gage qu'on t'inflige. L'envoyeur perd ses points.", cost: 60, effect: 'shield' },
-  { name: 'Je choisis le jeu', description: "Tu imposes le prochain jeu à toute la LAN. Présente ton ticket d'or à l'orga.", cost: 80 },
-  { name: 'Viens en 1v1', ruby: true, person: 'Valentos', win: 2, cost: 100,
+  { name: 'Double XP', description: "Ton XP compte double pendant 3 h, dès l'achat.", cost: 40, effect: 'double-xp',
+    previous: ["Ton XP compte double pendant 1 h, dès l'achat."] },
+  { name: 'Uno Reverse', description: "Le prochain gage qu'on t'inflige repart direct chez celui qui l'a envoyé.", cost: 70, effect: 'reverse' },
+  { name: 'Bouclier', description: "Bloque le prochain gage qu'on t'inflige. L'envoyeur perd ses points.", cost: 40, effect: 'shield' },
+  { name: 'Je choisis le jeu', description: "Tu imposes le prochain jeu à toute la LAN. Présente ton ticket d'or à l'orga.", cost: 200 },
+  { name: 'Viens en 1v1', ruby: true, person: 'Valentos', win: 2, perPlayer: 1, cost: 200,
     description: "Un 1v1 contre Valentos sur MW3, celui de 2011. Pas d'excuse de manette, pas de « ça a laggé »." },
-  { name: 'Le premier qui rit', ruby: true, person: 'Vincent', win: 2, cost: 100,
+  { name: 'Le premier qui rit', ruby: true, person: 'Vincent', win: 2, perPlayer: 1, cost: 200,
     description: "Toi et Vincent côte à côte devant un « Essayez de ne pas rire ». Le premier qui craque a perdu, et un sourire ça compte." },
-  { name: 'Dans le pif', ruby: true, person: 'Viktor', win: 2, cost: 100,
+  { name: 'Dans le pif', ruby: true, person: 'Viktor', win: 2, perPlayer: 1, cost: 200,
     description: 'Un squishy, une cible : le nez de Viktor. Tu as un seul lancer, et à côté du nez ça ne compte pas.' },
-  { name: 'Cul sec', ruby: true, person: 'Emilien', win: 2, cost: 100,
+  { name: 'Cul sec', ruby: true, person: 'Emilien', win: 2, perPlayer: 1, cost: 200,
     description: 'Toi contre Emilien, une Despé 25 cL chacun. Le premier qui la termine gagne.' },
-  { name: 'Manucure imposée', ruby: true, person: 'Maéva', max: 1, cost: 150,
+  { name: 'Manucure imposée', ruby: true, person: 'Maéva', max: 1, cost: 300,
     description: "Choisis quelqu'un de la LAN : Maéva lui fait une pose de capsules d'ongles. Il n'y en aura pas deux." },
 ];
 // Bases créées avant cette liste : seul le ticket douche y avait déjà été ajouté
@@ -102,10 +106,16 @@ for (const { previous = [], ...r } of DEFAULT_REWARDS) {
   }
   const old = db.rewards.find((x) => x.name === r.name && previous.includes(x.description));
   if (old) { old.description = r.description; rewardsChanged = true; }
-  // Ticket d'or déjà en vente devenu ticket ruby (lancer de fromage) : converti sur place, son prix ne change pas
-  const gold = r.ruby && db.rewards.find((x) => !x.ruby && x.name.trim().toLowerCase() === r.name.toLowerCase());
-  if (gold) { Object.assign(gold, { ruby: true, person: r.person, win: r.win }); rewardsChanged = true; }
+  // Ticket d'or déjà en vente devenu ruby (lancer de fromage) ou diamant (douche) : converti sur place
+  const same = db.rewards.find((x) => x.name.trim().toLowerCase() === r.name.toLowerCase());
+  if (same && ((r.ruby && !same.ruby) || (r.diamond && !same.diamond))) {
+    for (const k of ['ruby', 'diamond', 'person', 'win', 'perPlayer']) if (r[k]) same[k] = r[k];
+    rewardsChanged = true;
+  }
+  // Nouvelle économie : les tickets par défaut déjà en vente passent aux nouveaux prix, une seule fois
+  if (same && (db.economy || 1) < 2 && same.cost !== r.cost) { same.cost = r.cost; rewardsChanged = true; }
 }
+if ((db.economy || 1) < 2) { db.economy = 2; rewardsChanged = true; }
 // Le Bouclier remplace l'ancien ticket « immunité » (retiré de la vente une seule fois ; les achats restent)
 if (!db.immunityReplaced) {
   db.rewards = db.rewards.filter((r) => !/immunit/i.test(r.name));
@@ -192,14 +202,15 @@ if (!db.playtime) db.playtime = {};
 // Équilibrage : 60 XP/h. Passer du niveau n à n+1 coûte base + step × n XP (25 + 9n)
 // (≈ niv. 2 en 35 min, niv. 5 en 3 h 20, niv. 10 en 11 h, niv. 15 en 23 h).
 // Chaque niveau rapporte des points ajoutés au compteur, plus un bonus tous les 5 niveaux.
+// Repères (avec les 100 pts de départ, sans rien dépenser) : ≈ 240 pts après 4 h de jeu, 610 sur un week-end normal (16 h).
 const XP = {
   perTick: 1,           // XP par minute de jeu
   tickMinMs: 50000,     // au plus 1 minute créditée toutes les 50 s par joueur
   base: 25,
   step: 9,
-  pointsPerLevel: 10,
+  pointsPerLevel: 20,
   milestoneEvery: 5,
-  milestoneBonus: 20,
+  milestoneBonus: 40,
 };
 
 function levelInfo(xp) {
@@ -294,7 +305,7 @@ function publicProfile(p) {
   const lvlPoints = levelPoints(lvl.level);
   // Tickets ruby à défi gagnés : prix × win (le prix reste compté dans spent)
   const ticketWins = db.ticketPurchases.filter((u) => u.profileId === p.id && u.won).reduce((sum, u) => sum + u.cost * u.win, 0);
-  const earned = trophyPoints + bonus + lvlPoints + ticketWins;
+  const earned = bonusModule.START_POINTS + trophyPoints + bonus + lvlPoints + ticketWins;
   // Les gages et les tickets d'or achetés sont retirés des points (un ticket remboursé ne compte plus)
   const spent = db.inflictions.filter((i) => i.fromId === p.id).reduce((sum, i) => sum + i.cost, 0)
     + db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded).reduce((sum, u) => sum + u.cost, 0);
@@ -477,7 +488,7 @@ app.get('/api/state', (req, res) => {
   res.json({
     games: loadGames(), profiles,
     trophies: db.trophies, awards: db.awards,
-    rewards: db.rewards, purchases: db.ticketPurchases,
+    rewards: db.rewards, purchases: db.ticketPurchases, startPoints: bonusModule.START_POINTS,
     forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
     adjustments: db.adjustments,
     // Le Boss (1er du classement) et les bonus du joueur (bonus.js, casino.js) : toujours dans la même requête
@@ -690,9 +701,12 @@ app.post('/api/rewards/:id/buy', (req, res) => {
   const reward = db.rewards.find((r) => r.id === req.params.id);
   if (!reward) throw new HttpError(404, "Ce ticket n'est plus en vente");
   const profile = findProfile(req.body.profileId);
-  const { points } = publicProfile(profile);
-  const sold = db.ticketPurchases.filter((u) => u.rewardId === reward.id && !u.refunded).length;
-  if (reward.max && sold >= reward.max) throw new HttpError(409, 'Trop tard : ce ticket est déjà vendu');
+  const { points, gifts } = publicProfile(profile);
+  const sold = db.ticketPurchases.filter((u) => u.rewardId === reward.id && !u.refunded);
+  if (reward.max && sold.length >= reward.max) throw new HttpError(409, 'Trop tard : ce ticket est déjà vendu');
+  if (reward.perPlayer && sold.filter((u) => u.profileId === profile.id).length >= reward.perPlayer) throw new HttpError(409, 'Tu as déjà tenté ce défi : un seul essai par joueur');
+  const ownPoints = points - Math.max(0, gifts);
+  if (reward.diamond && points >= reward.cost && ownPoints < reward.cost) throw new HttpError(409, `Le ticket diamant se mérite : les dons ne comptent pas, il te manque ${reward.cost - ownPoints} pts à toi`);
   if (points < reward.cost) throw new HttpError(409, `Pas assez de points : il te manque ${reward.cost - points} pts`);
   // Nom et prix copiés dans l'achat : le ticket reste valable même si l'orga le retire de la vente
   const purchase = {
@@ -701,10 +715,11 @@ app.post('/api/rewards/:id/buy', (req, res) => {
   };
   if (reward.effect) purchase.effect = reward.effect;
   if (reward.ruby) Object.assign(purchase, { ruby: true, person: reward.person, ...(reward.win ? { win: reward.win } : {}) });
-  // Double XP : appliqué tout de suite (1 h, cumulable) ; Bouclier / Uno Reverse : en réserve jusqu'au prochain gage
+  if (reward.diamond) purchase.diamond = true;
+  // Double XP : appliqué tout de suite (3 h, cumulable) ; Bouclier / Uno Reverse : en réserve jusqu'au prochain gage
   if (reward.effect === 'double-xp') {
     const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
-    play.doubleUntil = Math.max(Date.now(), play.doubleUntil || 0) + 60 * 60000;
+    play.doubleUntil = Math.max(Date.now(), play.doubleUntil || 0) + bonusModule.DOUBLE_XP_HOURS * 3600000;
     purchase.used = true;
   }
   db.ticketPurchases.push(purchase);

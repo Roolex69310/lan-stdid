@@ -6,13 +6,14 @@
 // server.js). Une main de blackjack en cours a payout = 0 : sa mise est déjà retirée.
 // =========================================================
 const crypto = require('crypto');
-const { nightPayout } = require('./bonus'); // heure de nuit : le casino paie +20 % sur les gains
+const { isNight, DOUBLE_XP_HOURS } = require('./bonus');
 
 const CASINO = {
   minBet: 1,
-  maxBet: 500,
+  maxBet: 100, // un gros coup ne doit pas valoir tout un week-end de jeu
   wheelMinBet: 30, // la roue fait gagner des lots de la boutique : mise minimum pour que ça reste équilibré
-  freeSpinHours: 12, // roue gratuite : un tour offert (mise de 30 pts offerte) toutes les 12 h par joueur
+  freeSpinHours: 12, // roue gratuite : un tour offert (mise de 30 pts offerte) toutes les 12 h par joueur,
+  // + un tour de plus pendant l'heure de nuit (2 h - 6 h). Pas de bonus sur les gains : le casino deviendrait rentable.
   jackpotSeed: 100,  // jackpot commun de la machine à sous : remis à 100 pts après chaque gagnant
   jackpotShare: 0.05, // 5 % de chaque mise à la machine à sous (1 pt minimum) va dans le jackpot
 };
@@ -105,13 +106,20 @@ module.exports = function mountCasino(app, ctx) {
   }
   ensure();
   app.use('/api', (req, res, next) => { ensure(); next(); }); // pour les routes ci-dessous
-  // Prochain tour gratuit de la roue (0 = disponible maintenant)
-  function freeSpinAt(profileId) {
-    const last = db.casino.filter((c) => c.profileId === profileId && c.detail?.free).pop();
+  // Prochain tour gratuit normal, toutes les 12 h (0 = disponible maintenant)
+  const freeSpins = (profileId, night) => db.casino.filter((c) => c.profileId === profileId && c.detail?.free && !!c.detail.night === night);
+  function normalSpinAt(profileId) {
+    const last = freeSpins(profileId, false).pop();
     if (!last) return 0;
     const at = new Date(last.at).getTime() + CASINO.freeSpinHours * 3600000;
     return at > Date.now() ? at : 0;
   }
+  // Tour offert de l'heure de nuit : un par nuit (la nuit dure 4 h, le précédent date donc d'une autre nuit s'il a plus de 5 h)
+  function nightSpinReady(profileId) {
+    const last = freeSpins(profileId, true).pop();
+    return isNight() && (!last || Date.now() - new Date(last.at).getTime() > 5 * 3600000);
+  }
+  const freeSpinAt = (profileId) => (nightSpinReady(profileId) ? 0 : normalSpinAt(profileId));
 
   function checkOpen() {
     if (!db.casinoOpen) throw new HttpError(403, "Le casino est fermé par l'orga pour l'instant");
@@ -137,7 +145,7 @@ module.exports = function mountCasino(app, ctx) {
 
   // Lots de la roue : un ticket d'or au hasard (gratuit) ou un gage gratuit infligé à un pote au hasard
   function freeTicket(profile) {
-    const pool = db.rewards.filter((r) => r.cost > 0 && !r.ruby); // tickets d'or seulement, pas les ruby
+    const pool = db.rewards.filter((r) => r.cost > 0 && !r.ruby && !r.diamond); // tickets d'or seulement
     if (!pool.length) return null;
     const reward = pool[rnd(pool.length)];
     const purchase = {
@@ -147,7 +155,7 @@ module.exports = function mountCasino(app, ctx) {
     if (reward.effect) purchase.effect = reward.effect;
     if (reward.effect === 'double-xp') {
       const play = db.playtime[profile.id] || (db.playtime[profile.id] = { xp: 0, minutes: 0, games: {}, lastTick: 0 });
-      play.doubleUntil = Math.max(Date.now(), play.doubleUntil || 0) + 60 * 60000;
+      play.doubleUntil = Math.max(Date.now(), play.doubleUntil || 0) + DOUBLE_XP_HOURS * 3600000;
       purchase.used = true;
     }
     db.ticketPurchases.push(purchase);
@@ -205,7 +213,6 @@ module.exports = function mountCasino(app, ctx) {
       else if (p === d) { st.result = 'push'; entry.payout = entry.bet; }
       else { st.result = 'lose'; entry.payout = 0; }
     }
-    entry.payout = nightPayout(entry.bet, entry.payout);
     entry.done = true;
     log(profile, 'blackjack', entry.bet, entry.payout);
   }
@@ -228,7 +235,7 @@ module.exports = function mountCasino(app, ctx) {
       jackpot: db.jackpot.pot,
       freeSpinAt: req.query.profileId ? freeSpinAt(String(req.query.profileId)) : null,
       freeSpinStake: CASINO.wheelMinBet,
-      night: require('./bonus').isNight(),
+      night: isNight(),
       feed: db.casino.filter((c) => c.done).slice(-30).reverse().map(feedItem),
     });
   });
@@ -239,7 +246,7 @@ module.exports = function mountCasino(app, ctx) {
     const bet = takeBet(profile, req.body.bet);
     const reels = [slotSpin(), slotSpin(), slotSpin()];
     const mult = slotPay(reels);
-    let payout = nightPayout(bet, bet * mult);
+    let payout = bet * mult;
     // Jackpot commun : une part de chaque mise l'alimente, ⛪⛪⛪ le remporte en plus du ×100
     db.jackpot.pot += Math.max(1, Math.round(bet * CASINO.jackpotShare));
     let jackpot = 0;
@@ -276,7 +283,6 @@ module.exports = function mountCasino(app, ctx) {
       const kind = ROULETTE_KINDS[b.kind];
       if (kind.test(n, b.value)) { b.won = b.amount * (kind.pays + 1); payout += b.won; } else b.won = 0;
     }
-    payout = nightPayout(totalBet, payout);
     record(profile, 'roulette', totalBet, payout, { number: n, bets: clean });
     saveDb();
     log(profile, 'roulette', totalBet, payout);
@@ -292,18 +298,19 @@ module.exports = function mountCasino(app, ctx) {
       const at = freeSpinAt(profile.id);
       if (at) throw new HttpError(409, `Prochain tour gratuit dans ${Math.ceil((at - Date.now()) / 60000)} min`);
     }
+    const nightSpin = free && normalSpinAt(profile.id) > 0; // le tour normal n'est pas prêt : c'est celui de la nuit
     const stake = free ? CASINO.wheelMinBet : takeBet(profile, req.body.bet, CASINO.wheelMinBet);
     const bet = free ? 0 : stake;
     const index = rnd(WHEEL.length);
     const seg = WHEEL[index];
     // Tour gratuit : on reçoit ce que paierait une mise de 30 pts (×2 = 60, remboursé = 30, perdu = 0)
-    let payout = nightPayout(stake, stake * seg.mult);
+    let payout = stake * seg.mult;
     let prize = null;
     if (seg.id === 'ticket') prize = freeTicket(profile);
     if (seg.id === 'gage') prize = freeGage(profile);
     if ((seg.id === 'ticket' || seg.id === 'gage') && !prize) payout = free ? stake : bet; // boutique vide : on rembourse (ou on offre la mise)
     payout = Math.max(0, payout);
-    record(profile, 'wheel', bet, payout, { index, segment: seg.id, prize, free, stake });
+    record(profile, 'wheel', bet, payout, { index, segment: seg.id, prize, free, stake, ...(nightSpin ? { night: true } : {}) });
     saveDb();
     if (prize) checkAutoTrophies();
     log(profile, 'wheel', bet, payout);
@@ -347,7 +354,7 @@ module.exports = function mountCasino(app, ctx) {
   // Résumé léger inclus dans /api/state (pas de requête en plus) : jackpot et prochain tour gratuit
   function lite(profileId) {
     ensure();
-    return { open: db.casinoOpen, jackpot: db.jackpot.pot, freeSpinAt: profileId ? freeSpinAt(profileId) : null, night: require('./bonus').isNight() };
+    return { open: db.casinoOpen, jackpot: db.jackpot.pot, freeSpinAt: profileId ? freeSpinAt(profileId) : null, night: isNight() };
   }
 
   // Admin : ouvrir / fermer le casino, et bilan

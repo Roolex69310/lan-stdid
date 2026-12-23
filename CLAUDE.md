@@ -72,8 +72,8 @@ Choix importants :
 - **Bonus** (`server/bonus.js`, monté par server.js, champs créés à la demande par `ensure()` car en ligne la base est
   rechargée depuis Redis) : `db.gifts` (dons libres), `db.teams` (équipes de 2, score = somme des points, trophée
   « Équipe championne » donné par l'orga), le **Boss** = 1er du classement (gages contre lui −30 %, `bossId()`),
-  l'**heure de nuit** 2 h-6 h dans `TIME_ZONE` (`isNight()` / `hourIn()` : XP ×2, casino +20 % sur les gains via
-  `nightPayout()`, thème nuit sur le site), le **Killer** (`db.killer` : cibles en boucle, mission, demande → confirmation
+  l'**heure de nuit** 2 h-6 h dans `TIME_ZONE` (`isNight()` / `hourIn()` : XP ×2, un tour de roue gratuit en plus
+  (`detail.night`), thème nuit sur le site ; **pas de bonus sur les gains**, le casino deviendrait rentable), le **Killer** (`db.killer` : cibles en boucle, mission, demande → confirmation
   de la cible ou de l'orga, +30 pts par victime / +100 au gagnant via `db.adjustments` `source: 'killer'`), le **Wrapped**
   (`/api/wrapped`, visible quand `db.wrappedOpen`). Le tout arrive dans `/api/state?profileId=` (champ `bonus`, + `boss`),
   le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, `seedGameTrophies()`,
@@ -113,7 +113,7 @@ Choix importants :
   gratuit** toutes les 12 h (mise de 30 pts offerte, `detail.free`).
 - **Casino** (`server/casino.js`, monté par server.js) : `db.casino` = parties `{ profileId, game, bet, payout, done,
   detail }`, net = payout − bet (main de blackjack en cours : payout 0, mise déjà retirée). Tirages côté serveur
-  (`crypto.randomInt`), mise 1-500 pts (roue : 30 min), jamais plus que ses points. `db.casinoOpen` (admin).
+  (`crypto.randomInt`), mise 1-100 pts (roue : 30 min), jamais plus que ses points. `db.casinoOpen` (admin).
   Roue : ×2 / remboursé / perdu / ticket offert / gage offert à un pote au hasard (achats `casino: true`, coût 0,
   mêmes protections Uno Reverse / Bouclier, **non comptés** dans les trophées auto `given` / `tickets`).
 - Tickets d'or (`/api/rewards`, champ `cost`) : **achetés** avec les points (`POST /api/rewards/:id/buy`,
@@ -122,7 +122,11 @@ Choix importants :
 - **Tickets ruby** : mêmes `db.rewards` / `db.ticketPurchases` avec `ruby: true` + `person` (« Ticket Viktor », copiés dans l'achat), section
   `#ruby-zone` sous les tickets d'or, `ticketSvg(size, person)`. `win` = défi : `POST /api/ticket-purchases/:id { won }` verse prix × `win`
   (compté dans `earned` ; perdu = `used` sans `won` ; jamais `won` et `refunded` ensemble). `max` = nombre d'exemplaires (vérifié à l'achat,
-  un remboursement le remet en vente). Jamais offerts par la roue du casino.
+  un remboursement le remet en vente), `perPlayer` = essais par joueur. Jamais offerts par la roue du casino.
+- **Ticket diamant** (`diamond: true`) : un seul, la douche (1000 pts), carte `#diamond` en haut de l'onglet ; les dons reçus ne comptent
+  pas pour l'acheter. Ne pas en ajouter d'autre, il doit rester unique et très dur à avoir.
+- **Économie** : `START_POINTS` (100, dans `earned`, non donnables, bonus.js), repère ≈ 600 pts par week-end normal. Un gage ≈ 40, un défi
+  ruby 200, le diamant 1000. `db.economy` = version des prix : les prix par défaut ne sont appliqués qu'une fois aux bases existantes.
 - Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec les points (retirés du score).
   Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
   (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).
@@ -146,7 +150,7 @@ Choix importants :
   GetLastInputInfo + XInput pour les manettes) → `onPlaySample()` dans main.js envoie `POST /api/xp/tick`
   une fois par minute si un jeu (champ `process` de games.json) tourne, a été **au premier plan** pendant la minute
   (fenêtre active relevée toutes les 2 s, champ `fg` ; sinon `bg` → « en arrière-plan : pas d'XP ») et que le joueur n'est pas AFK (5 min).
-  Serveur : `db.playtime`, constantes `XP` (60 XP/h, niveau n→n+1 = 25 + 9n XP, +10 pts/niveau, +20 tous les
+  Serveur : `db.playtime`, constantes `XP` (60 XP/h, niveau n→n+1 = 25 + 9n XP, +20 pts/niveau, +40 tous les
   5 niveaux, `levelInfo()` / `levelPoints()`), points des niveaux comptés dans `earned`. Site : barre « tube
   de verre » `#xp` (canvas `xpFx` : bulles + étincelles, masque CSS en vague), overlay `#unlock.level` ;
   launcher : pop-up `theme: 'level'` (`checkLevelUp()`), état « en jeu » envoyé au site (canal `playing`).
