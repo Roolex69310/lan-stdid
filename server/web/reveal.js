@@ -23,6 +23,7 @@
     if (running) { if (!r.hidden) markAllSeen(); return; } // rien ne doit s'animer sous la cinématique
     clearTimeout(timer);
     const left = r.at - now();
+    if (left > 0) FX.preload().catch(() => {}); // la musique se télécharge pendant le compte à rebours
     if (left > 0) { timer = setTimeout(() => run(r, true), Math.max(0, left - 3000)); return; } // dévoilement programmé
     if (r.hidden || !isTeaser()) return;
     markAllSeen();
@@ -41,7 +42,7 @@
   async function run(r, live) {
     running = true;
     try {
-      let s = { offset: state.clockOffset || 0, dates: '' };
+      let s = { offset: state.clockOffset || 0, dates: '', program: [] };
       try {
         s = await FX.sync();
         if (live && s.revealAt !== r.at) { running = false; refresh(); return; } // l'orga a annulé
@@ -55,7 +56,7 @@
       else {
         await visible();
         const t0 = performance.now(), onTime = live && clock() < 20;
-        await FX.play({ clock: onTime ? clock : () => (performance.now() - t0) / 1000, players: state.profiles, dates: s.dates, skippable: !onTime });
+        await FX.play({ clock: onTime ? clock : () => (performance.now() - t0) / 1000, players: state.profiles, dates: s.dates, program: s.program, skippable: !onTime });
       }
     } catch (err) { console.error(err); } // quoi qu'il arrive, le site se déverrouille
     await unlock();

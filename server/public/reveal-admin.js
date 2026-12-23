@@ -75,9 +75,9 @@
           document.head.append(s);
         });
       }
-      const [players, { dates }] = await Promise.all([api('GET', '/api/profiles'), api('GET', '/api/info')]);
+      const [players, { dates }, { days }] = await Promise.all([api('GET', '/api/profiles'), api('GET', '/api/info'), api('GET', '/api/admin/program')]);
       const t0 = performance.now() + 600;
-      RevealFX.play({ clock: () => (performance.now() - t0) / 1000, players, dates, skippable: true });
+      RevealFX.play({ clock: () => (performance.now() - t0) / 1000, players, dates, program: days, skippable: true });
     } catch (err) { showErr(err); }
   });
 

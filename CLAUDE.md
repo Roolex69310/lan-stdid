@@ -30,7 +30,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     bonus.js/.css   équipes + dons (Classement), Killer (Trophées), thème nuit, Wrapped (overlay de fin de LAN)
     happening-fx.js + happening.css   annonce plein écran d'un happening + sons + lecteur ASMR (partagés site / launcher)
     happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
-    reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + Web Audio, 38 s), partagée site / launcher / aperçu admin
+    reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + sons/reveal.mp3, 51,5 s), partagée site / launcher / aperçu admin
     reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
@@ -96,8 +96,9 @@ Choix importants :
   Un nouvel onglet est caché tout seul (seuls `games` et `settings` restent) ; un nouvel élément hors onglet (barre, bandeau) est à
   ajouter à la règle `html.lan-teaser` de reveal.css. L'orga voit tout avec le mot de passe admin ou la clé (en-tête `x-lan-key`,
   lien `/?orga=<clé>`). `start` met `at` = +25 s ; dès que `at` est passé tout est visible (pas de minuteur). La cinématique est
-  calculée à partir d'une horloge `t` (celle du serveur) : scénario `T`, scènes `FEATURES`, musique `score()` dans reveal-fx.js ;
-  sa durée (38 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.
+  calculée à partir d'une horloge `t` (celle du serveur) : repères `T` calés sur les temps forts de `sons/reveal.mp3` (130 BPM, drop à
+  14,00 s = entrée dans la nef), scènes `FEATURES`, fin = programme du week-end (`programApi.days()` envoyé par `/api/info` une fois
+  lancé). Sa durée `LENGTH` (51,5 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).

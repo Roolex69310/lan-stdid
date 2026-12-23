@@ -90,7 +90,7 @@ module.exports = function mountProgram(app, ctx) {
     res.json({ show: db.programShow || null });
   });
 
-  return { announces };
+  return { announces, days: () => parse(text()) };
 };
 
 module.exports.parse = parse;

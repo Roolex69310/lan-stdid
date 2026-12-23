@@ -445,8 +445,10 @@ app.get('/api/sound-bank', (req, res) => {
   res.json({ sounds: files.map((f) => 'sons/banque/' + encodeURIComponent(f)) });
 });
 
-// now / revealAt : la cinématique du dévoilement se cale sur l'horloge du serveur (web/reveal-fx.js)
-app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '', now: Date.now(), revealAt: revealApi.at() }));
+// now / revealAt : la cinématique du dévoilement se cale sur l'horloge du serveur (web/reveal-fx.js) et finit par le
+// programme du week-end (envoyé seulement une fois le dévoilement lancé)
+app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '', now: Date.now(), revealAt: revealApi.at(),
+  ...(revealApi.at() ? { program: programApi.days() } : {}) }));
 
 // Tout l'état en une requête (site et launcher le demandent toutes les 15 s : 1 requête au lieu de 6)
 app.get('/api/state', (req, res) => {

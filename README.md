@@ -242,10 +242,11 @@ Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le re
    Réglages → **Accès orga** (mot de passe admin).
 4. **👁 Aperçu de l'animation** la joue seulement sur ton écran, autant de fois que tu veux.
 5. **Le jour J** : tout le monde a le launcher ouvert, le son monté → **🎬 DÉVOILER EN DIRECT**. 25 s plus tard, la même
-   cinématique (38 s) part au même instant sur tous les écrans, puis les onglets se déverrouillent un par un.
+   cinématique (51 s) part au même instant sur tous les écrans, se termine par le **programme du week-end** (celui de la carte
+   📅 de l'admin : vérifie-le avant), puis les onglets se déverrouillent un par un.
    Tu peux **annuler** jusqu'à 8 s avant le départ. Un retardataire la verra à sa prochaine ouverture.
 
-Pour ta propre musique : `server/web/sons/reveal.mp3` (voir `server/web/sons/LISEZMOI.md`). Un PC réglé sur « animations réduites »
+La musique est `server/web/sons/reveal.mp3` (pour la changer : `server/web/sons/LISEZMOI.md`). Un PC réglé sur « animations réduites »
 dans Windows voit une version calme (fondus, sans vol ni flash).
 
 ## Le launcher Windows (optionnel)

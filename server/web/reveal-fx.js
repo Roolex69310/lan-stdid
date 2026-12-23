@@ -1,18 +1,20 @@
 // =========================================================
-// Le grand dévoilement du jour J : cinématique plein écran (38 s, image + musique).
+// Le grand dévoilement du jour J : cinématique plein écran (51,5 s, image + musique).
 // Partagée par le site (reveal.js), les fenêtres du launcher (happening-window.js) et l'aperçu de l'admin.
 //
-// Scénario (en secondes) : 0 coupure de courant → 1,6 terminal → 8 / 10 / 12 le glas sonne 3-2-1 et l'église
-// du logo se construit → 14 la porte s'ouvre, on vole dans la nef (WebGL) et chaque fonction arrive sur un temps
-// fort → 30 on traverse la rosace, elle explose → logo, cloches, feux d'artifice → 36,5 fondu vers le site.
+// Scénario (en secondes) : 0 coupure de courant → 1,6 terminal → 8,5 / 10,3 / 12,2 le glas 3-2-1 et l'église
+// du logo se construit → 14 LE DROP : la porte s'ouvre, on vole dans la nef (WebGL) → 16,3 une fonction par mesure
+// → 31 on traverse la rosace, elle explose → logo, « Place au programme » → 34,8 le programme du week-end (celui de
+// l'admin, server/program.js) → 50 fondu vers le site.
 //
 // Tout est calculé à partir d'une horloge t (secondes depuis le départ, à l'heure du serveur) : tous les PC sont
 // synchronisés, image et son, et une fenêtre qui charge en retard rejoint l'animation au bon endroit.
-// Musique : web/sons/reveal.mp3 si le fichier existe, sinon la musique de synthèse ci-dessous (Web Audio).
+// Musique : web/sons/reveal.mp3 (fondus déjà dans le fichier). Les repères T ci-dessous sont calés sur ses temps
+// forts : si on change de musique, il faut les recaler (ou couper le nouveau fichier pour qu'il tombe pareil).
 // « Animations réduites » dans Windows : même déroulé et même musique, mais sans vol, secousses ni flashs.
 // =========================================================
 window.RevealFX = (() => {
-  const LENGTH = 38; // même durée que REVEAL.length dans server/reveal.js
+  const LENGTH = 51.5; // même durée que REVEAL.length dans server/reveal.js
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -21,8 +23,11 @@ window.RevealFX = (() => {
   const mix = (a, b, k) => a + (b - a) * k;
   const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 
-  const T = { off: 0.9, term: 1.6, tolls: [8, 10, 12], door: 13, drop: 14, features: 16, rest: 28, boom: 30, out: 36.5 };
-  const BAR = 2; // une mesure à 120 BPM : une fonction par mesure
+  // Repères de reveal.mp3 (130 BPM) : drop à 14,00 ; 16,30 début de 8 mesures ; 31,07 la basse se coupe puis refrappe ;
+  // 43,54 et 45,87 dernières frappes, puis la musique s'éteint
+  const BEAT = 1.847 / 4, BAR = BEAT * 4;
+  const T = { off: 0.9, term: 1.6, tolls: [14 - 3 * BAR, 14 - 2 * BAR, 14 - BAR], door: 13, drop: 14, features: 16.3, rest: 16.3 + 6 * BAR, boom: 31.07,
+    program: 31.07 + 2 * BAR, hits: [43.54, 45.87], out: 50 };
 
   // Couleurs (r, g, b de 0 à 1) : lumière de la nef pendant chaque scène
   const VIOLET = [0.73, 0.55, 1], PINK = [1, 0.31, 0.85], GOLD = [1, 0.78, 0.24], RED = [1, 0.2, 0.36], LIME = [0.71, 1, 0.23],
@@ -83,198 +88,39 @@ window.RevealFX = (() => {
   }
 
   // =========================================================
-  // Musique et sons (Web Audio, rien à télécharger)
+  // Musique
   // =========================================================
-  // Fabrique les instruments sur un contexte audio et renvoie la partition : [{ t, play(heure audio) }]
-  function score(ac, dest, lines) {
-    const master = ac.createGain(), comp = ac.createDynamicsCompressor(), verb = ac.createConvolver(), send = ac.createGain(), pads = ac.createGain(),
-      boost = ac.createGain(), limit = ac.createWaveShaper();
-    master.gain.value = 0.62;
-    comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
-    // Plus de volume, puis limiteur doux : jamais de saturation, même quand tout sonne en même temps
-    boost.gain.value = 1.7; limit.oversample = '2x';
-    limit.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i / 1024 - 1) * 4) * 0.97);
-    const pre = ac.createGain(); pre.gain.value = 0.25; // la courbe couvre ±4
-    master.connect(comp).connect(boost).connect(pre).connect(limit).connect(dest);
-    // Réverbération de cathédrale : bruit qui s'éteint en 3,5 s
-    const ir = ac.createBuffer(2, ac.sampleRate * 3.5, ac.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = ir.getChannelData(c);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2);
-    }
-    verb.buffer = ir; send.gain.value = 0.5;
-    send.connect(verb).connect(master);
-    pads.connect(master); pads.connect(send);
-    const hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-    { const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-
-    function env(g, t, a, dur, peak) {
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(peak, t + a);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    }
-    function osc(t, f, dur, { type = 'sine', g = 0.1, a = 0.006, to = 0, lp = 0, lpTo = 0, q = 0.7, detune = 0, out = master, wet = false } = {}) {
-      const o = ac.createOscillator(), v = ac.createGain();
-      o.type = type; o.detune.value = detune;
-      o.frequency.setValueAtTime(f, t);
-      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-      env(v, t, a, dur, g);
-      let n = o;
-      if (lp) {
-        const fl = ac.createBiquadFilter();
-        fl.type = 'lowpass'; fl.Q.value = q; fl.frequency.setValueAtTime(lp, t);
-        if (lpTo) fl.frequency.exponentialRampToValueAtTime(lpTo, t + dur);
-        n = n.connect(fl);
-      }
-      n.connect(v).connect(out);
-      if (wet) v.connect(send);
-      o.start(t); o.stop(t + dur + 0.05);
-    }
-    function noise(t, dur, { g = 0.1, type = 'bandpass', f = 1000, to = 0, q = 0.8, a = 0.004, swell = false, wet = false } = {}) {
-      const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), v = ac.createGain();
-      s.buffer = hiss; s.loop = true;
-      fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t);
-      if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur);
-      if (swell) { v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(g, t + dur * 0.97); v.gain.linearRampToValueAtTime(0, t + dur); } // monte puis coupe net
-      else env(v, t, a, dur, g);
-      s.connect(fl).connect(v).connect(master);
-      if (wet) v.connect(send);
-      s.start(t, Math.random()); s.stop(t + dur + 0.05);
-    }
-    // Cloche d'église : partiels inharmoniques d'une vraie cloche (bourdon, prime, tierce mineure, quinte, nominal…)
-    function bell(t, f, g = 0.2, dur = 5) {
-      [[0.5, 0.55, 1], [1, 1, 0.8], [1.19, 0.6, 0.62], [1.5, 0.4, 0.5], [2, 0.8, 0.42], [2.52, 0.3, 0.3], [3.01, 0.25, 0.22], [4.17, 0.16, 0.14]]
-        .forEach(([r, amp, life]) => osc(t, f * r, dur * life, { g: g * amp * 0.5, a: 0.003, detune: rnd(4, -4), wet: true }));
-      noise(t, 0.06, { g: g * 0.5, f: 3200, q: 1.5 });
-    }
-    const kick = (t, g = 0.9) => {
-      osc(t, 150, 0.32, { g, a: 0.002, to: 42 });
-      noise(t, 0.02, { g: g * 0.25, type: 'highpass', f: 3000 });
-      pads.gain.setValueAtTime(0.3, t); pads.gain.linearRampToValueAtTime(1, t + 0.36); // les nappes « respirent » avec le kick
-    };
-    const clap = (t, g = 0.3) => { for (const d of [0, 0.012, 0.026]) noise(t + d, 0.16, { g: g * 0.6, f: 1700, q: 0.9, wet: d > 0.02 }); };
-    const hat = (t, g = 0.07, dur = 0.05) => noise(t, dur, { g, type: 'highpass', f: 8500 });
-    const impact = (t, g = 1) => {
-      osc(t, 95, 1.8, { g: 0.9 * g, a: 0.003, to: 27 });
-      noise(t, 1.6, { g: 0.55 * g, type: 'lowpass', f: 6000, to: 160, wet: true });
-    };
-    const chord = (t, notes, dur, g, lp = 1800, lpTo = 0) => {
-      for (const n of notes) for (const d of [-11, 0, 12]) osc(t, n, dur, { type: 'sawtooth', g: g / 3, a: 0.02, lp, lpTo, detune: d, out: pads });
-    };
-
-    const ev = [];
-    const at = (t, play) => ev.push({ t, play });
-    const N = (m) => 440 * Math.pow(2, (m - 69) / 12); // numéro MIDI → fréquence
-
-    // 0 – 1,6 : grésillements, puis le courant tombe
-    at(0, (t) => { osc(t, 50, 0.95, { type: 'sawtooth', g: 0.1, lp: 500 }); for (const d of [0, 0.3, 0.62]) noise(t + d, 0.12, { g: 0.35, f: 2400, q: 0.5 }); });
-    at(T.off, (t) => { osc(t, 1100, 0.75, { type: 'sawtooth', g: 0.22, to: 28, lp: 2600, lpTo: 90 }); osc(t, 60, 0.8, { g: 0.6, to: 24 }); noise(t, 0.05, { g: 0.6, type: 'highpass', f: 2000 }); });
-    // 1,6 – 8 : bourdon grave, battement de cœur, frappe au clavier
-    at(1.7, (t) => { for (const [f, d] of [[36.7, 0], [55, 6], [73.4, -7]]) osc(t, f, 6.6, { type: 'sawtooth', g: 0.13, a: 3, lp: 110, lpTo: 620, detune: d, wet: true }); });
-    for (let s = 2.5; s < 7.6; s += 1) at(s, (t) => { osc(t, 62, 0.22, { g: 0.55, to: 38 }); osc(t + 0.2, 54, 0.2, { g: 0.35, to: 34 }); });
-    for (const [start, text] of lines) for (let i = 0; i < text.length; i++) if (text[i] !== ' ') at(start + i / CPS, (t) => noise(t, 0.018, { g: 0.05, f: rnd(5200, 3400), q: 3 }));
-    for (let i = 0; i < 8; i++) at(7.25 + i * 0.08, (t) => osc(t, N(74 + i * 2), 0.07, { type: 'square', g: 0.035, lp: 4000 }));
-    // 8, 10, 12 : le glas
-    T.tolls.forEach((s, i) => {
-      at(s - 0.9, (t) => noise(t, 0.9, { g: 0.16, type: 'highpass', f: 1200, to: 7000, swell: true, wet: true }));
-      at(s, (t) => { bell(t, 146.8, 0.42, 6.5); bell(t, 73.4, 0.3, 7); impact(t, 0.75 + i * 0.12); });
-      at(s + 0.02, (t) => chord(t, [N(38), N(45), N(50 + i * 3)], 1.95, 0.05 + i * 0.03, 200, 700 + i * 700));
-    });
-    // Montée vers l'ouverture de la porte, puis un quart de seconde de silence
-    const rise = (from, to) => {
-      at(from, (t) => {
-        noise(t, to - from, { g: 0.34, type: 'highpass', f: 300, to: 9000, swell: true });
-        osc(t, 110, to - from, { type: 'sawtooth', g: 0.12, a: (to - from) * 0.95, to: 880, lp: 500, lpTo: 6000 });
-      });
-      for (let s = from + (to - from) * 0.3, step = 0.25; s < to - 0.02; s += step) {
-        if (s > from + (to - from) * 0.7) step = 0.0625; else if (s > from + (to - from) * 0.5) step = 0.125;
-        const k = (s - from) / (to - from);
-        at(s, (t) => noise(t, 0.09, { g: 0.08 + 0.26 * k * k, f: 1100 + 1600 * k, q: 0.8 }));
-      }
-    };
-    rise(11.75, 13.75);
-    rise(28, 29.75);
-    // 14 – 28 : le vol. Ré mineur, une harmonie par mesure
-    const BARS = [
-      { r: 38, c: [62, 65, 69], m: [81, 0, 77, 0, 74, 0, 76, 77] },
-      { r: 34, c: [58, 62, 65], m: [77, 0, 74, 0, 70, 0, 72, 74] },
-      { r: 41, c: [60, 65, 69], m: [81, 0, 77, 0, 72, 0, 74, 76] },
-      { r: 36, c: [60, 64, 67], m: [79, 0, 76, 0, 72, 0, 74, 76] },
-      { r: 38, c: [62, 65, 69], m: [74, 0, 77, 0, 81, 0, 82, 81] },
-      { r: 34, c: [62, 65, 70], m: [82, 0, 81, 0, 77, 0, 74, 77] },
-      { r: 31, c: [62, 67, 70], m: [79, 0, 82, 0, 86, 0, 84, 82] },
-      { r: 33, c: [61, 64, 69], m: [81, 0, 0, 0, 85, 0, 0, 0] },
-    ];
-    BARS.forEach((b, i) => {
-      const s = T.drop + i * BAR, last = i === BARS.length - 1;
-      at(s, (t) => {
-        chord(t, b.c.map(N), 2.05, last ? 0.1 : 0.13, last ? 700 : 2600, last ? 5200 : 1300);
-        impact(t, i === 0 ? 1 : 0.5);
-        if (i) noise(t, 0.5, { g: 0.12, type: 'highpass', f: 6000, wet: true }); // cymbale
-      });
-      if (!last) at(s + 1.65, (t) => noise(t, 0.35, { g: 0.22, f: 500, to: 5200, q: 1.1, swell: true })); // souffle entre deux scènes
-      b.m.forEach((n, k) => { if (n) at(s + k * 0.25, (t) => { bell(t, N(n), 0.09, 1.5); osc(t, N(n), 0.3, { type: 'square', g: 0.028, lp: 3600, wet: true }); }); });
-      if (last) return;
-      for (let k = 0; k < 4; k++) {
-        at(s + k * 0.5, (t) => kick(t));
-        if (k % 2) at(s + k * 0.5, (t) => clap(t));
-        at(s + k * 0.5 + 0.25, (t) => { hat(t, 0.1, 0.11); osc(t, N(b.r), 0.24, { type: 'sawtooth', g: 0.3, lp: 900, lpTo: 180, q: 5 }); });
-        at(s + k * 0.5 + 0.375, (t) => osc(t, N(b.r), 0.12, { type: 'sawtooth', g: 0.2, lp: 700, lpTo: 180, q: 5 }));
-      }
-      for (let k = 0; k < 16; k++) {
-        const n = b.c[k % 3] + (k % 6 > 2 ? 24 : 12);
-        at(s + k * 0.125, (t) => { osc(t, N(n), 0.13, { type: 'sawtooth', g: 0.035, lp: 1400 + i * 420, lpTo: 600, q: 4, out: pads }); hat(t, k % 2 ? 0.025 : 0.045); });
-      }
-    });
-    // 30 : la rosace explose. Accord de ré MAJEUR et toutes les cloches à la volée
-    at(T.boom, (t) => {
-      impact(t, 1.25);
-      noise(t, 1.1, { g: 0.4, type: 'highpass', f: 5200, wet: true });
-      for (let i = 0; i < 26; i++) osc(t + rnd(0.9), rnd(7000, 2600), rnd(0.35, 0.08), { g: 0.03, wet: true }); // éclats de verre
-      chord(t, [N(38), N(50), N(57), N(62), N(66), N(69), N(74)], 7.5, 0.2, 5600, 700);
-    });
-    const PEAL = [86, 85, 83, 81, 79, 78, 76, 74];
-    for (let i = 0; i < 24; i++) at(T.boom + 0.1 + i * 0.24, (t) => bell(t, N(PEAL[(i + Math.floor(i / 8) * 2) % 8] - 12), 0.2 * (1 - i / 40), 2.8));
-    for (const [d, n] of [[0, 50], [2, 45], [4, 50]]) at(T.boom + d, (t) => bell(t, N(n), 0.34, 6));
-    for (let k = 0; k < 8; k++) at(T.boom + k * 0.5, (t) => kick(t, 0.75 - k * 0.05));
-    at(T.out, (t) => { master.gain.setValueAtTime(0.62, t); master.gain.linearRampToValueAtTime(0.0001, t + 1.5); });
-    return ev.sort((a, b) => a.t - b.t);
-  }
-
   let ac = null;
   function audio() {
     if (!ac) { const A = window.AudioContext || window.webkitAudioContext; ac = A ? new A() : null; }
     if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
   }
-  // Joue la musique calée sur l'horloge ; renvoie une fonction pour l'arrêter
-  function startMusic(clock, lines) {
-    let stopped = false, stop = () => {};
-    const file = new Audio('sons/reveal.mp3'); // musique choisie par l'orga (facultative)
-    const synth = () => {
-      const a = audio();
-      if (!a || stopped) return;
-      const out = a.createGain();
-      out.connect(a.destination);
-      const ev = score(a, out, lines);
-      let i = 0;
-      const pump = () => { // programme les notes un peu à l'avance, à l'heure exacte
-        const t = clock();
-        if (a.state !== 'running') return; // navigateur sans clic : silencieux
-        for (; i < ev.length && ev[i].t < t + 0.35; i++) if (ev[i].t > t - 0.03) ev[i].play(a.currentTime + Math.max(0, ev[i].t - t));
+  // Téléchargée une seule fois, dès que le dévoilement est programmé (reveal.js)
+  let file = null;
+  const preload = () => (file ||= fetch('/sons/reveal.mp3').then((r) => { if (!r.ok) throw new Error(`reveal.mp3 : ${r.status}`); return r.arrayBuffer(); })
+    .catch((err) => { file = null; throw err; }));
+  // Calée sur l'horloge à la milliseconde (Web Audio, pas de balise <audio>) ; renvoie une fonction pour l'arrêter
+  function startMusic(clock) {
+    const a = audio();
+    if (!a) return () => {};
+    const out = a.createGain();
+    out.connect(a.destination);
+    let stopped = false, timer = 0;
+    preload().then((data) => a.decodeAudioData(data.slice(0))).then((buffer) => {
+      const begin = () => { // navigateur sans clic : le son est bloqué, il rejoindra l'animation au premier clic
+        if (stopped || a.state !== 'running') return;
+        clearInterval(timer);
+        const t = clock() + Math.min(0.3, a.outputLatency || 0), src = a.createBufferSource(); // casque Bluetooth… : on avance d'autant
+        if (t >= buffer.duration) return;
+        src.buffer = buffer; src.connect(out);
+        src.start(a.currentTime + Math.max(0, -t), Math.max(0, t));
       };
-      const timer = setInterval(pump, 60);
-      pump();
-      stop = () => { clearInterval(timer); out.gain.setTargetAtTime(0, a.currentTime, 0.12); setTimeout(() => out.disconnect(), 900); };
-    };
-    file.addEventListener('error', synth, { once: true });
-    file.addEventListener('canplay', () => {
       if (stopped) return;
-      const go = () => { if (stopped) return; file.currentTime = Math.max(0, clock()); file.play().catch(() => {}); };
-      setTimeout(go, Math.max(0, -clock() * 1000));
-      stop = () => file.pause();
-    }, { once: true });
-    return () => { stopped = true; stop(); };
+      timer = setInterval(begin, 60);
+      begin();
+    }).catch((err) => console.warn('Dévoilement sans musique', err));
+    return () => { stopped = true; clearInterval(timer); out.gain.setTargetAtTime(0, a.currentTime, 0.12); setTimeout(() => out.disconnect(), 900); };
   }
   // Petit son de chaque onglet qui se déverrouille (reveal.js) : cloches qui montent
   function unlockSound(i) {
@@ -465,8 +311,10 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
   // =========================================================
   // Lecture
   // =========================================================
-  // clock : secondes depuis le départ (peut être négative : on attend) ; players : [{ name, avatar }] ; skippable : clic / Échap pour passer
-  function play({ clock, players = [], dates = '', sound = true, skippable = false }) {
+  // clock : secondes depuis le départ (peut être négative : on attend) ; players : [{ name, avatar }] ;
+  // program : jours du programme [{ title, items: [{ time, text }] }] ; skippable : clic / Échap pour passer
+  function play({ clock, players = [], dates = '', program = [], sound = true, skippable = false }) {
+    const days = (program || []).filter((d) => d.items?.length), showDays = days.length > 0; // programme vide : on reste sur le logo
     const lines = termLines(players);
     const root = document.createElement('div');
     root.className = `rv${REDUCED ? ' rv-calm' : ''}`;
@@ -481,12 +329,14 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
     if (!REDUCED) { try { gl = makeGl($r('.rv-gl')); } catch {} }
     if (!gl) $r('.rv-gl').remove();
     let W = 0, H = 0;
+    let sceneIndex = -2, sceneEl = null;
     function resize() {
       W = root.clientWidth; H = root.clientHeight;
       const dpr = Math.min(devicePixelRatio || 1, 1.5);
       cv.width = W * dpr; cv.height = H * dpr;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       gl?.resize();
+      fitProgram();
     }
     resize();
     addEventListener('resize', resize);
@@ -514,7 +364,6 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
     }
 
     // ---------- Scènes HTML (titres) : créées et retirées à l'heure ----------
-    let sceneIndex = -2, sceneEl = null;
     const lettersOf = (s) => [...s].map((ch, i) => `<span style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</span>`).join('');
     function mount(html, cls, t, from) {
       sceneEl?.remove();
@@ -526,33 +375,48 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
     }
     function scenes(t) {
       let i = -1;
-      if (t >= T.boom) i = 100;
+      if (t >= T.program && showDays) i = 101;
+      else if (t >= T.boom) i = 100;
       else if (t >= T.drop) i = SCENES.findIndex((s) => t >= s.from && t < s.to);
-      else if (t >= T.tolls[0]) i = 50 + Math.min(2, Math.floor((t - T.tolls[0]) / 2));
+      else if (t >= T.tolls[0]) i = 50 + T.tolls.filter((x) => x <= t).length - 1;
       if (i === sceneIndex) return;
       sceneIndex = i;
       if (i === -1) { sceneEl?.remove(); sceneEl = null; return; }
       if (i === 100) {
-        mount(`<div class="rv-logo">LAN <em>STDID</em></div><div class="rv-go">Que la LAN commence</div>${dates ? `<div class="rv-dates">${esc(dates)}</div>` : ''}`, 'final', t, T.boom);
+        mount(`<div class="rv-logo">LAN <em>STDID</em></div><div class="rv-go">${showDays ? 'Place au programme' : 'Que la LAN commence'}</div>${dates ? `<div class="rv-dates">${esc(dates)}</div>` : ''}`, `final${showDays ? ' leaving' : ''}`, t, T.boom);
+        sceneEl.style.setProperty('--out', `${T.program - T.boom - 0.35}s`);
+      } else if (i === 101) {
+        // Le programme : un vitrail par jour, tous les deux temps ; ses lignes tombent en rythme
+        mount(`<div class="rv-pg-head">Le <em>programme</em></div><div class="rv-pg-days" style="--n:${Math.min(3, days.length)}">${days.map((d, k) => `
+          <section class="rv-pg-day" style="--i:${k};--c:${css([VIOLET, PINK, GOLD][k % 3])};--at:${(BEAT + k * 2 * BEAT).toFixed(3)}s">${d.title ? `<h2>${esc(d.title)}</h2>` : ''}
+            <ul>${d.items.map((x, j) => `<li style="--j:${j}"><b>${esc(x.time)}</b><span>${esc(x.text)}</span></li>`).join('')}</ul></section>`).join('')}</div>`, 'program', t, T.program);
+        fitProgram();
       } else if (i >= 50) mount(`<div class="rv-count">${3 - (i - 50)}</div>`, 'count', t, T.tolls[i - 50]);
       else {
         const s = SCENES[i];
         mount(`<div class="rv-art">${s.art(players)}</div><div class="rv-title" style="--n:${s.title.length}">${lettersOf(s.title)}</div><div class="rv-line">${esc(s.line)}</div>
           ${s.n ? `<div class="rv-num">0${s.n}<small> / 0${FEATURES.length}</small></div>` : ''}`, `feature ${s.cls || ''} f${s.n || 0}${s.shake ? ' shake' : ''}`, t, s.from);
+        sceneEl.style.setProperty('--dur', `${s.to - s.from}s`);
         sceneEl.style.setProperty('--a', css(s.a)); sceneEl.style.setProperty('--b', css(s.b));
         const lv = sceneEl.querySelector('[data-level]');
         if (lv) sceneEl.tick = (u) => { lv.textContent = 1 + Math.floor(14 * smooth(ramp(u, 0.3, 1.6))); };
       }
     }
+    // Le programme doit tenir en entier sur l'écran, quel que soit le nombre de lignes (téléphone compris)
+    function fitProgram() {
+      const box = sceneEl?.querySelector('.rv-pg-days');
+      if (!box) return;
+      for (let k = 1.3; k > 0.35; k -= 0.05) { box.style.setProperty('--k', k); if ([...box.children].every((d) => d.offsetTop + d.offsetHeight <= box.clientHeight)) break; } // (offset… ignore les animations en cours)
+    }
     function terminal(t) {
-      const on = t >= T.term && t < 7.95;
+      const on = t >= T.term && t < T.tolls[0] - 0.05;
       term.hidden = !on;
       if (!on) return;
       const shown = lines.filter(([s]) => t >= s);
       term.innerHTML = shown.map(([s, text, cls], i) => {
         const n = Math.floor((t - s) * CPS), end = i === shown.length - 1;
         return `<p class="${cls || ''}">${esc(text.slice(0, n))}${end && (n < text.length || t % 0.8 < 0.45) ? '<u></u>' : ''}</p>`;
-      }).join('') + (t > 7.2 ? `<div class="rv-bar"><i style="width:${ramp(t, 7.2, 7.8) * 100}%"></i></div>` : '');
+      }).join('') + (t > 7.4 ? `<div class="rv-bar"><i style="width:${ramp(t, 7.4, 8.2) * 100}%"></i></div>` : '');
     }
 
     // ---------- Une image ----------
@@ -572,7 +436,9 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
 
       // --- Décor 3D ---
       const flying = t >= T.drop && t < T.boom;
-      const beat = flying || t >= T.boom ? Math.pow(1 - ((t * 2) % 1), 3) * (t > 34 ? 0 : 1) : 0;
+      const pg = showDays && t >= T.boom ? smooth(ramp(t, T.program - 0.4, T.program + 0.35)) : 0; // logo → programme
+      const phase = (((t - T.features) / BEAT) % 1 + 1) % 1; // battement calé sur la musique
+      const beat = t >= T.drop && t < T.hits[1] + 2 ? Math.pow(1 - phase, 3) * (1 - 0.5 * pg) : 0;
       if (gl && t >= T.term) {
         const v = { uT: t, uBeat: beat, uLight: 0, uZ: 0, uEnd: 70, uRoll: 0, uMode: 0, cam: [0, 0], a: VIOLET, b: PINK };
         if (t < T.drop) {
@@ -580,7 +446,7 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
           v.uLight = t < T.tolls[0] ? 0.05 : 0.12 + toll * 0.16 + Math.exp(-sinceToll(t) * 2.2) * 0.9;
         } else if (flying) {
           v.uMode = 1;
-          const u = (t - T.drop) / BAR, n = Math.floor(u), f = u - n;
+          const n = Math.max(0, sceneIndex), f = scene ? (t - scene.from) / (scene.to - scene.from) : 0;
           v.uZ = 11 * (n + f + 0.86 * Math.sin(f * Math.PI * 2) / (Math.PI * 2)); // rapide entre deux titres, presque à l'arrêt pendant qu'on lit
           v.uRoll = 0.09 * Math.sin(t * 0.9) + 0.12 * Math.exp(-f * 5) * (n % 2 ? 1 : -1);
           v.cam = [0.22 * Math.sin(t * 0.7), 0.18 + 0.1 * Math.sin(t * 1.1)];
@@ -593,7 +459,7 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
             v.uEnd = mix(34, 0.12, 1 - Math.pow(1 - k, 1.6));
             v.uRoll *= 1 - k; v.cam = [v.cam[0] * (1 - k), mix(v.cam[1], 0.95, smooth(k))];
           }
-        } else { v.uMode = 2; v.uLight = 0.75 + 1.6 * Math.exp(-(t - T.boom) * 1.6); }
+        } else { v.uMode = 2; v.uLight = mix(0.75, 0.42, pg) + 1.6 * Math.exp(-(t - T.boom) * 1.6) + T.hits.reduce((x, h) => x + (t >= h ? 0.5 * Math.exp(-(t - h) * 2.5) : 0), 0); }
         gl.draw(v);
       }
 
@@ -615,22 +481,25 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
       }
       if (t >= T.boom) {
         const s = t - T.boom, k = REDUCED ? 1 : 1 + 1.6 * Math.exp(-s * 7);
-        drawChurch(c, cx, H * 0.36, Math.min(H * 0.44, W * 0.6) * k, 1, { light: 0.75, swing: 0.55 * Math.sin(s * 6.5) * ramp(6.5 - s, 0, 5), pulse: 0.35 + 0.4 * beat, alpha: ramp(s, 0, REDUCED ? 1 : 0.15) });
+        drawChurch(c, cx, H * mix(0.36, 0.115, pg), mix(Math.min(H * 0.44, W * 0.6), H * 0.1, pg) * k, 1, { light: 0.75, swing: 0.55 * Math.sin(s * 6.5) * ramp(6.5 - s, 0, 5), pulse: 0.35 + 0.4 * beat, alpha: ramp(s, 0, REDUCED ? 1 : 0.15) });
       }
       T.tolls.forEach((x, i) => cue(`toll${i}`, t, x, () => { rings.push({ at: x }, { at: x + 0.12 }); burst(cx, cy, 60, H * 0.012, NEON, { gravity: 0 }); }));
       cue('drop', t, T.drop, () => burst(cx, cy, 160, H * 0.03, NEON, { gravity: 0 }));
       SCENES.forEach((s, i) => { if (s.n) cue(`f${i}`, t, s.from + 0.1, () => burst(cx, cy * 0.85, 70, H * 0.02, [s.a, s.b].map((q) => q.map((n) => Math.round(n * 255)).join(',')).concat('255,255,255'))); });
       cue('boom', t, T.boom, () => { shatter(); rings.push({ at: T.boom }, { at: T.boom + 0.1 }, { at: T.boom + 0.25 }); burst(cx, cy, 220, H * 0.03, PARTY); });
-      for (let i = 0; i < 20; i++) cue(`fw${i}`, t, T.boom + 0.7 + i * 0.28, () => { // feux d'artifice, à gauche puis à droite
-        const one = PARTY[(Math.random() * PARTY.length) | 0], two = PARTY[(Math.random() * PARTY.length) | 0], x = W * (i % 2 ? rnd(0.97, 0.7) : rnd(0.3, 0.03)), y = H * rnd(0.55, 0.12);
+      const firework = (x, y) => {
+        const one = PARTY[(Math.random() * PARTY.length) | 0], two = PARTY[(Math.random() * PARTY.length) | 0];
         burst(x, y, 90, H * rnd(0.021, 0.014), [one, one, '255,255,255'], { gravity: 0.07, trail: 3, life: 95 });
         burst(x, y, 40, H * 0.008, [two, '255,255,255'], { gravity: 0.05, trail: 2, life: 70 });
-      });
+      };
+      // Feux d'artifice, à gauche puis à droite : nourris autour du logo, plus rares derrière le programme
+      for (let i = 0; i < 20; i++) { const at = i < 13 ? T.boom + 0.7 + i * 0.28 : T.program + 1 + (i - 13) * 2 * BAR; if (at < T.hits[1] || i < 13) cue(`fw${i}`, t, at, () => firework(W * (i % 2 ? rnd(0.97, 0.7) : rnd(0.3, 0.03)), H * rnd(0.55, 0.12))); }
+      T.hits.forEach((x, i) => cue(`hit${i}`, t, x, () => { rings.push({ at: x }, { at: x + 0.12 }); firework(W * 0.12, H * 0.2); firework(W * 0.88, H * 0.2); }));
 
       if (!REDUCED) {
         // Poussière qui file vers nous pendant le vol
         if (flying) {
-          const f = ((t - T.drop) / BAR) % 1, speed = 0.006 + 0.022 * Math.pow(Math.abs(Math.cos(f * Math.PI)), 3);
+          const f = scene ? (t - scene.from) / (scene.to - scene.from) : 0, speed = 0.006 + 0.022 * Math.pow(Math.abs(Math.cos(f * Math.PI)), 3);
           c.lineCap = 'round';
           for (const s of stars) {
             const z0 = s.z; s.z -= speed * dt;
@@ -697,7 +566,7 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
     }
 
     return new Promise((resolve) => {
-      const stopMusic = sound ? startMusic(clock, lines) : () => {};
+      const stopMusic = sound ? startMusic(clock) : () => {};
       let raf = 0, done = false;
       const finish = () => {
         if (done) return;
@@ -729,7 +598,7 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
       const t0 = Date.now();
       const r = await (await fetch('/api/info', { cache: 'no-store', signal: AbortSignal.timeout(4000) })).json();
       const trip = Date.now() - t0;
-      if (!best || trip < best.trip) best = { trip, offset: r.now + trip / 2 - Date.now(), revealAt: r.revealAt || 0, dates: r.dates || '' };
+      if (!best || trip < best.trip) best = { trip, offset: r.now + trip / 2 - Date.now(), revealAt: r.revealAt || 0, dates: r.dates || '', program: r.program || [] };
     }
     return best;
   }
@@ -737,8 +606,8 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
   async function live({ at, players, sound }) {
     const s = await sync();
     if (s.revealAt !== at) return; // annulé entre-temps
-    await play({ clock: () => (Date.now() + s.offset - at) / 1000, players, dates: s.dates, sound });
+    await play({ clock: () => (Date.now() + s.offset - at) / 1000, players, dates: s.dates, program: s.program, sound });
   }
 
-  return { LENGTH, play, live, sync, unlockSound, score, termLines };
+  return { LENGTH, play, live, sync, preload, unlockSound };
 })();

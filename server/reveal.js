@@ -18,7 +18,7 @@ const REVEAL = {
   delay: 25000,   // clic de l'orga → début : interrogation toutes les 15 s + 2 s de cache en ligne (storage.js) + « lead » + marge
   lead: 5000,     // le launcher ouvre ses fenêtres (encore invisibles) 5 s avant, le temps de tout charger
   cancel: 8000,   // plus d'annulation dans les 8 dernières secondes : des écrans pourraient partir quand même
-  length: 38000,  // durée de la cinématique : même valeur que LENGTH dans web/reveal-fx.js
+  length: 51500,  // durée de la cinématique : même valeur que LENGTH dans web/reveal-fx.js
 };
 
 // Routes encore ouvertes quand le site est caché (/admin/* a son mot de passe)
