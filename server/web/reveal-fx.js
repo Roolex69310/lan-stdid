@@ -61,7 +61,7 @@ window.RevealFX = (() => {
     { title: "Tickets d'or", line: 'Dépense tes points, offre-toi des privilèges.', a: GOLD, b: ORANGE, art: () => `<div class="rv-ticket">${TICKET('rvTk')}</div>
       ${Array.from({ length: 16 }, (_, i) => `<span class="rv-fall" style="--x:${(i * 37) % 100};--i:${i};--s:${0.5 + ((i * 7) % 5) / 6}">${TICKET('rvT' + i)}</span>`).join('')}` },
     { title: 'Gages', line: 'Paie. Choisis ta victime. Savoure.', a: RED, b: PINK, shake: true, art: () => `<div class="rv-aim"><i></i><i></i></div><div class="rv-devil">😈</div>
-      ${['10 pompes', 'Karaoké imposé', "Souris à l'envers", 'Dodo sans couette'].map((g, i) => `<span class="rv-tag g${i}" style="--i:${i}">${g}</span>`).join('')}` },
+      ${['Alt+F4', 'Boîte à memes', "Souris à l'envers", 'Dodo sans couette'].map((g, i) => `<span class="rv-tag g${i}" style="--i:${i}">${g}</span>`).join('')}` },
     { title: 'Casino', line: 'Double tes points… ou perds tout.', a: RED, b: GREEN, art: () => `<div class="rv-wheel"><div class="rv-slots"></div><div class="rv-hub">⛪</div></div><div class="rv-ball"><i></i></div>
       ${Array.from({ length: 10 }, (_, i) => `<span class="rv-chip" style="--i:${i};--a:${i * 36 + 12}deg"></span>`).join('')}` },
     { title: 'XP & niveaux', line: 'Plus tu joues, plus tu montes.', a: LIME, b: TEAL, art: () => `<div class="rv-hex"><small>NIV</small><b data-level>1</b></div>
