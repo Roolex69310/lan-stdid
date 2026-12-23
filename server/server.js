@@ -54,6 +54,7 @@ storage.attach(db);
 // Les tickets par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un ticket supprimé dans l'admin ne revient pas au redémarrage).
 // previous : anciennes descriptions d'un ticket par défaut, remplacées au démarrage si l'orga ne les a pas modifiées.
+// renamedFrom : anciens noms (le ticket déjà en vente est renommé, pas ajouté en double).
 const DEFAULT_REWARDS = [
   // diamond : le seul ticket diamant (les points reçus en dons ne comptent pas pour l'acheter). Sa rareté vient de unlockAt
   //   (pas en vente avant le samedi soir), pas de son prix : trop cher, les joueurs économiseraient au lieu d'envoyer des gages.
@@ -77,8 +78,9 @@ const DEFAULT_REWARDS = [
   { name: 'Je choisis le jeu', description: "Tu imposes le prochain jeu à toute la LAN. Présente ton ticket d'or à l'orga.", cost: 200 },
   { name: 'Viens en 1v1', ruby: true, person: 'Valentos', win: 2, perPlayer: 1, cost: 200,
     description: "Un 1v1 contre Valentos sur MW3, celui de 2011. Pas d'excuse de manette, pas de « ça a laggé »." },
-  { name: 'Le premier qui rit', ruby: true, person: 'Vincent', win: 2, perPlayer: 1, cost: 200,
-    description: "Toi et Vincent côte à côte devant un « Essayez de ne pas rire ». Le premier qui craque a perdu, et un sourire ça compte." },
+  { name: 'Duel de cheaters', ruby: true, person: 'Vincent', win: 2, perPlayer: 1, cost: 200,
+    description: 'Un 1v1 PVP contre Vincent sur Minecraft, rempli de cheats des deux côtés. Fly, kill aura, tout est permis. Le dernier debout gagne.',
+    renamedFrom: ['Le premier qui rit'], previous: ["Toi et Vincent côte à côte devant un « Essayez de ne pas rire ». Le premier qui craque a perdu, et un sourire ça compte."] },
   { name: 'Dans le pif', ruby: true, person: 'Viktor', win: 2, perPlayer: 1, cost: 200,
     description: 'Un squishy, une cible : le nez de Viktor. Tu as un seul lancer, et à côté du nez ça ne compte pas.' },
   { name: 'Cul sec', ruby: true, person: 'Emilien', win: 2, perPlayer: 1, cost: 200,
@@ -99,7 +101,14 @@ for (const r of db.rewards) {
     rewardsChanged = true;
   }
 }
-for (const { previous = [], ...r } of DEFAULT_REWARDS) {
+for (const { previous = [], renamedFrom = [], ...r } of DEFAULT_REWARDS) {
+  const oldName = renamedFrom.find((n) => db.seededRewards.includes(n));
+  if (!db.seededRewards.includes(r.name) && oldName) {
+    const before = db.rewards.find((x) => x.name === oldName);
+    if (before) before.name = r.name; // supprimé par l'orga : il ne revient pas
+    db.seededRewards.push(r.name);
+    rewardsChanged = true;
+  }
   if (!db.seededRewards.includes(r.name)) {
     db.rewards.push({ id: crypto.randomBytes(8).toString('hex'), ...r });
     db.seededRewards.push(r.name);
