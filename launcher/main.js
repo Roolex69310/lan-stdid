@@ -38,9 +38,10 @@ function send(channel, payload) {
 
 async function api(method, urlPath, body) {
   if (!serverUrl) throw new Error('Pas connecté au serveur');
+  const { orgaKey } = settings.get(); // accès de l'orga avant le dévoilement
   const res = await fetch(serverUrl + urlPath, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(orgaKey ? { 'x-lan-key': orgaKey } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(8000),
   });
@@ -137,18 +138,39 @@ async function poll() {
     send('online', false);
   }
   if (!state) return;
-  await checkNewTrophies(state).catch(() => {});
-  await checkNewForfeits(state).catch(() => {});
-  await checkLevelUp(state).catch(() => {});
-  await checkHappyHour(state).catch(() => {});
+  if (!checkTeaser(state)) {
+    await checkNewTrophies(state).catch(() => {});
+    await checkNewForfeits(state).catch(() => {});
+    await checkLevelUp(state).catch(() => {});
+    await checkHappyHour(state).catch(() => {});
+  }
   try { happening.check(state, serverUrl, bringToFront); } catch {} // happenings : annonce par-dessus le jeu, ASMR du perdant
 }
 
-// Perdant d'un happening « roulette » : le launcher passe devant pour qu'il choisisse rouge ou noir
+// Avant-première (server/reveal.js) : tant que l'orga cache le site, aucune pop-up ni XP. Au dévoilement, ce qui
+// existait déjà (trophées, gages, niveau) est noté comme vu, pour que rien ne se déclenche d'un coup.
+function checkTeaser(state) {
+  const hidden = !!(state.reveal && state.reveal.hidden);
+  const { teaser, profileId } = settings.get();
+  if (hidden && !teaser) settings.set({ teaser: true });
+  if (!hidden && teaser) {
+    const me = state.profiles.find((p) => p.id === profileId);
+    settings.set({
+      teaser: false,
+      seenAwards: state.awards.filter((a) => a.profileId === profileId).map((a) => a.id),
+      seenForfeits: state.inflictions.filter((i) => i.toId === profileId || i.reversedBy === profileId).map((i) => i.id),
+      ...(me ? { seenLevel: me.level, seenLevelPoints: me.levelPoints } : {}),
+    });
+  }
+  return hidden;
+}
+
+// Le launcher passe devant : perdant d'un happening « roulette » (choisir rouge ou noir), fin du dévoilement
 function bringToFront() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show();
+  win.moveTop();
   win.focus();
 }
 
@@ -322,8 +344,8 @@ async function onPlaySample({ procs = [], fg = null, idle = 0 }) {
   const bg = !!game && !isFront(game);
   const afk = idle > AFK_S;
   send('playing', game ? { id: game.id, name: game.name, afk, bg } : null);
-  const { profileId } = settings.get();
-  if (!game || bg || afk || !profileId || !serverUrl) return;
+  const { profileId, teaser } = settings.get();
+  if (!game || bg || afk || !profileId || !serverUrl || teaser) return;
   await api('POST', '/api/xp/tick', { profileId, game: game.id }).catch(() => {});
   await checkLevelUp().catch(() => {});
 }
@@ -461,6 +483,7 @@ app.whenReady().then(() => {
       seenLevelPoints: me.levelPoints,
     });
   });
+  handle('set-orga-key', (key) => { settings.set({ orgaKey: String(key || '') }); return poll(); });
   handle('install-state', () => installer.state);
   handle('install', (id) => installer.install(id));
   handle('launch', (id) => installer.launch(id));

@@ -50,6 +50,7 @@
     for (const [key, t] of timers) if (!keys.has(key)) { clearTimeout(t); timers.delete(key); } // annulée par l'orga
     const seen = store.get('seenHappenings', []);
     for (const a of hp.announces || []) {
+      if (a.theme === 'reveal') continue; // le grand dévoilement a sa propre cinématique (reveal.js)
       if (seen.includes(a.key) || timers.has(a.key) || now() > a.until) continue;
       if (a.skipTarget && a.target === state.me.id) { markSeen(a.key); continue; }
       timers.set(a.key, setTimeout(() => reveal(a), Math.max(0, a.revealAt - now())));

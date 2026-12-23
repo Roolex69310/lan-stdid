@@ -45,10 +45,20 @@ const store = {
   },
 };
 
+// Lien « site complet (orga) » de l'admin : ?orga=<clé>, retenue sur cet appareil
+{
+  const key = new URLSearchParams(location.search).get('orga');
+  if (key) { store.set('orgaKey', key); history.replaceState(null, '', location.pathname); }
+}
+
 async function api(method, path, body) {
+  const headers = body ? { 'content-type': 'application/json' } : {};
+  // Orga : accès au site complet avant le dévoilement (clé donnée par l'admin, voir reveal.js)
+  const orgaKey = store.get('orgaKey', '');
+  if (orgaKey) headers['x-lan-key'] = orgaKey;
   const res = await fetch(path, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -222,7 +232,7 @@ async function boot() {
     await loadAll();
     const { games, profiles, trophies } = state;
     await wait(200);
-    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''} · ${trophies.length} trophée${trophies.length > 1 ? 's' : ''} <b>[OK]</b>`);
+    log(`&gt; ${games.length} jeu${games.length > 1 ? 'x' : ''} · ${profiles.length} joueur${profiles.length > 1 ? 's' : ''}${isTeaser() ? '' : ` · ${trophies.length} trophée${trophies.length > 1 ? 's' : ''}`} <b>[OK]</b>`);
     fill.style.width = '85%';
   } catch {
     log('<em>&gt; serveur injoignable — nouvel essai dans 3 s</em>');
@@ -323,15 +333,19 @@ $('#existing-list').addEventListener('click', (e) => {
   if (!btn) return;
   state.me = state.profiles.find((p) => p.id === btn.dataset.id);
   rememberProfile(state.me.id);
-  // Pas d'animation pour les trophées et récompenses obtenus avant
+  markAllSeen();
+  enterMain();
+});
+
+// Pas d'animation pour les trophées, récompenses, gages et niveaux obtenus avant
+function markAllSeen() {
   store.set('seenAwards', state.awards.filter((a) => a.profileId === state.me.id).map((a) => a.id));
   store.set('ticketStates', myTicketStates());
   store.set('seenForfeits', myInflictionIds());
   store.set('seenAdjustments', myAdjustmentIds());
   store.set('seenLevel', state.me.level ?? null);
   store.set('seenLevelPoints', state.me.levelPoints ?? 0);
-  enterMain();
-});
+}
 
 $('#profile-name').addEventListener('input', () => {
   const name = $('#profile-name').value || '?';
@@ -535,8 +549,13 @@ async function loadAll() {
     boss: s.boss || null, // le 1er du classement : gages moins chers contre lui (bonus.js côté serveur)
     bonus: s.bonus || null, // équipes, dons, Killer, heure de nuit, Wrapped, jackpot (bonus.js / casino.js)
     happening: s.happening || null, clockOffset: s.now ? s.now - Date.now() : 0, // happenings (happening.js) à l'heure du serveur
+    reveal: s.reveal || null, // avant-première : { hidden, id, at } (reveal.js)
   });
+  // Site encore caché par l'orga : on ne montre que les jeux, jusqu'à la fin de la cinématique (reveal.js enlève « teaser »)
+  if (state.reveal?.hidden) store.set('teaser', true);
+  document.documentElement.classList.toggle('lan-teaser', isTeaser());
 }
+const isTeaser = () => store.get('teaser', false);
 
 // Fonctions appelées après chaque actualisation (ajoutées par bonus.js et casino.js)
 const afterRefresh = [];

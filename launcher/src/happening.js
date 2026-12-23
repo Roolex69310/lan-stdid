@@ -59,6 +59,7 @@ function stopAsmr() {
 
 // Appelée à chaque interrogation du serveur (poll() de main.js) avec /api/state
 // onFocus : le perdant d'un happening « roulette » doit choisir rouge ou noir dans le launcher
+// (focus '*' : tout le monde, à la fin de la cinématique du dévoilement — server/reveal.js)
 function check(state, serverUrl, onFocus) {
   const hp = state && state.happening;
   const { profileId } = settings.get();
@@ -76,7 +77,7 @@ function check(state, serverUrl, onFocus) {
       timers.delete(a.key);
       markSeen(a.key);
       show(serverUrl, a, profileId);
-      if (a.focus && a.focus === profileId && onFocus) setTimeout(onFocus, (a.duration || 9000) - 2000);
+      if (a.focus && (a.focus === '*' || a.focus === profileId) && onFocus) setTimeout(onFocus, (a.duration || 9000) - 2000);
     }, Math.max(0, a.revealAt - now())));
   }
   // ASMR : seulement chez le perdant, à partir de l'annonce

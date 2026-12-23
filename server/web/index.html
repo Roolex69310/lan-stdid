@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="casino.css">
 <link rel="stylesheet" href="bonus.css">
 <link rel="stylesheet" href="happening.css">
+<link rel="stylesheet" href="reveal.css">
 </head>
 <body>
 
@@ -222,6 +223,10 @@
           <label>Serveur de la LAN</label>
           <div class="row"><code id="server-url" class="grow"></code><button id="change-server" class="btn ghost">Changer de serveur</button></div>
         </div>
+        <form class="setting item" id="orga-access" style="--i:2">
+          <label for="orga-pwd">Accès orga</label>
+          <div class="row"><input id="orga-pwd" type="password" class="grow" placeholder="Mot de passe" autocomplete="off"><button class="btn ghost">Valider</button></div>
+        </form>
       </div>
     </div>
   </main>
@@ -271,5 +276,8 @@
 <!-- Happenings : défi annoncé en énorme sur tous les écrans, roulette et ASMR du perdant -->
 <script src="happening-fx.js"></script>
 <script src="happening.js"></script>
+<!-- Avant-première : site caché sauf les jeux, puis cinématique du jour J et déverrouillage des onglets -->
+<script src="reveal-fx.js"></script>
+<script src="reveal.js"></script>
 </body>
 </html>

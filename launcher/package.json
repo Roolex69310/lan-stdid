@@ -3,7 +3,7 @@
   "productName": "LAN STDID",
   "version": "1.0.0",
   "private": true,
-  "description": "LAN STDID : profils, installation automatique des jeux, trophées",
+  "description": "LAN STDID : les jeux de la LAN",
   "main": "main.js",
   "lanServerUrl": "https://lan-stdid.vercel.app",
   "scripts": {

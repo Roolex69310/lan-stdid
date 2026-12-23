@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('lan', {
   changeServer: () => call('change-server'),
   settings: () => call('settings'),
   setProfile: (id) => call('set-profile', id),
+  setOrgaKey: (key) => call('set-orga-key', key),
   installState: () => call('install-state'),
   install: (id) => call('install', id),
   launch: (id) => call('launch', id),
