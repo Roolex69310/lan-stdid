@@ -149,3 +149,22 @@ body.hp-window .hp-overlay { cursor: default; }
   .hp-top { top: 3vh; } .hp-bottom { bottom: 3vh; }
   .hp-colors .btn { font-size: 16px; }
 }
+
+/* ---------- Petit pop-up de gage, en bas à droite (theme 'gage') ---------- */
+.hp-gage { --hp-a: var(--pink, #ff4fd8); --hp-font: var(--display, "Chakra Petch", Bahnschrift, "Arial Narrow", system-ui, sans-serif);
+  position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 360px; max-width: 100%; padding: 11px 16px 13px 13px; overflow: hidden;
+  color: #f4eeff; text-align: left; cursor: pointer; pointer-events: auto; background: linear-gradient(110deg, rgba(62, 10, 58, .96), rgba(17, 9, 32, .96) 60%); border-left: 3px solid var(--hp-a);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); animation: hp-g-in .45s cubic-bezier(.2, .8, .2, 1) both; }
+.hp-gage.hp-corner { position: fixed; right: 18px; bottom: 66px; } /* fenêtre du launcher : au-dessus de la barre des tâches */
+.hp-gage.hp-shield { --hp-a: #9ad8ff; background: linear-gradient(110deg, rgba(12, 44, 84, .96), rgba(10, 14, 34, .96) 60%); }
+.hp-gage.hp-me { --hp-a: #ff3d6e; }
+.hp-g-icon { flex: none; font-size: 30px; line-height: 1; filter: drop-shadow(0 0 10px var(--hp-a)); animation: hp-pop .5s .15s cubic-bezier(.2, 1.8, .4, 1) both; }
+.hp-gage > div { min-width: 0; }
+.hp-gage small { display: block; font: 700 10px var(--hp-font); letter-spacing: .28em; text-transform: uppercase; color: var(--hp-a); }
+.hp-gage p { margin: 2px 0 0; font: 500 14px/1.35 "Segoe UI", system-ui, sans-serif; overflow-wrap: anywhere; }
+.hp-gage em { font: 700 14px var(--hp-font); color: var(--hp-a); }
+.hp-gage > i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--hp-a); transform-origin: left; animation: hp-timer linear both; }
+.hp-gage.hp-out { animation: hp-g-out .35s ease-in both; }
+@keyframes hp-g-in { from { transform: translateX(110%); opacity: 0; } }
+@keyframes hp-g-out { to { transform: translateX(110%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hp-gage, .hp-gage.hp-out, .hp-g-icon { animation: none; } }

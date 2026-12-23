@@ -5,7 +5,8 @@
 // le look et les sons changent sans mettre à jour le .exe.
 // Les annonces sont préparées par le serveur (server/happening.js) : { key, theme, kicker, icon, title, text,
 // sub, selfTitle, selfSub, target, duration }. theme : go (lancement), loser (perdant), win / lose (roulette),
-// program (programme du week-end, server/program.js : champ days = [{ title, items: [{ time, text }] }]).
+// program (programme du week-end, server/program.js : champ days = [{ title, items: [{ time, text }] }]),
+// gage (petit pop-up en bas à droite « X a envoyé tel gage à Y », gageAnnounces() de server.js : champs from, to, by, blocked, hide).
 // =========================================================
 window.HappeningFX = (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -72,6 +73,11 @@ window.HappeningFX = (() => {
       [659, 784, 988, 1319].forEach((f, i) => tone(f, 1.1, { type: 'triangle', gain: 0.045, at: i * 0.16 }));
       tone(1976, 1.4, { type: 'sine', gain: 0.02, at: 0.7 });
     },
+    // Petit pop-up de gage : deux notes discrètes, il y en a souvent
+    gage() {
+      tone(784, 0.12, { type: 'triangle', gain: 0.035 });
+      tone(1175, 0.2, { type: 'triangle', gain: 0.03, at: 0.09 });
+    },
     lose() {
       boom(0, 0.35);
       tone(330, 0.3, { type: 'sawtooth', gain: 0.06, at: 0.1, to: 200, lp: 1500 });
@@ -104,10 +110,38 @@ window.HappeningFX = (() => {
       </div>`;
   }
 
+  // ---------- Petit pop-up « X a envoyé tel gage à Y » (theme 'gage') ----------
+  // host : où l'ajouter (la pile de toasts du site) ; sans host (fenêtre du launcher), il se cale en bas à droite de l'écran
+  function showGage(a, { me, sound: withSound, clickable, host }) {
+    if ((a.hide || []).includes(me)) return Promise.resolve(); // ce joueur ne doit pas le voir (ex. victime de l'écran bleu)
+    const b = (p) => `<b>${esc(p.name)}</b>`, gage = `<em>${esc(a.title)}</em>`;
+    const iAmTarget = a.to.id === me, iAmFrom = a.from.id === me;
+    const text = a.by // Uno Reverse : by renvoie le gage à celui qui l'avait envoyé
+      ? `${b(a.by)} ${iAmTarget ? 'te renvoie' : 'renvoie'} ${gage}${iAmTarget ? '' : ` à ${b(a.to)}`}${a.blocked ? '… qui le bloque' : ''}`
+      : a.blocked ? `${b(a.to)} a bloqué ${gage} ${iAmFrom ? '(ton gage)' : `${/^[aeiouàâäéèêëîïôöùûü]/i.test(a.from.name) ? "d'" : 'de '}${b(a.from)}`}`
+        : iAmTarget ? `${b(a.from)} t'a envoyé ${gage}`
+          : `${iAmFrom ? 'Tu as envoyé' : `${b(a.from)} a envoyé`} ${gage} à ${b(a.to)}`;
+    const el = document.createElement('div');
+    el.className = `hp-gage${a.by || a.blocked ? ' hp-shield' : ''}${iAmTarget ? ' hp-me' : ''}${host ? '' : ' hp-corner'}`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<span class="hp-g-icon">${esc(a.icon || '😈')}</span>
+      <div><small>${a.by ? 'Uno Reverse' : a.blocked ? 'Bouclier' : 'Gage envoyé'}</small><p>${text}</p></div>
+      <i style="animation-duration:${a.duration}ms"></i>`;
+    (host || document.body).append(el);
+    if (withSound) SYNTH.gage();
+    return new Promise((resolve) => {
+      let timer = 0;
+      const close = () => { clearTimeout(timer); el.classList.add('hp-out'); setTimeout(() => { el.remove(); resolve(); }, REDUCED ? 0 : 350); };
+      if (clickable) el.addEventListener('click', close, { once: true });
+      timer = setTimeout(close, a.duration);
+    });
+  }
+
   // ---------- Annonce plein écran ----------
   const TAPE = { go: 'HAPPENING', loser: 'PERDANT', win: 'DOUBLÉ', lose: 'RUINÉ' };
   // a : annonce du serveur ; me : profil du joueur (« C'est toi ! ») ; opts.sound / opts.clickable
-  function show(a, { me = null, sound: withSound = true, clickable = true, onBurst = null } = {}) {
+  function show(a, { me = null, sound: withSound = true, clickable = true, onBurst = null, host = null } = {}) {
+    if (a.theme === 'gage') return showGage(a, { me, sound: withSound, clickable, host });
     const self = !!a.target && a.target === me;
     const title = self && a.selfTitle ? a.selfTitle : a.title;
     const sub = self && a.selfSub ? a.selfSub : a.sub;

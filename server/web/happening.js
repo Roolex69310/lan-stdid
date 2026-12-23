@@ -36,9 +36,15 @@
     showing = false;
     next();
   }
+  // Petits pop-ups de gages : dans la pile de toasts, l'un après l'autre, sans attendre les annonces plein écran
+  let gages = Promise.resolve();
   function reveal(a) {
     timers.delete(a.key);
     markSeen(a.key);
+    if (a.theme === 'gage') {
+      if (!NATIVE) gages = gages.then(() => FX.show(a, { me: state.me?.id, host: $('#toasts') }));
+      return;
+    }
     if (!NATIVE) { queue.push(a); next(); }
     check();
   }

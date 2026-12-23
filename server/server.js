@@ -153,7 +153,8 @@ const DEFAULT_FORFEITS = [
   { icon: '🖼️', name: "Fond d'écran piégé", description: "Ton fond d'écran Windows devient l'image choisie par ton bourreau pendant 1 h.", cost: 45, action: 'wallpaper', input: 'image' },
   { icon: '📢', name: 'Message en pleine face', description: "Ton bourreau t'envoie un message qui s'affiche en énorme sur ton écran.", cost: 25, action: 'message', input: 'message' },
   // fake-bsod : gage silencieux (aucune pop-up chez la victime), juste un faux écran bleu de 8 s
-  { icon: '💻', name: 'Écran bleu', description: "Faux plantage Windows en plein écran pendant 8 secondes. Aucune notification : il ne saura pas d'où ça vient… sur le moment.", cost: 40, action: 'fake-bsod' },
+  { icon: '💻', name: 'Écran bleu', description: "Faux plantage Windows en plein écran pendant 8 secondes. Tout le monde est prévenu, sauf lui : il ne saura pas d'où ça vient… sur le moment.", cost: 40, action: 'fake-bsod',
+    previous: ["Faux plantage Windows en plein écran pendant 8 secondes. Aucune notification : il ne saura pas d'où ça vient… sur le moment."] },
   { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
   { icon: '🪰', name: 'La mouche', description: "Une mouche se balade sur ton écran pendant 5 minutes. Inutile d'essayer de l'écraser.", cost: 35, action: 'fly' },
@@ -885,7 +886,35 @@ const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, Http
 const happeningApi = happeningModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies });
 // ---------- Programme du week-end (affiché quelques secondes sur tous les écrans) : voir program.js ----------
 const programApi = programModule(app, { db, saveDb, HttpError, newId, requireAdmin, lanName: config.lanName });
-const withProgram = (hp) => ({ ...hp, announces: [...(hp.announces || []), ...programApi.announces(), ...revealApi.announces()] });
+const withProgram = (hp) => ({ ...hp, announces: [...(hp.announces || []), ...programApi.announces(), ...revealApi.announces(), ...gageAnnounces()] });
+
+// ---------- « Maéva a envoyé La mouche à Alexis » : petit pop-up en bas à droite chez tous les joueurs ----------
+// Même canal que les happenings (theme 'gage', rendu dans web/happening-fx.js) : marche avec les launchers déjà installés.
+const GAGE_NEWS = {
+  delay: 18000,  // le launcher de la victime applique le gage à sa prochaine interrogation (15 s max) : toujours l'effet AVANT le pop-up
+  duration: 6000, gap: 800, // un seul à la fois : les gages rapprochés s'affichent l'un après l'autre
+  expire: 20000, // raté depuis plus de 20 s : on ne le montre plus
+  secret: ['fake-bsod', 'mute-mic', 'ghost-notif'], // la victime n'est pas prévenue, sinon la blague tombe à l'eau (les autres si)
+};
+function gageAnnounces() {
+  const now = Date.now(), list = [];
+  let free = 0;
+  for (const i of db.inflictions.slice(-100)) {
+    const at = Date.parse(i.at);
+    if (!(at > now - 10 * 60000)) continue;
+    const revealAt = Math.max(at + GAGE_NEWS.delay, free);
+    free = revealAt + GAGE_NEWS.duration + GAGE_NEWS.gap;
+    if (now > revealAt + GAGE_NEWS.expire) continue;
+    const who = (id) => { const p = db.profiles.find((x) => x.id === id); return { id, name: p ? p.name : '???' }; };
+    // La victime ne le voit pas : pour les gages secrets (GAGE_NEWS.secret), et quand elle a déjà son propre pop-up
+    // (gage IRL reçu, bouclier). Pareil pour celui dont l'Uno Reverse vient de renvoyer le gage.
+    const skipTarget = GAGE_NEWS.secret.includes(i.action) || !i.action || !!i.blocked;
+    list.push({ key: `gage:${i.id}`, theme: 'gage', revealAt, until: revealAt + GAGE_NEWS.expire, duration: GAGE_NEWS.duration,
+      icon: i.icon, title: i.name, from: who(i.fromId), to: who(i.toId), by: i.reversedBy ? who(i.reversedBy) : null, blocked: !!i.blocked,
+      target: i.toId, skipTarget, hide: [...(skipTarget ? [i.toId] : []), ...(i.reversedBy ? [i.reversedBy] : [])] });
+  }
+  return list;
+}
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
