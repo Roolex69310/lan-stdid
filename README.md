@@ -131,7 +131,7 @@ Dropbox 2 Go de stockage et 20 Go de téléchargements par jour. Pour remplacer 
 
 ### Tickets d'or
 
-Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (le prix est retiré de leur score),
+Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (sans perdre de place au classement),
 autant de fois qu'ils veulent, puis les présentent à l'orga. Tickets par défaut (« Double XP », « Je choisis le
 jeu »…) : `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
 Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
@@ -175,7 +175,8 @@ Sans le launcher ouvert, pas d'XP.
 ### Gages
 
 Onglet **Gages** du site : un joueur dépense ses points pour infliger un gage à un autre joueur (choisi dans la liste).
-Les points dépensés sont retirés de son score (et donc du classement).
+Les points dépensés sortent de son porte-monnaie, mais ne lui font pas perdre de place : le **classement** compte tous les points
+gagnés depuis le début (départ, niveaux, trophées, bonus / malus, défis ruby gagnés, gain net au casino s'il est positif). Les dons n'y comptent pas.
 La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
 de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
 conseille le mode « plein écran fenêtré » / « sans bordure ».

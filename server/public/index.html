@@ -85,7 +85,7 @@
     <div id="players" class="card"><p class="muted">Aucun joueur pour l'instant.</p></div>
 
     <h2>🎫 Tickets d'or</h2>
-    <p class="muted">Les joueurs les achètent avec leurs points (retirés de leur score). Quand un joueur présente son ticket,
+    <p class="muted">Les joueurs les achètent avec leurs points (sans perdre de place au classement). Quand un joueur présente son ticket,
       marque-le « utilisé ». « Rembourser » lui rend ses points.<br>
       ♦️ <b>Tickets ruby</b> (dédiés à une personne) : après le défi, clique sur « Gagné » ou « Perdu », les points sont versés tout seuls.</p>
     <form id="newReward" class="card grid">
@@ -100,7 +100,7 @@
     <div id="ticketPurchases" class="card"></div>
 
     <h2>😈 Gages</h2>
-    <p class="muted">Les joueurs les achètent avec leurs points (retirés de leur score) et les infligent à un autre joueur,
+    <p class="muted">Les joueurs les achètent avec leurs points (sans perdre de place au classement) et les infligent à un autre joueur,
       qui reçoit une animation + une notification sur son launcher.</p>
     <form id="newForfeit" class="card grid">
       <input name="icon" value="😈" maxlength="4" title="Emoji">
@@ -195,7 +195,7 @@ function render(trophies, awards) {
 function renderPlayers(trophies, awards, adjustments) {
   const box = $('#players');
   if (!profiles.length) { box.innerHTML = '<p class="muted">Aucun joueur pour l\'instant.</p>'; return; }
-  const sorted = [...profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const sorted = [...profiles].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   box.innerHTML = sorted.map((p) => {
     const mine = awards.filter((a) => a.profileId === p.id);
     const trophyChips = mine.map((a) => {
@@ -210,7 +210,8 @@ function renderPlayers(trophies, awards, adjustments) {
       ${img}
       <div class="grow">
         <div class="player-head">
-          <strong>${esc(p.name)}</strong> <span class="pts">${p.points} pts</span>
+          <strong>${esc(p.name)}</strong> <span class="pts" title="Total gagné : c'est lui qui compte au classement">${p.total} pts</span>
+          <span class="tag" title="Porte-monnaie : ce qu'il lui reste">${p.points} à dépenser</span>
           <span class="tag" title="Points gagnés (départ + trophées + bonus + niveaux + défis ruby) / dépensés (gages + tickets)">gagné ${p.earned} · dépensé ${p.spent}</span>
           <span class="tag" title="Temps de jeu compté par le launcher">niv. ${p.level ?? 1} · ${p.xp ?? 0} XP · ${Math.floor((p.minutesPlayed || 0) / 60)} h ${String((p.minutesPlayed || 0) % 60).padStart(2, '0')} de jeu</span>
           <label class="tag" style="cursor:pointer"><input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}> Orga</label>

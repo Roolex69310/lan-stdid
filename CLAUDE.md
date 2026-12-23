@@ -68,9 +68,10 @@ Choix importants :
 - **Points = gagnés − dépensés + casino + dons** (`publicProfile()` : `earned` = trophées + bonus, `spent` = gages + tickets
   non remboursés, `casino` = gain net au casino (`netFor()` de casino.js, négatif si perte), `gifts` = dons reçus − donnés
   (`giftsNet()` de bonus.js), `points` = earned − spent + casino + gifts ; `balance` = `points`, gardé pour compatibilité).
-  Le classement est trié sur ces points, puis le nom.
+  `points` = le porte-monnaie. **Classement = `total`** = earned + max(0, casino), puis le nom : dépenses, pertes au casino et dons
+  non comptés (gains bruts du casino ou dons reçus = classement gonflable à l'infini). Pareil pour les équipes, le Boss et le Wrapped.
 - **Bonus** (`server/bonus.js`, monté par server.js, champs créés à la demande par `ensure()` car en ligne la base est
-  rechargée depuis Redis) : `db.gifts` (dons libres), `db.teams` (équipes de 2, score = somme des points, trophée
+  rechargée depuis Redis) : `db.gifts` (dons libres), `db.teams` (équipes de 2, score = somme des `total`, trophée
   « Équipe championne » donné par l'orga), le **Boss** = 1er du classement (gages contre lui −30 %, `bossId()`),
   l'**heure de nuit** 2 h-6 h dans `TIME_ZONE` (`isNight()` / `hourIn()` : XP ×2, un tour de roue gratuit en plus
   (`detail.night`), thème nuit sur le site ; **pas de bonus sur les gains**, le casino deviendrait rentable), le **Killer** (`db.killer` : cibles en boucle, mission, demande → confirmation

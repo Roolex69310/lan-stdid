@@ -313,10 +313,13 @@ function publicProfile(p) {
   const casino = casinoNet(db, p.id);
   // Dons entre joueurs : reçu − donné (voir bonus.js)
   const gifts = bonusModule.giftsNet(db, p.id);
-  const points = earned - spent + casino + gifts;
+  const points = earned - spent + casino + gifts; // le porte-monnaie : ce qu'il lui reste à dépenser
+  // Classement : tout ce qui est rentré, dépenses non comptées. Casino = gain net s'il est positif (compter chaque gain brut
+  // ferait monter à l'infini en misant en boucle) ; les dons n'y sont pas (deux potes pourraient se renvoyer les mêmes points).
+  const total = earned + Math.max(0, casino);
   // balance = points (gardé pour compatibilité)
   return {
-    ...p, points, balance: points, earned, spent, casino, gifts, bonus, trophyIds: awards.map((a) => a.trophyId),
+    ...p, points, total, balance: points, earned, spent, casino, gifts, bonus, trophyIds: awards.map((a) => a.trophyId),
     xp: play.xp, minutesPlayed: play.minutes, ...lvl, levelPoints: lvlPoints,
     playing: bonusModule.playingOf(play), // { game, since } si le launcher a signalé un jeu il y a moins de 2 min 30
     nextLevelPoints: levelPoints(lvl.level + 1) - lvlPoints,

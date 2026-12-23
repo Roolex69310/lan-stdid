@@ -190,10 +190,11 @@
     const key = JSON.stringify(teams);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
+    const started = teams[0].points > (state.startPoints || 0) * teams[0].members.length; // pas de couronne tant que personne n'a rien gagné
     box.innerHTML = `<h3 class="sub-title">Équipes</h3><div class="teams-grid">${teams.map((t, i) => {
       const mine = t.members.some((m) => m.id === state.me?.id);
-      return `<div class="team item ${i === 0 && t.points > 0 ? 'first' : ''} ${mine ? 'mine' : ''}" style="--i:${i}">
-        <div class="team-rank">${i === 0 && t.points > 0 ? '👑' : i + 1}</div>
+      return `<div class="team item ${i === 0 && started ? 'first' : ''} ${mine ? 'mine' : ''}" style="--i:${i}">
+        <div class="team-rank">${i === 0 && started ? '👑' : i + 1}</div>
         <div class="team-body">
           <div class="team-name"><span class="tn">${esc(t.name)}</span>${mine ? '<span class="you">TOI</span>' : ''}</div>
           <div class="team-members">${t.members.map((m) => `<span><img class="avatar xs" src="${esc(avatarUrl(m))}" alt="">${esc(m.name)}</span>`).join('')}</div>

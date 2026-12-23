@@ -950,15 +950,16 @@ function checkTicketChanges() {
 }
 
 // ---------- Classement ----------
+// Trié sur le total gagné (total) : dépenser vide le porte-monnaie (points) sans faire perdre de place
 function renderPlayers() {
-  const sorted = [...state.profiles].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+  const sorted = [...state.profiles].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const playingLabel = (p) => {
     if (!p.playing) return '';
     const g = state.games.find((x) => x.id === p.playing.game);
     const min = Math.max(1, Math.round((Date.now() - p.playing.since) / 60000));
     return `${g ? g.name : p.playing.game} · ${min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}`;
   };
-  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.points, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id, playingLabel(p)]);
+  const data = sorted.map((p) => [p.id, p.name, p.avatar, p.total, p.trophyIds, p.id === state.me?.id, p.level, p.id === state.boss?.id, playingLabel(p)]);
   if (!changed('players', [data, state.trophies.map((t) => t.icon)])) return;
 
   const box = $('#players');
@@ -966,13 +967,13 @@ function renderPlayers() {
 
   box.innerHTML = sorted.length ? sorted.map((p, i) => {
     const icons = p.trophyIds.map((id) => state.trophies.find((t) => t.id === id)?.icon || '').join('');
-    const podium = p.points > (state.startPoints || 0) && i < 3 ? `p${i + 1}` : '';
+    const podium = p.total > (state.startPoints || 0) && i < 3 ? `p${i + 1}` : '';
     const mine = p.id === state.me?.id;
-    return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.points}">
+    return `<div class="player item ${podium} ${mine ? 'mine' : ''}" style="--i:${i}" data-id="${esc(p.id)}" data-pts="${p.total}">
       <div class="rank">${i + 1}</div>
       <img class="avatar md" src="${esc(avatarUrl(p))}" alt="">
       <div class="grow"><div class="name">${esc(p.name)}${p.level ? `<span class="lvl">NIV ${p.level}</span>` : ''}${mine ? '<span class="you">TOI</span>' : ''}${p.id === state.boss?.id ? `<span class="boss" title="Le Boss : les gages contre lui coûtent ${Math.round(state.boss.discount * 100)} % moins cher">👑 BOSS</span>` : ''}</div><div class="icons">${esc(icons)}</div>${p.playing ? `<div class="now-playing"><i></i>🎮 ${esc(playingLabel(p))}</div>` : ''}</div>
-      <div class="pts"><b>${p.points}</b><small>PTS</small></div>
+      <div class="pts"><b>${p.total}</b><small>PTS</small></div>
       ${mine || !state.me ? '' : `<button type="button" class="gift-btn" data-gift="${esc(p.id)}" title="Donner des points à ${esc(p.name)}" aria-label="Donner des points à ${esc(p.name)}">🎁</button>`}
     </div>`;
   }).join('') : '<div class="empty item">Personne n\'a encore créé de profil.</div>';
