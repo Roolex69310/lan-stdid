@@ -86,7 +86,8 @@
 
     <h2>🎫 Tickets d'or</h2>
     <p class="muted">Les joueurs les achètent avec leurs points (retirés de leur score). Quand un joueur présente son ticket,
-      marque-le « utilisé ». « Rembourser » lui rend ses points (ex. lancer de fromage réussi).</p>
+      marque-le « utilisé ». « Rembourser » lui rend ses points.<br>
+      ♦️ <b>Tickets ruby</b> (dédiés à une personne) : après le défi, clique sur « Gagné » ou « Perdu », les points sont versés tout seuls.</p>
     <form id="newReward" class="card grid">
       <input name="name" placeholder="Nom (ex : Ticket pour la douche)" required style="grid-column: 1 / 3">
       <input name="cost" type="number" value="100" min="1" title="Prix en points">
@@ -210,7 +211,7 @@ function renderPlayers(trophies, awards, adjustments) {
       <div class="grow">
         <div class="player-head">
           <strong>${esc(p.name)}</strong> <span class="pts">${p.points} pts</span>
-          <span class="tag" title="Points gagnés (trophées + bonus + niveaux) / dépensés (gages + tickets)">gagné ${p.earned} · dépensé ${p.spent}</span>
+          <span class="tag" title="Points gagnés (trophées + bonus + niveaux + défis ruby) / dépensés (gages + tickets)">gagné ${p.earned} · dépensé ${p.spent}</span>
           <span class="tag" title="Temps de jeu compté par le launcher">niv. ${p.level ?? 1} · ${p.xp ?? 0} XP · ${Math.floor((p.minutesPlayed || 0) / 60)} h ${String((p.minutesPlayed || 0) % 60).padStart(2, '0')} de jeu</span>
           <label class="tag" style="cursor:pointer"><input type="checkbox" data-orga="${p.id}" ${p.orga ? 'checked' : ''}> Orga</label>
         </div>
@@ -270,20 +271,21 @@ $('#players').addEventListener('change', async (e) => {
 
 function renderRewards({ rewards, purchases }) {
   $('#rewards').innerHTML = rewards.length ? rewards.map((r) => `<div class="trophy">
-      <div class="icon">🎫</div>
-      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span>${r.effect ? '<span class="tag">⚡ agit tout seul</span>' : ''}<div class="muted">${esc(r.description)}</div></div>
+      <div class="icon">${r.ruby ? '♦️' : '🎫'}</div>
+      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span>${r.effect ? '<span class="tag">⚡ agit tout seul</span>' : ''}${r.ruby ? `<span class="tag">Ticket ${esc(r.person)}</span>` : ''}${r.win ? `<span class="tag">gagné : +${r.cost * r.win} pts</span>` : ''}${r.max ? `<span class="tag">${r.max} exemplaire${r.max > 1 ? 's' : ''}</span>` : ''}<div class="muted">${esc(r.description)}</div></div>
       <button type="button" class="danger" data-delreward="${r.id}">Retirer</button>
     </div>`).join('') : '<p class="muted">Aucun ticket en vente.</p>';
 
   const name = (id) => esc((profiles.find((p) => p.id === id) || { name: '?' }).name);
   $('#ticketPurchases').innerHTML = purchases.length ? [...purchases].reverse().map((u) => `<div class="trophy" style="align-items:center">
-      <div class="icon">🎫</div>
+      <div class="icon">${u.ruby ? '♦️' : '🎫'}</div>
       <div class="grow">
-        <strong>${name(u.profileId)}</strong> : ${esc(u.name)} <span class="pts">${u.cost} pts</span>${u.effect ? `<span class="tag">⚡ ${u.effect === 'double-xp' ? 'activé' : u.used ? 'déclenché' : 'en réserve'}</span>` : ''}
-        ${u.used ? '<span class="tag">✔ utilisé</span>' : '<span class="tag">à utiliser</span>'}${u.refunded ? '<span class="tag">↩ remboursé</span>' : ''}
+        <strong>${name(u.profileId)}</strong> : ${esc(u.name)}${u.ruby ? ` (ticket ${esc(u.person)})` : ''} <span class="pts">${u.cost} pts</span>${u.effect ? `<span class="tag">⚡ ${u.effect === 'double-xp' ? 'activé' : u.used ? 'déclenché' : 'en réserve'}</span>` : ''}
+        ${u.won ? `<span class="tag">🏆 gagné : +${u.cost * u.win} pts</span>` : u.used ? `<span class="tag">${u.win ? '✖ perdu' : '✔ utilisé'}</span>` : `<span class="tag">${u.win ? 'à jouer' : 'à utiliser'}</span>`}${u.refunded ? '<span class="tag">↩ remboursé</span>' : ''}
         <div class="muted">${new Date(u.at).toLocaleString('fr-FR')}</div>
       </div>
-      <button type="button" class="ghost" data-ticket="${u.id}" data-field="used" data-val="${u.used ? '' : 1}">${u.used ? 'Remettre à utiliser' : '✔ Utilisé'}</button>
+      ${u.win && !u.used && !u.refunded ? `<button type="button" data-ticket="${u.id}" data-field="won" data-val="1">🏆 Gagné (+${u.cost * u.win})</button>` : ''}
+      <button type="button" class="ghost" data-ticket="${u.id}" data-field="used" data-val="${u.used ? '' : 1}">${u.used ? (u.win ? 'Annuler le résultat' : 'Remettre à utiliser') : u.win ? '✖ Perdu' : '✔ Utilisé'}</button>
       <button type="button" class="${u.refunded ? 'ghost' : ''}" data-ticket="${u.id}" data-field="refunded" data-val="${u.refunded ? '' : 1}">${u.refunded ? 'Annuler le remboursement' : '↩ Rembourser'}</button>
     </div>`).join('') : '<p class="muted">Aucun ticket acheté pour l\'instant.</p>';
 }

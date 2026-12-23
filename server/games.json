@@ -11,6 +11,7 @@
     "process": [
       "javaw.exe"
     ],
+    "cover": "minecraft.svg",
     "description": "Via notre launcher maison Minkey Syndicraft : installe-le une fois, il se met à jour tout seul."
   },
   {

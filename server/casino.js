@@ -137,7 +137,7 @@ module.exports = function mountCasino(app, ctx) {
 
   // Lots de la roue : un ticket d'or au hasard (gratuit) ou un gage gratuit infligé à un pote au hasard
   function freeTicket(profile) {
-    const pool = db.rewards.filter((r) => r.cost > 0);
+    const pool = db.rewards.filter((r) => r.cost > 0 && !r.ruby); // tickets d'or seulement, pas les ruby
     if (!pool.length) return null;
     const reward = pool[rnd(pool.length)];
     const purchase = {

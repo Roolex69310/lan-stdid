@@ -779,16 +779,20 @@ $('#games').addEventListener('click', async (e) => {
   }
 });
 
-// ---------- Récompenses (tickets d'or) ----------
+// ---------- Récompenses (tickets d'or et tickets ruby) ----------
 let ticketUid = 0;
-// Ticket d'or en SVG (dégradé doré, encoches, pointillés, étoile, reflet animé)
-function ticketSvg(size = '') {
+// Ticket en SVG (dégradé, encoches, pointillés, reflet animé) : doré avec une étoile, ou ruby avec une pierre
+// taillée et le prénom de la personne visée (person)
+function ticketSvg(size = '', person = '') {
   const u = `tk${++ticketUid}`;
-  return `<svg class="ticket-svg ${size}" viewBox="0 0 120 64" aria-hidden="true">
+  const [c1, c2, c3, c4, line, ink] = person
+    ? ['#ffb8c6', '#ff3f63', '#d3083a', '#7d0020', '#4d0014', '#ffe9ee']
+    : ['#fff3b0', '#ffd34d', '#f5a800', '#b87400', '#8a5a00', '#6b4400'];
+  return `<svg class="ticket-svg ${size}${person ? ' ruby' : ''}" viewBox="0 0 120 64" aria-hidden="true">
     <defs>
       <linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd34d"/>
-        <stop offset=".7" stop-color="#f5a800"/><stop offset="1" stop-color="#b87400"/>
+        <stop offset="0" stop-color="${c1}"/><stop offset=".35" stop-color="${c2}"/>
+        <stop offset=".7" stop-color="${c3}"/><stop offset="1" stop-color="${c4}"/>
       </linearGradient>
       <clipPath id="${u}c"><path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z"/></clipPath>
     </defs>
@@ -796,16 +800,25 @@ function ticketSvg(size = '') {
       <rect width="120" height="64" fill="url(#${u}g)"/>
       <rect class="ticket-shine" x="-60" y="-10" width="26" height="90" fill="#fff" opacity=".55" transform="skewX(-20)"/>
     </g>
-    <path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z" fill="none" stroke="#8a5a00" stroke-width="1.5"/>
-    <rect x="9" y="8" width="102" height="48" rx="3" fill="none" stroke="#8a5a00" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>
-    <line x1="36" y1="9" x2="36" y2="55" stroke="#8a5a00" stroke-width="1.5" stroke-dasharray="3 3"/>
-    <text x="21" y="32" fill="#6b4400" font-size="7" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 32)" font-family="Chakra Petch, Bahnschrift, sans-serif">STDID</text>
-    <path transform="translate(77 27)" fill="#8a5a00" d="M0-11L3.2-4.4L10.5-3.4L5.2 1.7L6.5 9L0 5.5L-6.5 9L-5.2 1.7L-10.5-3.4L-3.2-4.4Z"/>
+    <path d="M8 2H112a6 6 0 0 1 6 6V25a7 7 0 0 0 0 14V56a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V39a7 7 0 0 0 0-14V8a6 6 0 0 1 6-6Z" fill="none" stroke="${line}" stroke-width="1.5"/>
+    <rect x="9" y="8" width="102" height="48" rx="3" fill="none" stroke="${line}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="2 2"/>
+    <line x1="36" y1="9" x2="36" y2="55" stroke="${line}" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <text x="21" y="32" fill="${ink}" font-size="7" font-weight="700" letter-spacing="1" text-anchor="middle" dominant-baseline="middle" transform="rotate(-90 21 32)" font-family="Chakra Petch, Bahnschrift, sans-serif">STDID</text>
+    ${person ? `<g transform="translate(74 21)" stroke="${line}" stroke-width=".7" stroke-linejoin="round">
+      <path fill="#ff6d8a" d="M-7-8H7L12-2L0 11L-12-2Z"/><path fill="#ffd7df" d="M-7-8H7L4-2H-4Z"/>
+      <path fill="#ff9db0" d="M-7-8L-4-2H-12Z"/><path fill="#c20535" d="M7-8L12-2H4Z"/>
+      <path fill="#f02250" d="M-4-2H4L0 11Z"/><path fill="#94002a" d="M12-2L0 11L4-2Z"/>
+    </g>
+    <text x="74" y="46" fill="#fff" font-size="12" font-weight="700" letter-spacing=".6" text-anchor="middle" ${person.length > 8 ? 'textLength="66" lengthAdjust="spacingAndGlyphs"' : ''} font-family="Chakra Petch, Bahnschrift, sans-serif">${esc(person.toUpperCase())}</text>
+    <text x="74" y="53.5" fill="${ink}" font-size="5" font-weight="700" letter-spacing="1.6" text-anchor="middle" font-family="Chakra Petch, Bahnschrift, sans-serif">TICKET RUBY</text>
+  </svg>` : `<path transform="translate(77 27)" fill="#8a5a00" d="M0-11L3.2-4.4L10.5-3.4L5.2 1.7L6.5 9L0 5.5L-6.5 9L-5.2 1.7L-10.5-3.4L-3.2-4.4Z"/>
     <text x="77" y="49" fill="#6b4400" font-size="7.5" font-weight="700" letter-spacing="2" text-anchor="middle" font-family="Chakra Petch, Bahnschrift, sans-serif">TICKET D'OR</text>
-  </svg>`;
+  </svg>`}`;
 }
 
-// Tickets d'or achetés par le joueur
+const RUBY_COLORS = ['#ff3f63', '#ffb8c6', '#d3083a', '#ffffff'];
+
+// Tickets achetés par le joueur
 function myTickets() {
   return state.me ? state.purchases.filter((u) => u.profileId === state.me.id) : [];
 }
@@ -817,11 +830,12 @@ function renderRewards() {
   const points = me.points || 0;
   if (!changed('rewards', [state.rewards, state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
 
-  $('#rewards').innerHTML = state.rewards.length ? state.rewards.map((r, i) => {
+  const card = (r, i) => {
     const bought = state.purchases.filter((u) => u.rewardId === r.id && !u.refunded);
     const ready = bought.filter((u) => u.profileId === me.id && ticketReady(u)).length;
     const missing = r.cost - points;
-    const cls = ready ? 'owned' : missing > 0 ? 'locked' : 'buyable';
+    const soldOut = r.max && bought.length >= r.max; // exemplaire unique déjà vendu
+    const cls = `${r.ruby ? 'ruby ' : ''}${ready ? 'owned' : soldOut ? 'used' : missing > 0 ? 'locked' : 'buyable'}`;
     // Qui l'a acheté (grisé si tous ses tickets sont utilisés)
     const holders = [...new Set(bought.map((u) => u.profileId))].map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
     const holdersHtml = holders.map((p) => {
@@ -829,39 +843,49 @@ function renderRewards() {
       return `<img class="avatar xs ${left ? '' : 'dim'}" title="${esc(p.name)}${left ? '' : ' (utilisé)'}" src="${esc(avatarUrl(p))}" alt="">`;
     }).join('');
     return `<div class="reward item ${cls}" style="--i:${i}" data-id="${esc(r.id)}">
-      <div class="reward-ticket">${ticketSvg()}</div>
+      <div class="reward-ticket">${ticketSvg('', r.ruby ? r.person : '')}${soldOut && !ready ? '<span class="stamp">Vendu</span>' : ''}</div>
       <div class="reward-body">
+        ${r.ruby ? `<div class="ruby-who">Ticket ${esc(r.person)}${r.max === 1 ? ' <b>Exemplaire unique</b>' : ''}</div>` : ''}
         <div class="reward-head"><span class="name">${esc(r.name)}</span><span class="cost-chip">${r.cost} PTS</span>
           ${ready ? `<span class="reward-state ok">🎟️ ${ready > 1 ? `×${ready} ` : ''}à utiliser</span>` : ''}</div>
         <div class="desc">${esc(r.description)}</div>
         ${r.effect ? `<div class="f-note">⚡ Agit tout seul${r.effect === 'double-xp' ? " dès l'achat" : ' au prochain gage reçu'}, pas besoin de l'orga</div>` : ''}
-        ${missing > 0
+        ${r.win > 1 ? `<div class="f-note">🏆 Gagné : <b>+${r.cost * r.win} pts</b> (le double)</div>` : ''}
+        ${soldOut
+          ? `<span class="btn ghost" aria-disabled="true">${ready ? 'Il est à toi' : 'Déjà vendu'}</span>`
+          : missing > 0
           ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
           : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}
         ${holdersHtml ? `<div class="holders">${holdersHtml}</div>` : ''}
       </div>
     </div>`;
-  }).join('') : '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+  };
+  const gold = state.rewards.filter((r) => !r.ruby), ruby = state.rewards.filter((r) => r.ruby);
+  $('#rewards').innerHTML = gold.map(card).join('') || '<div class="empty item">Aucun ticket d\'or en vente pour l\'instant.</div>';
+  $('#ruby-zone').hidden = !ruby.length;
+  $('#ruby').innerHTML = ruby.map((r, i) => card(r, gold.length + i)).join('');
 
   const mine = myTickets().reverse();
   $('#my-tickets-title').hidden = !mine.length;
   $('#my-tickets').innerHTML = mine.map((u, i) => {
     const EFFECT = { shield: '🛡️ En réserve', reverse: '🔄 En réserve', 'double-xp': '⚡ Activé' };
     const [cls, label] = u.refunded ? ['ok', '↩ Remboursé']
+      : u.won ? ['ok', `🏆 Gagné +${u.cost * u.win} pts`]
+      : u.win && u.used ? ['done', '✖ Perdu']
       : u.effect === 'double-xp' ? ['done', EFFECT['double-xp']]
         : u.effect && u.used ? ['done', '✔ Déclenché']
           : u.effect ? ['wait', EFFECT[u.effect]]
             : u.used ? ['done', '✔ Utilisé'] : ['wait', "🎟️ À présenter à l'orga"];
     return `<div class="infliction ticket-row item ${cls}" style="--i:${i}">
-      <span class="t-mini">${ticketSvg('mini')}</span>
-      <div class="grow"><span class="f-name">${esc(u.name)}</span> · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
+      <span class="t-mini">${ticketSvg('mini', u.ruby ? u.person : '')}</span>
+      <div class="grow"><span class="f-name">${esc(u.name)}</span>${u.ruby ? ` · Ticket ${esc(u.person)}` : ''} · ${u.cost} pts<div class="when">acheté ${timeAgo(u.at)}</div></div>
       <span class="state">${label}</span>
     </div>`;
   }).join('');
 }
 
 // Achat en deux clics (le premier demande confirmation), pour éviter les achats par erreur
-$('#rewards').addEventListener('click', async (e) => {
+$('#tab-rewards').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-buy-ticket]');
   if (!btn) return;
   const r = state.rewards.find((x) => x.id === btn.closest('.reward').dataset.id);
@@ -876,7 +900,7 @@ $('#rewards').addEventListener('click', async (e) => {
   btn.disabled = true;
   try {
     await api('POST', `/api/rewards/${r.id}/buy`, { profileId: state.me.id });
-    unlockQueue.push({ ticket: true, name: r.name, description: r.description });
+    unlockQueue.push({ ticket: true, ruby: r.ruby ? r.person : '', prize: r.win > 1 ? r.cost * r.win : 0, name: r.name, description: r.description });
     if (!unlocking) nextUnlock();
     await refresh();
   } catch (err) {
@@ -886,7 +910,7 @@ $('#rewards').addEventListener('click', async (e) => {
 });
 
 // Notification quand l'orga rembourse ou marque un ticket utilisé
-const ticketState = (u) => (u.refunded ? 'refunded' : u.used ? 'used' : 'ready');
+const ticketState = (u) => (u.refunded ? 'refunded' : u.won ? 'won' : u.used ? 'used' : 'ready');
 function myTicketStates() {
   return Object.fromEntries(myTickets().map((u) => [u.id, ticketState(u)]));
 }
@@ -900,8 +924,11 @@ function checkTicketChanges() {
     if (u.refunded) {
       toast(`↩ Ticket <b>${esc(u.name)}</b> remboursé : <b>+${u.cost} pts</b> 🎉`);
       fx.burst(innerWidth / 2, innerHeight / 3, { count: 120, power: 12, confetti: true });
+    } else if (u.won) {
+      toast(`🏆 Défi gagné ! Ticket ${esc(u.person)} : <b>+${u.cost * u.win} pts</b> 🎉`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 160, power: 13, confetti: true, colors: RUBY_COLORS });
     } else if (u.used) {
-      toast(`✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
+      toast(u.win ? `✖ Défi perdu… ${esc(u.person)} te remercie pour les <b>${u.cost} pts</b>.` : `✔ Ticket <b>${esc(u.name)}</b> utilisé.`);
     }
   }
 }
@@ -999,11 +1026,12 @@ function nextUnlock() {
   unlocking = true;
   const el = $('#unlock');
   // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
-  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
+  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.ruby ? `TICKET ${t.ruby.toUpperCase()} ACHETÉ` : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
   el.classList.toggle('gage', !!t.gage);
   el.classList.toggle('level', !!t.level);
+  el.classList.toggle('ruby', !!t.ruby);
   el.querySelector('.unlock-icon').classList.toggle('is-ticket', !!t.ticket);
-  if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big');
+  if (t.ticket) el.querySelector('.unlock-icon').innerHTML = ticketSvg('big', t.ruby);
   else if (t.level) el.querySelector('.unlock-icon').innerHTML = `<span class="unlock-lvl"><small>NIV</small>${t.level}</span>`;
   else el.querySelector('.unlock-icon').textContent = t.icon;
   el.querySelector('.unlock-name').textContent = t.name;
@@ -1011,12 +1039,12 @@ function nextUnlock() {
   el.querySelector('.unlock-desc').classList.toggle('big-msg', !!t.message); // gage « Message en pleine face »
   const pts = el.querySelector('.unlock-points');
   if (t.gage) pts.innerHTML = `<span class="gage-from"><img class="avatar sm" src="${esc(avatarUrl(t.from))}" alt="">${esc(t.fromLabel || 'de la part de')} <b>${esc(t.from ? t.from.name : '???')}</b></span>`;
-  else pts.textContent = t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
+  else pts.textContent = t.prize ? `Si tu gagnes : +${t.prize} pts` : t.ruby ? "Présente ton ticket à l'orga" : t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  const colors = t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined;
+  const colors = t.ruby ? RUBY_COLORS : t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined;
   setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
-  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
+  setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: t.ruby ? RUBY_COLORS : t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff'] }), 700);
 
   let timer;
   const close = () => {

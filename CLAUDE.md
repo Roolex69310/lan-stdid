@@ -119,6 +119,10 @@ Choix importants :
 - Tickets d'or (`/api/rewards`, champ `cost`) : **achetés** avec les points (`POST /api/rewards/:id/buy`,
   achats dans `db.ticketPurchases` : `used`, `refunded`), rachetables. L'orga les marque utilisés / remboursés
   (`POST /api/ticket-purchases/:id`). Tickets par défaut : `DEFAULT_REWARDS` (suivi `db.seededRewards`).
+- **Tickets ruby** : mêmes `db.rewards` / `db.ticketPurchases` avec `ruby: true` + `person` (« Ticket Viktor », copiés dans l'achat), section
+  `#ruby-zone` sous les tickets d'or, `ticketSvg(size, person)`. `win` = défi : `POST /api/ticket-purchases/:id { won }` verse prix × `win`
+  (compté dans `earned` ; perdu = `used` sans `won` ; jamais `won` et `refunded` ensemble). `max` = nombre d'exemplaires (vérifié à l'achat,
+  un remboursement le remet en vente). Jamais offerts par la roue du casino.
 - Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec les points (retirés du score).
   Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
   (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).

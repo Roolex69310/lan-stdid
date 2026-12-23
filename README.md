@@ -132,10 +132,27 @@ Dropbox 2 Go de stockage et 20 Go de téléchargements par jour. Pour remplacer 
 ### Tickets d'or
 
 Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (le prix est retiré de leur score),
-autant de fois qu'ils veulent, puis les présentent à l'orga. Par défaut : « Ticket pour la douche » et « Lancer de
-fromage » (100 pts chacun), dans `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
+autant de fois qu'ils veulent, puis les présentent à l'orga. Tickets par défaut (« Ticket pour la douche », « Je choisis le
+jeu »…) : `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
 Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
-ticket **utilisé** ou **rembourse-le** (ex. lancer de fromage réussi : le joueur récupère ses points).
+ticket **utilisé** ou **rembourse-le**.
+
+### Tickets ruby
+
+Rangés sous les tickets d'or : chaque ticket est **dédié à une personne** (« Ticket Viktor »), mais n'importe qui peut l'acheter.
+
+| Ticket | Nom | Principe | Prix |
+|---|---|---|---|
+| Valentos | Viens en 1v1 | 1v1 sur MW3 : gagné = le double du prix | 100 |
+| Lebig | Lancer de fromage | lancer réussi = ticket remboursé | 100 |
+| Vincent | Le premier qui rit | 1v1 « Essayez de ne pas rire » : gagné = le double | 100 |
+| Viktor | Dans le pif | un seul lancer de squishy sur son nez : touché = le double | 100 |
+| Emilien | Cul sec | la Despé 25 cL la plus vite finie : gagné = le double | 100 |
+| Maéva | Manucure imposée | pose de capsules d'ongles sur la personne de ton choix, **un seul exemplaire** | 150 |
+
+« Le double » : ticket à 100 pts gagné = +200 pts, donc 100 de bénéfice. Après le défi, l'orga clique sur **🏆 Gagné** ou
+**✖ Perdu** dans l'admin (« Tickets achetés ») : les points sont versés tout seuls, et le résultat peut être annulé.
+Pour en ajouter un : une ligne `ruby: true, person, win, max` dans `DEFAULT_REWARDS`. La roue du casino n'en offre jamais.
 
 ### XP et niveaux (qui gagne la LAN ?)
 
