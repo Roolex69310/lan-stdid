@@ -230,6 +230,25 @@ puis la dernière adresse utilisée, puis la recherche sur le réseau local.
   Il utilise Redis à la place si ces deux variables sont définies.
 - Le site et le launcher font 1 requête toutes les 15 s (`/api/state`) pour rester dans l'offre gratuite de Vercel.
 
+## Envoyer le launcher à l'avance sans rien spoiler (avant-première)
+
+Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le reste (classement, trophées, gages, casino…) :
+
+1. **Avant d'envoyer le launcher** : admin (`/admin/`) → carte **🎬 Dévoilement du jour J** → **🔒 Tout cacher sauf les jeux**.
+   Les joueurs ne voient plus que l'onglet Jeux (et Réglages dans le launcher). Le serveur n'envoie rien du reste.
+2. Envoie-leur directement le fichier **LAN-STDID-Setup-x.y.z.exe** (Discord, Drive…), **pas le lien GitHub** :
+   le README et les notes de version racontent tout.
+3. Toi, tu gardes l'accès complet : bouton **🔑 Ouvrir le site complet (orga)** dans l'admin, ou dans le launcher
+   Réglages → **Accès orga** (mot de passe admin).
+4. **👁 Aperçu de l'animation** la joue seulement sur ton écran, autant de fois que tu veux.
+5. **Le jour J** : tout le monde a le launcher ouvert, le son monté → **🎬 DÉVOILER EN DIRECT**. 25 s plus tard, la même
+   cinématique (51 s) part au même instant sur tous les écrans, se termine par le **programme du week-end** (celui de la carte
+   📅 de l'admin : vérifie-le avant), puis les onglets se déverrouillent un par un.
+   Tu peux **annuler** jusqu'à 8 s avant le départ. Un retardataire la verra à sa prochaine ouverture.
+
+La musique est `server/web/sons/reveal.mp3` (pour la changer : `server/web/sons/LISEZMOI.md`). Un PC réglé sur « animations réduites »
+dans Windows voit une version calme (fondus, sans vol ni flash).
+
 ## Le launcher Windows (optionnel)
 
 Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,

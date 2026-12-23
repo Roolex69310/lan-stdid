@@ -17,6 +17,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
   happening.js    happenings (défi avant une game, annoncé sur tous les écrans) : routes /api/happening/*, /api/admin/happening*
   program.js      programme du week-end (texte `db.programText`, affichage `db.programShow`) : routes /api/admin/program*,
                   annonce theme 'program' ajoutée aux annonces des happenings (`withProgram()` dans server.js)
+  reveal.js       avant-première : tout caché sauf les jeux, puis grand dévoilement du jour J (`db.reveal`) : filtre sur /api +
+                  routes /api/admin/reveal*, annonce theme 'reveal' ajoutée dans `withProgram()`
   bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
@@ -28,6 +30,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     bonus.js/.css   équipes + dons (Classement), Killer (Trophées), thème nuit, Wrapped (overlay de fin de LAN)
     happening-fx.js + happening.css   annonce plein écran d'un happening + sons + lecteur ASMR (partagés site / launcher)
     happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
+    reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + sons/reveal.mp3, 51,5 s), partagée site / launcher / aperçu admin
+    reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
                     sons/banque/ = sons du gage « Boîte à memes » (soundbank.html / soundbank-window.js)
@@ -35,6 +39,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                   casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
                   bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
                   program-admin.js = programme du week-end (modifier, aperçu, « Afficher sur tous les écrans » + durée)
+                  reveal-admin.js = tout cacher sauf les jeux, aperçu, « Dévoiler en direct », accès orga
                   happening-admin.js = happenings (lancer au hasard / au choix, perdant, roulette, couper l'ASMR, liste)
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
@@ -85,6 +90,15 @@ Choix importants :
 - **Programme du week-end** (`server/program.js`) : l'orga l'écrit dans l'admin (ligne sans heure = un jour, « 14h00 Truc » =
   un créneau, `parse()`) et l'affiche 8-30 s sur tous les écrans. Passe par `happening.announces` (theme `program`, champ
   `days`) : site et launcher existant l'affichent sans mise à jour du .exe ; rendu en fondu dans `happening-fx.js` / `happening.css`.
+- **Avant-première / dévoilement** (`server/reveal.js`) : `db.reveal = { hidden, id, at, key }`. Caché = le filtre monté **avant toutes
+  les routes /api** ne laisse passer que info, state, games, profiles (nettoyés) et admin ; le reste répond 403 (ou vide pour les
+  vieux launchers). **Une nouvelle route /api doit donc être déclarée après `revealModule(…)`** dans server.js, sinon elle fuit.
+  Un nouvel onglet est caché tout seul (seuls `games` et `settings` restent) ; un nouvel élément hors onglet (barre, bandeau) est à
+  ajouter à la règle `html.lan-teaser` de reveal.css. L'orga voit tout avec le mot de passe admin ou la clé (en-tête `x-lan-key`,
+  lien `/?orga=<clé>`). `start` met `at` = +25 s ; dès que `at` est passé tout est visible (pas de minuteur). La cinématique est
+  calculée à partir d'une horloge `t` (celle du serveur) : repères `T` calés sur les temps forts de `sons/reveal.mp3` (130 BPM, drop à
+  14,00 s = entrée dans la nef), scènes `FEATURES`, fin = programme du week-end (`programApi.days()` envoyé par `/api/info` une fois
+  lancé). Sa durée `LENGTH` (51,5 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).

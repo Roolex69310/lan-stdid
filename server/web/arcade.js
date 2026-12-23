@@ -306,7 +306,7 @@
   word?.addEventListener('click', (e) => {
     e.stopPropagation();
     tick();
-    if (six !== 6) { six = 0; seven = 0; return; }
+    if (six !== 6 || isTeaser()) { six = 0; seven = 0; return; } // introuvable avant le dévoilement (reveal.js)
     seven++;
     replay(word, 'arcade-tap');
     if (seven === 7) { six = 0; seven = 0; sixSeven(); }

@@ -15,6 +15,7 @@ const casinoNet = casinoModule.netFor;
 const bonusModule = require('./bonus');
 const happeningModule = require('./happening');
 const programModule = require('./program');
+const revealModule = require('./reveal');
 
 const ROOT = __dirname;
 const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
@@ -428,6 +429,14 @@ if (storage.REMOTE) {
 }
 app.use('/admin', express.static(path.join(ROOT, 'public')));
 app.use('/', express.static(path.join(ROOT, 'web')));
+
+// En ligne : base rechargée / verrouillée / enregistrée autour de chaque requête (voir storage.js)
+app.use('/api', storage.middleware());
+
+// ---------- Avant-première : tout caché sauf les jeux jusqu'au dévoilement du jour J (voir reveal.js) ----------
+// Monté avant les autres routes : c'est lui qui bloque ce qui n'est pas encore dévoilé.
+const revealApi = revealModule(app, { db, saveDb, HttpError, newId, requireAdmin, isAdmin: (req) => isAdmin(req) });
+
 // Gage « Boîte à memes » : sons de web/sons/banque/, joués au hasard par le launcher de la victime (web/soundbank.html)
 const SOUND_BANK_DIR = path.join(ROOT, 'web', 'sons', 'banque');
 app.get('/api/sound-bank', (req, res) => {
@@ -436,13 +445,14 @@ app.get('/api/sound-bank', (req, res) => {
   res.json({ sounds: files.map((f) => 'sons/banque/' + encodeURIComponent(f)) });
 });
 
-// En ligne : base rechargée / verrouillée / enregistrée autour de chaque requête (voir storage.js)
-app.use('/api', storage.middleware());
-
-app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '' }));
+// now / revealAt : la cinématique du dévoilement se cale sur l'horloge du serveur (web/reveal-fx.js) et finit par le
+// programme du week-end (envoyé seulement une fois le dévoilement lancé)
+app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '', now: Date.now(), revealAt: revealApi.at(),
+  ...(revealApi.at() ? { program: programApi.days() } : {}) }));
 
 // Tout l'état en une requête (site et launcher le demandent toutes les 15 s : 1 requête au lieu de 6)
 app.get('/api/state', (req, res) => {
+  if (req.teaser) return res.json(revealApi.teaserState(req, loadGames()));
   const profiles = db.profiles.map(publicProfile);
   const profileId = req.query.profileId ? String(req.query.profileId) : null;
   res.json({
@@ -457,6 +467,7 @@ app.get('/api/state', (req, res) => {
     // Happenings (happening.js) : annonces à afficher à l'heure du serveur (now = son horloge, pour se caler dessus)
     // + le programme du week-end (program.js), affiché par le même canal
     happening: happeningApi ? withProgram(happeningApi.stateFor()) : null, now: Date.now(),
+    reveal: revealApi.view(req),
   });
 });
 
@@ -812,7 +823,7 @@ const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, Http
 const happeningApi = happeningModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies });
 // ---------- Programme du week-end (affiché quelques secondes sur tous les écrans) : voir program.js ----------
 const programApi = programModule(app, { db, saveDb, HttpError, newId, requireAdmin, lanName: config.lanName });
-const withProgram = (hp) => ({ ...hp, announces: [...(hp.announces || []), ...programApi.announces()] });
+const withProgram = (hp) => ({ ...hp, announces: [...(hp.announces || []), ...programApi.announces(), ...revealApi.announces()] });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
