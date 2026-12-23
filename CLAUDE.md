@@ -138,6 +138,10 @@ Choix importants :
 - **Gages « sur le PC » (champ `action`) = SILENCIEUX** : aucune pop-up (launcher, `applyAction()` dans main.js) ni animation
   (site, `checkNewForfeits()` d'app.js) chez la victime, pour la surprise. Seuls les gages IRL (sans action) s'annoncent.
   Les pop-ups Uno Reverse / Bouclier restent. Une nouvelle action = l'ajouter dans `applyAction()`.
+- **Petit pop-up « X a envoyé tel gage à Y »** chez TOUS les joueurs à chaque gage : `gageAnnounces()` de server.js, ajouté aux annonces des
+  happenings (theme `gage`, `showGage()` de happening-fx.js) → marche sans mettre à jour le .exe. Affiché 18 s après l'achat (toujours après
+  l'effet), un à la fois. Champ `hide` = ne le voient pas : la victime de l'écran bleu (doit avoir l'air vrai), et ceux qui ont déjà leur
+  propre pop-up (gage IRL reçu, bouclier, Uno Reverse). Autre gage à cacher à sa victime = l'ajouter à `skipTarget`.
 - Gage « Alt+F4 » (`action: 'close-game'`, copiée dans l'infliction) : le launcher de la victime fait `taskkill /F`
   (1,5 s après, sans prévenir) des programmes listés dans le champ `process` de games.json (+ exe des jeux LAN) —
   jamais la fenêtre au premier plan. (Le compte à rebours de notify.js n'est plus utilisé.)

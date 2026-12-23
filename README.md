@@ -181,6 +181,9 @@ gagnés depuis le début (départ, niveaux, trophées, bonus / malus, défis rub
 La victime reçoit une animation plein écran sur le site/launcher et, avec le launcher, une **pop-up en bas à droite
 de l'écran** (avec un petit son), affichée par-dessus le jeu — sauf si le jeu est en plein écran *exclusif* :
 conseille le mode « plein écran fenêtré » / « sans bordure ».
+À chaque gage, **tous les joueurs** voient aussi un petit pop-up en bas à droite (« Maéva a envoyé La mouche à Alexis »), environ 18 s après
+l'achat : la victime subit l'effet avant de savoir qui c'est. Seule exception : la victime de l'**écran bleu** n'est pas prévenue, les autres si.
+
 Les gages par défaut sont dans `DEFAULT_FORFEITS` (`server/server.js`) : un gage ajouté à cette liste apparaît
 au prochain démarrage du serveur, même sur une base existante (et un gage retiré dans l'admin ne revient pas).
 Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui ont été faits, et « Annuler »
