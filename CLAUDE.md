@@ -124,10 +124,11 @@ Choix importants :
   `#ruby-zone` sous les tickets d'or, `ticketSvg(size, person)`. `win` = défi : `POST /api/ticket-purchases/:id { won }` verse prix × `win`
   (compté dans `earned` ; perdu = `used` sans `won` ; jamais `won` et `refunded` ensemble). `max` = nombre d'exemplaires (vérifié à l'achat,
   un remboursement le remet en vente), `perPlayer` = essais par joueur. Jamais offerts par la roue du casino.
-- **Ticket diamant** (`diamond: true`) : un seul, la douche (1000 pts), carte `#diamond` en haut de l'onglet ; les dons reçus ne comptent
-  pas pour l'acheter. Ne pas en ajouter d'autre, il doit rester unique et très dur à avoir.
-- **Économie** : `START_POINTS` (100, dans `earned`, non donnables, bonus.js), repère ≈ 600 pts par week-end normal. Un gage ≈ 40, un défi
-  ruby 200, le diamant 1000. `db.economy` = version des prix : les prix par défaut ne sont appliqués qu'une fois aux bases existantes.
+- **Ticket diamant** (`diamond: true`) : un seul, la douche (250 pts), carte `#diamond` en haut de l'onglet ; les dons reçus ne comptent
+  pas pour l'acheter. Ne pas en ajouter d'autre, il doit rester unique. `unlockAt` (ISO, samedi 9/01 20 h) = pas en vente avant : vérifié à
+  l'achat, `ticketLock()` côté site (cadenas + compte à rebours), modifiable dans l'admin (`PUT /api/rewards/:id`, null = ouvert).
+- **Économie** : `START_POINTS` (100, dans `earned`, non donnables, bonus.js), repère ≈ 600 pts par week-end normal. **But : que tout le monde envoie souvent des petits
+  gages** ; un prix trop haut fait épargner tout le week-end (d'où la douche à 250 mais verrouillée). Un gage ≈ 40, un défi ruby 200. `db.economy` = version des prix : les prix par défaut ne sont appliqués qu'une fois aux bases existantes.
 - Gages (`/api/forfeits`, achats dans `db.inflictions`) : payés avec les points (retirés du score).
   Réception : animation `#unlock.gage` sur le site + pop-up Electron always-on-top
   (`launcher/renderer/notify.*`, `queuePopup()` dans main.js, interrogé à chaque `poll()`).

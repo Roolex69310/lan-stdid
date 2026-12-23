@@ -570,6 +570,7 @@ async function refresh() {
     for (const fn of afterRefresh) fn(); // bonus.js, casino.js
     checkNewTrophies();
     checkTicketChanges();
+    checkTicketLocks();
     checkNewForfeits();
     checkNewAdjustments();
     checkHappyHour();
@@ -829,12 +830,31 @@ function myTickets() {
   return state.me ? state.purchases.filter((u) => u.profileId === state.me.id) : [];
 }
 const ticketReady = (u) => !u.used && !u.refunded;
+// Ticket pas encore en vente (unlockAt, à l'heure du serveur) : { when: « samedi à 20 h », left: « dans 2 j 5 h » }, sinon null
+function ticketLock(r) {
+  const at = Date.parse(r.unlockAt || ''), ms = at - Date.now() - (state.clockOffset || 0);
+  if (!(ms > 0)) return null;
+  const d = new Date(at), min = Math.ceil(ms / 60000), h = Math.floor(min / 60), days = Math.floor(h / 24);
+  const when = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()} h${d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, '0')}` : ''}`;
+  return { when, left: `dans ${days ? `${days} j ${h % 24} h` : h ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`}` };
+}
+// Prévient quand un ticket verrouillé passe en vente
+const lockedTickets = new Set();
+function checkTicketLocks() {
+  for (const r of state.rewards) {
+    if (ticketLock(r)) lockedTickets.add(r.id);
+    else if (lockedTickets.delete(r.id) && state.me) {
+      toast(`${r.diamond ? '💎' : '🎫'} <b>${esc(r.name)}</b> est débloqué : ${r.cost} pts !`);
+      fx.burst(innerWidth / 2, innerHeight / 3, { count: 160, power: 13, confetti: true, ...(r.diamond ? { colors: DIAMOND_COLORS } : {}) });
+    }
+  }
+}
 
 function renderRewards() {
   const me = state.me;
   if (!me) return;
   const points = me.points || 0;
-  if (!changed('rewards', [state.rewards, state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
+  if (!changed('rewards', [state.rewards, state.rewards.map(ticketLock), state.purchases, me.id, points, state.profiles.map((p) => [p.id, p.avatar])])) return;
 
   const card = (r, i) => {
     const bought = state.purchases.filter((u) => u.rewardId === r.id && !u.refunded);
@@ -844,7 +864,8 @@ function renderRewards() {
     const missing = r.cost - usable;
     const soldOut = r.max && bought.length >= r.max; // exemplaire unique déjà vendu
     const tried = r.perPlayer && bought.filter((u) => u.profileId === me.id).length >= r.perPlayer; // défi : un essai par joueur
-    const cls = `${r.diamond ? 'diamond ' : r.ruby ? 'ruby ' : ''}${ready ? 'owned' : soldOut ? 'used' : missing > 0 ? 'locked' : 'buyable'}`;
+    const lock = ticketLock(r); // pas encore en vente
+    const cls = `${r.diamond ? 'diamond ' : r.ruby ? 'ruby ' : ''}${lock ? 'sealed ' : ''}${ready ? 'owned' : soldOut ? 'used' : missing > 0 ? 'locked' : 'buyable'}`;
     // Qui l'a acheté (grisé si tous ses tickets sont utilisés)
     const holders = [...new Set(bought.map((u) => u.profileId))].map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
     const holdersHtml = holders.map((p) => {
@@ -852,7 +873,7 @@ function renderRewards() {
       return `<img class="avatar xs ${left ? '' : 'dim'}" title="${esc(p.name)}${left ? '' : ' (utilisé)'}" src="${esc(avatarUrl(p))}" alt="">`;
     }).join('');
     return `<div class="reward item ${cls}" style="--i:${i}" data-id="${esc(r.id)}">
-      <div class="reward-ticket">${ticketSvg('', r)}${soldOut && !ready ? '<span class="stamp">Vendu</span>' : ''}</div>
+      <div class="reward-ticket">${ticketSvg('', r)}${soldOut && !ready ? '<span class="stamp">Vendu</span>' : lock ? '<span class="padlock">🔒</span>' : ''}</div>
       <div class="reward-body">
         ${r.diamond ? '<div class="ruby-who">Ticket diamant <b>Le seul de la LAN</b></div>' : ''}
         ${r.ruby ? `<div class="ruby-who">Ticket ${esc(r.person)}${r.max === 1 ? ' <b>Exemplaire unique</b>' : ''}</div>` : ''}
@@ -867,6 +888,8 @@ function renderRewards() {
           ? `<span class="btn ghost" aria-disabled="true">${ready ? 'Il est à toi' : 'Déjà vendu'}</span>`
           : tried
           ? `<span class="btn ghost" aria-disabled="true">${ready ? 'À toi de jouer' : 'Défi déjà tenté'}</span>`
+          : lock
+          ? `<div class="lock-row"><span class="btn ghost" aria-disabled="true">🔒 Se débloque ${esc(lock.when)}</span><span class="lock-left">${esc(lock.left)}</span></div>`
           : missing > 0
           ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
           : `<button class="btn primary" data-buy-ticket>🎟️ Acheter · ${r.cost} pts</button>`}

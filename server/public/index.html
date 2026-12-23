@@ -273,7 +273,9 @@ $('#players').addEventListener('change', async (e) => {
 function renderRewards({ rewards, purchases }) {
   $('#rewards').innerHTML = rewards.length ? rewards.map((r) => `<div class="trophy">
       <div class="icon">${r.diamond ? '💎' : r.ruby ? '♦️' : '🎫'}</div>
-      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span>${r.effect ? '<span class="tag">⚡ agit tout seul</span>' : ''}${r.ruby ? `<span class="tag">Ticket ${esc(r.person)}</span>` : ''}${r.win ? `<span class="tag">gagné : +${r.cost * r.win} pts</span>` : ''}${r.max ? `<span class="tag">${r.max} exemplaire${r.max > 1 ? 's' : ''}</span>` : ''}${r.perPlayer ? `<span class="tag">${r.perPlayer} essai${r.perPlayer > 1 ? 's' : ''} par joueur</span>` : ''}<div class="muted">${esc(r.description)}</div></div>
+      <div class="grow"><strong>${esc(r.name)}</strong> <span class="pts">${r.cost} pts</span>${r.effect ? '<span class="tag">⚡ agit tout seul</span>' : ''}${r.ruby ? `<span class="tag">Ticket ${esc(r.person)}</span>` : ''}${r.win ? `<span class="tag">gagné : +${r.cost * r.win} pts</span>` : ''}${r.max ? `<span class="tag">${r.max} exemplaire${r.max > 1 ? 's' : ''}</span>` : ''}${r.perPlayer ? `<span class="tag">${r.perPlayer} essai${r.perPlayer > 1 ? 's' : ''} par joueur</span>` : ''}<div class="muted">${esc(r.description)}</div>${Date.parse(r.unlockAt || '') > Date.now()
+        ? `<div class="row" style="margin-top:6px"><span class="tag">🔒 en vente ${esc(new Date(r.unlockAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</span>
+          <button type="button" data-unlock-time="${r.id}" data-at="${esc(r.unlockAt)}">Changer l'heure</button><button type="button" data-unlock="${r.id}">🔓 Débloquer maintenant</button></div>` : ''}</div>
       <button type="button" class="danger" data-delreward="${r.id}">Retirer</button>
     </div>`).join('') : '<p class="muted">Aucun ticket en vente.</p>';
 
@@ -361,6 +363,22 @@ $('#newReward').addEventListener('submit', async (e) => {
   catch (err) { showErr(err); }
 });
 
+// Ticket verrouillé (la douche) : l'ouvrir tout de suite ou changer l'heure, si le programme bouge
+$('#rewards').addEventListener('click', async (e) => {
+  const { unlock, unlockTime, at } = e.target.dataset;
+  if (unlock && !confirm('Mettre ce ticket en vente tout de suite ?')) return;
+  let unlockAt = null;
+  if (unlockTime) {
+    const d = new Date(at), two = (n) => String(n).padStart(2, '0');
+    const v = prompt("Heure d'ouverture (jour/mois heure:minutes)", `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`);
+    if (v === null) return;
+    const m = v.match(/^\s*(\d{1,2})\/(\d{1,2})\s+(\d{1,2})\s*[:h]\s*(\d{2})?\s*$/i);
+    if (!m || m[1] < 1 || m[1] > 31 || m[2] < 1 || m[2] > 12 || m[3] > 23 || m[4] > 59) return alert('Format attendu : 09/01 20:00');
+    unlockAt = new Date(d.getFullYear(), m[2] - 1, m[1], m[3], m[4] || 0).toISOString();
+  }
+  if (!unlock && !unlockTime) return;
+  try { await api('PUT', '/api/rewards/' + (unlock || unlockTime), { unlockAt }); refresh(); } catch (err) { showErr(err); }
+});
 $('#rewards').addEventListener('click', async (e) => {
   const del = e.target.dataset.delreward;
   if (!del || !confirm('Retirer ce ticket de la vente ? (les tickets déjà achetés restent valables)')) return;

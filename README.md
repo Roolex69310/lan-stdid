@@ -139,9 +139,10 @@ ticket **utilisé** ou **rembourse-le**.
 
 ### Ticket diamant
 
-Un seul ticket est en diamant, tout en haut de l'onglet : **Ticket pour la douche, 1000 pts**. Il est fait pour être très dur à
-avoir : un week-end normal rapporte environ 600 pts, il faut donc gagner des défis et presque rien dépenser. Les points reçus en
-**dons ne comptent pas** (pas de cagnotte entre potes).
+Un seul ticket est en diamant, tout en haut de l'onglet : **Ticket pour la douche, 250 pts**. Il ne se débloque que le **samedi
+9 janvier à 20 h** : d'ici là, les points sont faits pour les gages. Un joueur normal a environ 410 pts à ce moment-là, il peut donc
+envoyer 4 gages avant et s'offrir la douche dès l'ouverture. Les points reçus en **dons ne comptent pas** (pas de cagnotte entre potes).
+Dans l'admin (« Tickets d'or ») : « Changer l'heure » ou « 🔓 Débloquer maintenant ».
 
 ### Tickets ruby
 

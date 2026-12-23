@@ -495,6 +495,12 @@ h1 { font-size: 30px; line-height: 1.1; }
 .reward.diamond .ruby-who b { border-color: var(--diamond); }
 .reward.diamond .cost-chip, .reward.diamond .reward-state.ok, .reward.diamond .btn.confirm { background: linear-gradient(90deg, #a9ecff, #c9b8ff); color: #0b2340; }
 .reward.diamond .f-note { color: var(--diamond); }
+.reward.sealed .ticket-svg { filter: saturate(.45) brightness(.6); }
+.reward.sealed .ticket-shine { display: none; }
+.padlock { position: absolute; left: 62%; top: 34%; transform: translate(-50%, -50%); font-size: 42px; line-height: 1; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .8)); }
+.reward.diamond.sealed .btn.ghost { opacity: 1; color: var(--diamond); border-color: rgba(127, 227, 255, .5); }
+.lock-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.lock-left { color: var(--muted); font-family: var(--display); font-size: 13px; letter-spacing: .06em; }
 .diamond-bar { height: 8px; max-width: 460px; margin-top: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .diamond-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7fe3ff, #fff, #c9b8ff); box-shadow: 0 0 14px rgba(127, 227, 255, .8); transition: width .8s var(--ease-out); }
 .ticket-svg.mini.diamond { filter: drop-shadow(0 0 5px rgba(127, 227, 255, .9)); }

@@ -55,8 +55,9 @@ storage.attach(db);
 // (un ticket supprimé dans l'admin ne revient pas au redémarrage).
 // previous : anciennes descriptions d'un ticket par défaut, remplacées au démarrage si l'orga ne les a pas modifiées.
 const DEFAULT_REWARDS = [
-  // diamond : le seul ticket diamant, très cher exprès (les points reçus en dons ne comptent pas pour l'acheter)
-  { name: 'Ticket pour la douche', diamond: true, description: "Le luxe ultime de la LAN : une vraie douche. Il se mérite, présente ton ticket diamant à l'orga.", cost: 1000,
+  // diamond : le seul ticket diamant (les points reçus en dons ne comptent pas pour l'acheter). Sa rareté vient de unlockAt
+  //   (pas en vente avant le samedi soir), pas de son prix : trop cher, les joueurs économiseraient au lieu d'envoyer des gages.
+  { name: 'Ticket pour la douche', diamond: true, description: "Le luxe ultime de la LAN : une vraie douche. Il se mérite, présente ton ticket diamant à l'orga.", cost: 250, unlockAt: '2027-01-09T20:00:00+01:00',
     previous: ["Une douche bien méritée. Présente ton ticket d'or à l'orga."] },
   // ruby : « Ticket <person> », dédié à une personne de la LAN (n'importe qui peut l'acheter), rangé à part sur le site.
   //   win : défi gagné = l'acheteur récupère le prix × win (l'orga tranche dans l'admin) ; max : nombre d'exemplaires en tout ;
@@ -109,7 +110,7 @@ for (const { previous = [], ...r } of DEFAULT_REWARDS) {
   // Ticket d'or déjà en vente devenu ruby (lancer de fromage) ou diamant (douche) : converti sur place
   const same = db.rewards.find((x) => x.name.trim().toLowerCase() === r.name.toLowerCase());
   if (same && ((r.ruby && !same.ruby) || (r.diamond && !same.diamond))) {
-    for (const k of ['ruby', 'diamond', 'person', 'win', 'perPlayer']) if (r[k]) same[k] = r[k];
+    for (const k of ['ruby', 'diamond', 'unlockAt', 'person', 'win', 'perPlayer']) if (r[k]) same[k] = r[k];
     rewardsChanged = true;
   }
   // Nouvelle économie : les tickets par défaut déjà en vente passent aux nouveaux prix, une seule fois
@@ -693,6 +694,18 @@ app.post('/api/rewards', requireAdmin, (req, res) => {
   res.status(201).json(reward);
 });
 
+// Changer l'heure d'ouverture d'un ticket (unlockAt), ou l'ouvrir tout de suite (null)
+app.put('/api/rewards/:id', requireAdmin, (req, res) => {
+  const reward = db.rewards.find((r) => r.id === req.params.id);
+  if (!reward) throw new HttpError(404, 'Ticket introuvable');
+  const at = req.body.unlockAt;
+  if (at === null) delete reward.unlockAt;
+  else if (typeof at === 'string' && !Number.isNaN(Date.parse(at))) reward.unlockAt = new Date(at).toISOString();
+  else throw new HttpError(400, "Heure d'ouverture invalide");
+  saveDb();
+  res.json(reward);
+});
+
 // Retirer un ticket de la vente : les tickets déjà achetés restent valables
 app.delete('/api/rewards/:id', requireAdmin, (req, res) => {
   db.rewards = db.rewards.filter((r) => r.id !== req.params.id);
@@ -704,6 +717,10 @@ app.post('/api/rewards/:id/buy', (req, res) => {
   const reward = db.rewards.find((r) => r.id === req.params.id);
   if (!reward) throw new HttpError(404, "Ce ticket n'est plus en vente");
   const profile = findProfile(req.body.profileId);
+  if (reward.unlockAt && Date.now() < Date.parse(reward.unlockAt)) {
+    const when = new Date(reward.unlockAt).toLocaleString('fr-FR', { timeZone: TIME_ZONE, weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    throw new HttpError(409, `Patience : ce ticket se débloque ${when}`);
+  }
   const { points, gifts } = publicProfile(profile);
   const sold = db.ticketPurchases.filter((u) => u.rewardId === reward.id && !u.refunded);
   if (reward.max && sold.length >= reward.max) throw new HttpError(409, 'Trop tard : ce ticket est déjà vendu');
