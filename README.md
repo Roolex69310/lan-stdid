@@ -152,7 +152,7 @@ Rangés sous les tickets d'or : chaque ticket est **dédié à une personne** (�
 |---|---|---|---|
 | Valentos | Viens en 1v1 | 1v1 sur MW3 (2011) : gagné = le double du prix | 200 |
 | Lebig | Lancer de fromage | un seul lancer sur son crâne : touché = le double | 200 |
-| Vincent | Le premier qui rit | 1v1 « Essayez de ne pas rire » : gagné = le double | 200 |
+| Vincent | Duel de cheaters | 1v1 PVP sur Minecraft, rempli de cheats : gagné = le double | 200 |
 | Viktor | Dans le pif | un seul lancer de squishy sur son nez : touché = le double | 200 |
 | Emilien | Cul sec | la Despé 25 cL la plus vite finie : gagné = le double | 200 |
 | Maéva | Manucure imposée | pose de capsules d'ongles sur la personne de ton choix, **un seul exemplaire** | 300 |
