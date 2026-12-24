@@ -272,7 +272,7 @@ module.exports = function mountBonus(app, ctx) {
     const claim = K().claims.find((c) => c.id === req.params.id && (c.status === 'pending' || c.status === 'no'));
     if (!claim) throw new HttpError(404, 'Demande introuvable');
     if (!K().players[claim.victimId]?.alive) throw new HttpError(409, 'Cette cible est déjà éliminée');
-    if (req.body.yes) confirmKill(claim); else claim.status = 'no';
+    if (req.body.yes) confirmKill(claim); else Object.assign(claim, { status: 'no', judged: true }); // refusée par l'orga : tranchée
     saveDb();
     ctx.checkAutoTrophies();
     res.json(adminKiller());
@@ -283,7 +283,7 @@ module.exports = function mountBonus(app, ctx) {
       ...killerView(null), missions: k.missions,
       table: Object.entries(k.players).map(([id, p]) => ({ id, name: nameOf(id), alive: p.alive, kills: p.kills || 0, target: nameOf(p.targetId), mission: p.mission, killedBy: p.killedBy ? nameOf(p.killedBy) : null })),
       // demandes encore utiles : en attente, ou contestées alors que la cible est toujours en vie et toujours visée
-      claims: k.claims.filter((c) => c.status === 'pending' || (c.status === 'no' && k.players[c.victimId]?.alive && k.players[c.killerId]?.alive && k.players[c.killerId].targetId === c.victimId)).map((c) => ({ id: c.id, status: c.status, killer: nameOf(c.killerId), victim: nameOf(c.victimId), mission: c.mission, at: c.at })),
+      claims: k.claims.filter((c) => c.status === 'pending' || (c.status === 'no' && !c.judged && k.players[c.victimId]?.alive && k.players[c.killerId]?.alive && k.players[c.killerId].targetId === c.victimId)).map((c) => ({ id: c.id, status: c.status, killer: nameOf(c.killerId), victim: nameOf(c.victimId), mission: c.mission, at: c.at })),
     };
   }
 

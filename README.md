@@ -12,7 +12,7 @@ lan-launcher/
 │   ├── games/        les .zip des jeux (+ games/covers/ pour les jaquettes)
 │   ├── data/         profils, avatars, trophées (créé automatiquement)
 │   ├── web/          le site des joueurs
-│   └── public/       la page admin des trophées
+│   └── public/       le panneau admin (/admin/)
 └── launcher/   → (optionnel) appli Windows qui installe les jeux automatiquement
 ```
 
@@ -134,15 +134,15 @@ Dropbox 2 Go de stockage et 20 Go de téléchargements par jour. Pour remplacer 
 Onglet **Récompenses** : les joueurs **achètent** des tickets d'or avec leurs points (sans perdre de place au classement),
 autant de fois qu'ils veulent, puis les présentent à l'orga. Tickets par défaut (« Double XP », « Je choisis le
 jeu »…) : `DEFAULT_REWARDS` (`server/server.js`), ajoutés aussi aux bases existantes.
-Dans l'admin, section « Tickets d'or » : mets en vente / retire des tickets, et dans « Tickets achetés » marque un
-ticket **utilisé** ou **rembourse-le**.
+Dans l'admin : **Catalogue → Tickets** pour mettre en vente / retirer des tickets. Un ticket acheté arrive dans
+**En direct → À traiter** : marque-le **utilisé** ou **rembourse-le**.
 
 ### Ticket diamant
 
 Un seul ticket est en diamant, tout en haut de l'onglet : **Ticket pour la douche, 250 pts**. Il ne se débloque que le **samedi
 9 janvier à 20 h** : d'ici là, les points sont faits pour les gages. Un joueur normal a environ 410 pts à ce moment-là, il peut donc
 envoyer 4 gages avant et s'offrir la douche dès l'ouverture. Les points reçus en **dons ne comptent pas** (pas de cagnotte entre potes).
-Dans l'admin (« Tickets d'or ») : « Changer l'heure » ou « 🔓 Débloquer maintenant ».
+Dans l'admin (Catalogue → Tickets, ouvre la ligne du ticket) : « Changer l'heure » ou « 🔓 Débloquer maintenant ».
 
 ### Tickets ruby
 
@@ -158,7 +158,7 @@ Rangés sous les tickets d'or : chaque ticket est **dédié à une personne** (�
 | Maéva | Manucure imposée | pose de capsules d'ongles sur la personne de ton choix, **un seul exemplaire** | 300 |
 
 Chaque défi ne se tente qu'**une fois par joueur**. « Le double » : ticket à 200 pts gagné = +400 pts, donc 200 de bénéfice. Après le défi, l'orga clique sur **🏆 Gagné** ou
-**✖ Perdu** dans l'admin (« Tickets achetés ») : les points sont versés tout seuls, et le résultat peut être annulé.
+**Perdu** dans l'admin (En direct → À traiter) : les points sont versés tout seuls, et le résultat peut être annulé (Catalogue → Tickets).
 Pour en ajouter un : une ligne `ruby: true, person, win, perPlayer, max` dans `DEFAULT_REWARDS`. La roue du casino n'en offre jamais.
 
 ### XP et niveaux (qui gagne la LAN ?)
@@ -170,7 +170,7 @@ Le gagnant de la LAN est celui qui a le plus de **points** à la fin du week-end
 - chaque niveau rapporte **+20 pts**, avec **+40 pts de bonus** aux niveaux 5, 10, 15… (niveau 10 = 260 pts, niveau 15 = 400 pts) ;
 - tout le monde commence avec **100 pts**, qui ne peuvent pas être donnés à un autre joueur.
 
-L'orga peut aussi ajouter / retirer de l'XP à un joueur dans l'admin (section « Joueurs »). Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
+L'orga peut aussi ajouter / retirer de l'XP à un joueur dans l'admin (onglet « Joueurs »). Réglages dans la constante `XP` de `server/server.js`. La barre d'XP (tube de verre) est en haut du site et du launcher.
 Sans le launcher ouvert, pas d'XP.
 
 ### Gages
@@ -186,8 +186,8 @@ l'achat : la victime subit l'effet avant de savoir qui c'est. Exceptions : pour 
 
 Les gages par défaut sont dans `DEFAULT_FORFEITS` (`server/server.js`) : un gage ajouté à cette liste apparaît
 au prochain démarrage du serveur, même sur une base existante (et un gage retiré dans l'admin ne revient pas).
-Dans l'admin, section « Gages », tu en ajoutes/retires, tu valides ceux qui ont été faits, et « Annuler »
-rembourse l'acheteur. Section « Joueurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
+Dans l'admin, tu en ajoutes/retires dans Catalogue → Gages, et tu valides ceux qui ont été faits dans En direct → À traiter
+(« Annuler » rembourse l'acheteur). Onglet « Joueurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
 ne peuvent pas leur être infligés.
 
 **Gage « Alt+F4 »** (50 pts) : le launcher de la victime affiche un compte à rebours de 5 s puis **ferme son jeu**
@@ -207,7 +207,7 @@ tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en 
 
 - **Tickets qui agissent tout seuls** : ⚡ Double XP (3 h, dès l'achat), 🔄 Uno Reverse (le prochain gage reçu repart chez
   son envoyeur), 🛡️ Bouclier (bloque le prochain gage reçu, l'envoyeur perd ses points). Personne ne voit qui en a.
-- **Happy hour** : bouton dans l'admin → tous les gages à −20 % pendant 10 min, bandeau sur le site + pop-up dans le launcher.
+- **Happy hour** : bouton dans l'admin (En direct) → tous les gages à −20 % pendant 10 min, bandeau sur le site + pop-up dans le launcher.
 - **Trophées automatiques** (catégorie « auto ») : Premier sang, Premier niveau 5, Accro (10 h de jeu), Nuit blanche
   (30 min de jeu entre 3 h et 6 h), Bourreau (5 gages infligés), Souffre-douleur (5 reçus), Client fidèle (3 tickets).
   Décernés tout seuls ; si l'orga en retire un, il n'est pas redonné.
@@ -220,15 +220,26 @@ tout fichier `prout*.wav` de ce dossier est utilisé (tiré au hasard s'il y en 
   🎙️ Micro coupé (tous les micros coupés dans Windows 2 min : Discord n'entend plus rien).
   Tout est remis comme avant à la fin, à la fermeture du launcher, ou à son redémarrage s'il a planté.
 
+### Le panneau admin
+
+Ouvre `/admin/` (sur le PC ou le téléphone) et entre le mot de passe. Cinq onglets :
+
+- **⚡ En direct** : l'écran à garder ouvert pendant la LAN. « À traiter » réunit tout ce qui attend une décision (tickets, défis ruby, gages IRL,
+  demandes du Killer), avec le nombre sur l'onglet. À côté : happening, happy hour, programme, casino, écran de la salle.
+- **👥 Joueurs** : clique sur un joueur pour lui donner des points, un trophée ou de l'XP. Les équipes et les dons sont en dessous.
+- **🏆 Catalogue** : trophées, tickets, gages et happenings (créer, retirer, historique).
+- **🎲 Animations** : Killer, casino, Wrapped, messages anonymes.
+- **🧰 Préparation** : « Qui est prêt ? », le texte du programme, l'avant-première.
+
 ### Points et trophées d'un joueur
 
-Dans l'admin, section **« Joueurs »** : pour chaque joueur, ajoute ou retire des points (bonus / malus, avec une
+Dans l'admin, onglet **« Joueurs »** : ouvre un joueur, ajoute ou retire des points (bonus / malus, avec une
 raison que le joueur voit en notification), donne ou retire un trophée, et coche « Orga » pour les organisateurs.
 Un bonus/malus s'annule avec la petite croix.
 
 ### Trophées
 
-Ouvre `http://localhost:8765/admin/` : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)
+Ouvre `http://localhost:8765/admin/`, Catalogue → Trophées : crée des trophées (emoji, nom, quête, points, « en jeu » ou « IRL »)
 et décerne-les. Le joueur reçoit une notification sur le site, et le classement se met à jour.
 
 ## Serveur en ligne (Vercel)
@@ -263,16 +274,16 @@ puis la dernière adresse utilisée, puis la recherche sur le réseau local.
 
 Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le reste (classement, trophées, gages, casino…) :
 
-1. **Avant d'envoyer le launcher** : admin (`/admin/`) → carte **🎬 Dévoilement du jour J** → **🔒 Tout cacher sauf les jeux**.
+1. **Avant d'envoyer le launcher** : admin (`/admin/`) → **Préparation → Avant-première** → **🔒 Tout cacher sauf les jeux**.
    Les joueurs ne voient plus que l'onglet Jeux (et Réglages dans le launcher). Le serveur n'envoie rien du reste.
 2. Envoie-leur directement le fichier **LAN-STDID-Setup-x.y.z.exe** (Discord, Drive…), **pas le lien GitHub** :
    le README et les notes de version racontent tout.
-3. Toi, tu gardes l'accès complet : bouton **🔑 Ouvrir le site complet (orga)** dans l'admin, ou dans le launcher
+3. Toi, tu gardes l'accès complet : bouton **🔑 Ouvrir le site complet** dans l'admin, ou dans le launcher
    Réglages → **Accès orga** (mot de passe admin).
-4. **👁 Aperçu de l'animation** la joue seulement sur ton écran, autant de fois que tu veux.
-5. **Le jour J** : tout le monde a le launcher ouvert, le son monté → **🎬 DÉVOILER EN DIRECT**. 25 s plus tard, la même
-   cinématique (51 s) part au même instant sur tous les écrans, se termine par le **programme du week-end** (celui de la carte
-   📅 de l'admin : vérifie-le avant), puis les onglets se déverrouillent un par un.
+4. **Voir l'animation (ici seulement)** la joue seulement sur ton écran, autant de fois que tu veux.
+5. **Le jour J** : tout le monde a le launcher ouvert, le son monté → admin, onglet **En direct** → **🎬 Dévoiler en direct**. 25 s plus tard, la même
+   cinématique (51 s) part au même instant sur tous les écrans, se termine par le **programme du week-end** (celui de
+   Préparation, dans l'admin : vérifie-le avant), puis les onglets se déverrouillent un par un.
    Tu peux **annuler** jusqu'à 8 s avant le départ. Un retardataire la verra à sa prochaine ouverture.
 
 La musique est `server/web/sons/reveal.mp3` (pour la changer : `server/web/sons/LISEZMOI.md`). Un PC réglé sur « animations réduites »
@@ -280,19 +291,19 @@ dans Windows voit une version calme (fondus, sans vol ni flash).
 
 ## Qui est prêt ? (avant la LAN)
 
-Admin → carte **📥 Qui est prêt ?** : un tableau avec, pour chaque joueur, les jeux déjà installés sur son PC. C'est son launcher
+Admin → **Préparation → Qui est prêt ?** : pour chaque joueur, les jeux déjà installés sur son PC (clique sur son nom pour le détail). C'est son launcher
 qui l'envoie tout seul (même quand le site est caché, et sans nouveau .exe). **📋 Copier la relance** prépare le message à coller dans le
 groupe, avec ce qui manque à chacun. Ne sont pas comptés : les jeux dans le navigateur et ceux dont le lien de téléchargement n'est pas encore
 ajouté. Un joueur qui n'a jamais ouvert le launcher (ou seulement le site dans un navigateur) reste « launcher pas encore ouvert ».
 
 ## Écran de la salle (télé ou projecteur)
 
-Sur le PC branché à la télé, ouvre `/ecran.html` (bouton **📺 Ouvrir l'écran** dans l'admin) et clique une fois : plein écran, son, et pas de mise
+Sur le PC branché à la télé, ouvre `/ecran.html` (admin → En direct → Écran de la salle → **Ouvrir**) et clique une fois : plein écran, son, et pas de mise
 en veille. Il affiche en direct le classement, le programme du jour (« maintenant » et « dans 25 min ») et les derniers gages, plus la happy
 hour et le happening en cours. Les annonces plein écran y passent aussi.
 
 - **Site encore caché** : on ne voit que le logo et les dates, tu peux donc l'allumer dès l'arrivée des joueurs. Il joue le dévoilement en même
-  temps que les autres écrans, puis affiche tout. **👁 Aperçu (orga)** montre l'écran complet avant.
+  temps que les autres écrans, puis affiche tout. Le bouton **Aperçu** à côté montre l'écran complet avant (à ne pas ouvrir sur la télé).
 - Les gages secrets (écran bleu, micro coupé, notif fantôme) n'y apparaissent jamais : la victime est dans la salle.
 
 ## Le launcher Windows (optionnel)
