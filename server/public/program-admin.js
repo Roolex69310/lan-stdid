@@ -2,7 +2,7 @@
 // « Préparation » : l'écrire. L'aperçu utilise le rendu du site (web/happening-fx.js, theme 'program').
 (() => {
   const { slot, act, every, now, loadFx } = Admin;
-  slot('quick-program').innerHTML = `<div class="line"><i>📅</i><div>Programme<small id="pgStatus">sur tous les écrans</small></div>
+  slot('quick-program').innerHTML = `<div class="line"><i>📅</i><div>Programme<small id="pgStatus">chez tous</small></div>
     <span><select id="pgDuration" aria-label="Durée d'affichage"></select><button type="button" id="pgShow">Afficher</button><button type="button" class="off" id="pgCancel" hidden>Annuler</button></span></div>`;
   slot('program').innerHTML = `<div class="card"><h2>Programme du week-end</h2>
     <p class="muted">Une ligne sans heure = un jour (<code>Samedi 9 janvier</code>). Une ligne qui commence par une heure = un créneau (<code>14h00 Tournoi Rocket League</code>).</p>
@@ -15,7 +15,7 @@
     const s = last?.show;
     const left = s && !s.closed ? Math.ceil((s.at + last.revealDelay - now()) / 1000) : 0;
     const on = s && !s.closed && left > -s.duration;
-    $('#pgStatus').textContent = !on ? 'sur tous les écrans' : left > 0 ? `s'affiche dans ${left} s` : 'affiché en ce moment';
+    $('#pgStatus').textContent = !on ? 'chez tous' : left > 0 ? `s'affiche dans ${left} s` : 'affiché en ce moment';
     $('#pgStatus').classList.toggle('good', !!on);
     $('#pgCancel').hidden = !(on && left > 0);
     $('#pgShow').hidden = $('#pgDuration').hidden = !!on;

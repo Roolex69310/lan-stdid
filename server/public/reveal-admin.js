@@ -17,7 +17,7 @@
     const hidden = last.hidden && !(last.at && t >= 0);
     $('#rvCard').hidden = !hidden && !playing;
     $('#rvTitle').textContent = pending ? `🚀 Départ dans ${Math.ceil(-t)} s` : playing ? '🎆 Dévoilement en cours sur tous les écrans' : 'Le site est caché';
-    $('#rvText').textContent = pending || playing ? 'Monte le son !' : `Les joueurs ne voient que les jeux. Le jour J, tous les écrans partent ensemble ${last.delay / 1000} s après ton clic (${last.length / 1000} s d'animation).`;
+    $('#rvText').textContent = pending || playing ? 'Monte le son !' : `Les joueurs ne voient que les jeux. Le jour J, tous les écrans partent ensemble ${last.delay / 1000} s après ton clic (${Math.round(last.length / 1000)} s d'animation).`;
     $('#rvStart').hidden = !hidden || pending;
     $('#rvCancel').hidden = !(pending && -t * 1000 > last.cancel);
     $('#rvState').textContent = pending || playing ? 'dévoilement en cours' : hidden ? 'site caché' : 'visible par tous';

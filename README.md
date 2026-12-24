@@ -298,7 +298,7 @@ ajouté. Un joueur qui n'a jamais ouvert le launcher (ou seulement le site dans 
 
 ## Écran de la salle (télé ou projecteur)
 
-Sur le PC branché à la télé, ouvre `/ecran.html` (admin → En direct → Écran de la salle → **Ouvrir**) et clique une fois : plein écran, son, et pas de mise
+Sur le PC branché à la télé, ouvre `/ecran.html` (admin → En direct → Écran de salle → **Ouvrir**) et clique une fois : plein écran, son, et pas de mise
 en veille. Il affiche en direct le classement, le programme du jour (« maintenant » et « dans 25 min ») et les derniers gages, plus la happy
 hour et le happening en cours. Les annonces plein écran y passent aussi.
 
