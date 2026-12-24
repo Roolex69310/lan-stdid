@@ -19,6 +19,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                   annonce theme 'program' ajoutée aux annonces des happenings (`withProgram()` dans server.js)
   reveal.js       avant-première : tout caché sauf les jeux, puis grand dévoilement du jour J (`db.reveal`) : filtre sur /api +
                   routes /api/admin/reveal*, annonce theme 'reveal' ajoutée dans `withProgram()`
+  ready.js        « Qui est prêt ? » : jeux installés par joueur (`db.ready`), routes POST /api/ready + GET /api/admin/ready
+  screen.js       écran de la salle : GET /api/screen (classement, programme, derniers gages, annonces)
   bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
@@ -32,6 +34,8 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
     reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + sons/reveal.mp3, 51,5 s), partagée site / launcher / aperçu admin
     reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
+    ready.js        launcher seulement : envoie l'état des jeux (`state.install`) quand il change
+    ecran.html/.css/.js   écran de la salle (télé / projecteur), page à part qui ne charge pas app.js
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
                     sons/banque/ = sons du gage « Boîte à memes » (soundbank.html / soundbank-window.js)
@@ -40,6 +44,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                   bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
                   program-admin.js = programme du week-end (modifier, aperçu, « Afficher sur tous les écrans » + durée)
                   reveal-admin.js = tout cacher sauf les jeux, aperçu, « Dévoiler en direct », accès orga
+                  ready-admin.js = tableau « Qui est prêt ? » + message de relance ; screen-admin.js = ouvrir l'écran de la salle
                   happening-admin.js = happenings (lancer au hasard / au choix, perdant, roulette, couper l'ASMR, liste)
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
@@ -100,6 +105,11 @@ Choix importants :
   calculée à partir d'une horloge `t` (celle du serveur) : repères `T` calés sur les temps forts de `sons/reveal.mp3` (130 BPM, drop à
   14,00 s = entrée dans la nef), scènes `FEATURES`, fin = programme du week-end (`programApi.days()` envoyé par `/api/info` une fois
   lancé). Sa durée `LENGTH` (51,5 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.
+- **Qui est prêt ?** (`server/ready.js`) : états simplifiés `ok | busy | error | no`, envoyés seulement quand ils changent (jamais à chaque
+  pourcent : chaque POST réécrit la base en ligne). Route ouverte même quand le site est caché (`OPEN` de reveal.js).
+- **Écran de la salle** (`server/screen.js`, `web/ecran.*`) : tailles en rem calées sur l'écran. Site caché = nom et dates seulement, puis il joue la
+  cinématique. **Tout le monde le voit, victimes comprises** : ne jamais y mettre les gages `GAGE_NEWS.secret`, ni un gage avant son effet.
+  Aperçu orga : `/ecran.html?orga=<clé>`, clé gardée pour l'onglet (pas en localStorage, sinon la télé pourrait spoiler).
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.
   Découvertes faites dans le navigateur signalées par `POST /api/secret` (liste blanche `CLIENT_SECRETS`, ex. `arcade`).
