@@ -16,6 +16,8 @@ const bonusModule = require('./bonus');
 const happeningModule = require('./happening');
 const programModule = require('./program');
 const revealModule = require('./reveal');
+const readyModule = require('./ready');
+const screenModule = require('./screen');
 
 const ROOT = __dirname;
 const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
@@ -924,6 +926,12 @@ function gageAnnounces() {
   }
   return list;
 }
+
+// ---------- Qui est prêt ? (jeux installés par chaque joueur, pour l'admin) : voir ready.js ----------
+readyModule(app, { db, saveDb, requireAdmin, findProfile, loadGames });
+// ---------- Écran de la salle (télé / projecteur, web/ecran.html) : voir screen.js ----------
+screenModule(app, { db, publicProfile, loadGames, happyState, bossId: bonusModule.bossId, isNight: bonusModule.isNight, happeningApi, programApi, revealApi,
+  announces: () => withProgram(happeningApi.stateFor()).announces, gageNews: GAGE_NEWS, info: { name: config.lanName, dates: config.dates || '' } });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;

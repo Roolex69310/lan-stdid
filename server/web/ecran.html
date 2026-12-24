@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0614">
+<title>LAN STDID — écran de la salle</title>
+<!-- À laisser ouvert sur la télé ou le projecteur (lien dans l'admin). Voir ecran.js et server/screen.js -->
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="happening.css">
+<link rel="stylesheet" href="reveal.css">
+<link rel="stylesheet" href="ecran.css">
+</head>
+<body class="ecran">
+<div class="bg" aria-hidden="true"><div class="bg-glow"></div><div class="bg-grid"></div></div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<!-- Site encore caché : rien d'autre que le nom et les dates -->
+<section id="ec-wait" hidden>
+  <img src="logo.svg" alt="">
+  <h1 data-name>LAN STDID</h1>
+  <p data-dates></p>
+  <time data-clock></time>
+</section>
+
+<main id="ec-main" hidden>
+  <header>
+    <img src="logo.svg" alt="">
+    <div><h1 data-name>LAN STDID</h1><p data-dates></p></div>
+    <div id="ec-now"></div>
+    <time data-clock></time>
+  </header>
+  <section class="ec-panel" id="ec-rank"><h2>Classement</h2><ol></ol></section>
+  <section class="ec-panel" id="ec-program"><h2>Programme <span></span></h2><ul></ul></section>
+  <section class="ec-panel" id="ec-gages"><h2>Derniers gages</h2><ul></ul></section>
+</main>
+
+<p id="ec-off" hidden>Connexion au serveur perdue, nouvel essai…</p>
+<p id="ec-preview" hidden>Aperçu orga : les joueurs ne voient encore que les jeux</p>
+<button type="button" id="ec-full" title="Plein écran">⛶</button>
+
+<!-- Un clic est obligatoire : sans lui, le navigateur refuse le plein écran et le son -->
+<div id="ec-start"><button type="button" class="btn primary">▶ Lancer l'écran</button><p>Plein écran et son. Touche Échap pour quitter.</p></div>
+
+<script src="happening-fx.js"></script>
+<script src="reveal-fx.js"></script>
+<script src="ecran.js"></script>
+</body>
+</html>

@@ -21,8 +21,9 @@ const REVEAL = {
   length: 51500,  // durée de la cinématique : même valeur que LENGTH dans web/reveal-fx.js
 };
 
-// Routes encore ouvertes quand le site est caché (/admin/* a son mot de passe)
-const OPEN = [/^\/info$/, /^\/state$/, /^\/games$/, /^\/profiles(\/|$)/, /^\/admin\//];
+// Routes encore ouvertes quand le site est caché (/admin/* a son mot de passe) ; ready = jeux installés (ready.js),
+// screen = écran de la salle (screen.js), qui ne renvoie alors que le nom et les dates
+const OPEN = [/^\/info$/, /^\/ready$/, /^\/screen$/, /^\/state$/, /^\/games$/, /^\/profiles(\/|$)/, /^\/admin\//];
 // Routes lues par le launcher (set-profile) : une réponse vide plutôt qu'une erreur
 const HAPPY_OFF = { active: false, until: 0, startedAt: 0, discount: 0 };
 const EMPTY = {
@@ -107,5 +108,5 @@ module.exports = function mountReveal(app, ctx) {
     res.json(adminView());
   });
 
-  return { announces, view, teaserState, at: () => R().at };
+  return { announces, view, teaserState, isHidden, at: () => R().at };
 };

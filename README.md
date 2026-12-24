@@ -278,6 +278,23 @@ Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le re
 La musique est `server/web/sons/reveal.mp3` (pour la changer : `server/web/sons/LISEZMOI.md`). Un PC réglé sur « animations réduites »
 dans Windows voit une version calme (fondus, sans vol ni flash).
 
+## Qui est prêt ? (avant la LAN)
+
+Admin → carte **📥 Qui est prêt ?** : un tableau avec, pour chaque joueur, les jeux déjà installés sur son PC. C'est son launcher
+qui l'envoie tout seul (même quand le site est caché, et sans nouveau .exe). **📋 Copier la relance** prépare le message à coller dans le
+groupe, avec ce qui manque à chacun. Ne sont pas comptés : les jeux dans le navigateur et ceux dont le lien de téléchargement n'est pas encore
+ajouté. Un joueur qui n'a jamais ouvert le launcher (ou seulement le site dans un navigateur) reste « launcher pas encore ouvert ».
+
+## Écran de la salle (télé ou projecteur)
+
+Sur le PC branché à la télé, ouvre `/ecran.html` (bouton **📺 Ouvrir l'écran** dans l'admin) et clique une fois : plein écran, son, et pas de mise
+en veille. Il affiche en direct le classement, le programme du jour (« maintenant » et « dans 25 min ») et les derniers gages, plus la happy
+hour et le happening en cours. Les annonces plein écran y passent aussi.
+
+- **Site encore caché** : on ne voit que le logo et les dates, tu peux donc l'allumer dès l'arrivée des joueurs. Il joue le dévoilement en même
+  temps que les autres écrans, puis affiche tout. **👁 Aperçu (orga)** montre l'écran complet avant.
+- Les gages secrets (écran bleu, micro coupé, notif fantôme) n'y apparaissent jamais : la victime est dans la salle.
+
 ## Le launcher Windows (optionnel)
 
 Le dossier `launcher/` contient l'appli Windows LAN STDID. Elle trouve le serveur toute seule sur le réseau,
