@@ -9,4 +9,5 @@ Fichiers facultatifs, servis tels quels (site + launcher). Sans eux, un son de s
   Autre musique : couper le fichier pour que son drop tombe à 14 s, ou recaler les repères `T` de `web/reveal-fx.js`.
   Pas de son de synthèse de secours pour celle-ci
 - `six-seven.mp3` : son de l'arcade secrète
+- `notif/` : sons du gage « Notif fantôme » (courts, moins de 2 s). Pour en ajouter un : le mettre ici et l'ajouter à `SOUNDS` dans `web/ghost.js`
 - `banque/` : sons du gage « Boîte à memes » (voir `banque/LISEZMOI.md`), joués au hasard pendant 45 s chez la victime
