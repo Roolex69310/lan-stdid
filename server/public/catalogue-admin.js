@@ -67,7 +67,7 @@
       <label class="full"><input type="checkbox" name="notForOrga" value="1"> Ne peut pas être envoyé aux orgas</label><button class="go">Ajouter</button></form></details>
     <div id="forfeits"></div></div>
     <div class="card"><h2>Gages envoyés</h2><div id="inflictions"></div></div>`;
-  const forfeitRow = (f) => `<div class="line keep"><i>${esc(f.icon)}</i><div><b>${esc(f.name)}</b> <span class="pts">${f.cost} pts</span>${f.action ? ' <span class="tag">sur le PC</span>' : ''}${f.notForOrga ? ' <span class="tag">pas les orgas</span>' : ''}
+  const forfeitRow = (f) => `<div class="line keep"><i>${esc(f.icon)}</i><div><b>${esc(f.name)}</b> <span class="pts">${f.cost} pts</span>${f.action ? ' <span class="tag">sur le PC</span>' : ''}${f.notForOrga ? ' <span class="tag">pas les orgas</span>' : ''}${f.daily ? ` <span class="tag">${esc(f.lock || '1 par jour')}</span>` : ''}
       <small>${esc(f.description)}</small></div><span><button type="button" class="off" data-delforfeit="${f.id}">Retirer</button></span></div>`;
   const inflictionRow = (i) => `<div class="line"><i>${esc(i.icon)}</i><div>${b(i.fromId)} → ${b(i.toId)} : ${esc(i.name)}
       <small>${when(i.at)} · ${i.cost} pts${i.done ? ' · fait' : ''}${i.blocked ? ' · bloqué par un bouclier' : ''}${i.reversedBy ? ` · renvoyé par ${esc(nameOf(i.reversedBy))}` : ''}</small>

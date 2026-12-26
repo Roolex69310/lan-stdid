@@ -1125,14 +1125,17 @@ function renderForfeits() {
     $('#forfeits').innerHTML = state.forfeits.length ? state.forfeits.map((f, i) => {
       const price = f.price ?? f.cost;
       const missing = price - balance;
-      return `<div class="forfeit item ${missing > 0 ? 'poor' : ''}" style="--i:${i}" data-id="${esc(f.id)}">
+      return `<div class="forfeit item ${missing > 0 || f.lock ? 'poor' : ''}" style="--i:${i}" data-id="${esc(f.id)}">
         <div class="f-icon">${esc(f.icon)}</div>
         <div class="f-body">
           <div class="f-head"><span class="name">${esc(f.name)}</span><span class="cost ${price < f.cost ? 'promo' : ''}">${price < f.cost ? `<s>${f.cost}</s> ` : ''}${price} PTS</span></div>
           <div class="desc">${esc(f.description)}</div>
           ${f.notForOrga ? '<div class="f-note">🛡️ Pas pour les orgas</div>' : ''}
+          ${f.daily ? '<div class="f-note">🌙 Un seul par jour pour toute la LAN</div>' : ''}
           ${f.action ? '<div class="f-note">💻 Marche seulement si la victime a le launcher ouvert</div>' : ''}
-          ${missing > 0
+          ${f.lock
+            ? `<span class="btn ghost sold" aria-disabled="true">🔒 ${esc(f.lock)}</span>`
+            : missing > 0
             ? `<span class="btn ghost" aria-disabled="true">Il te manque ${missing} pts</span>`
             : `<button class="btn primary" data-buy ${others ? '' : 'disabled title="Personne à qui infliger un gage"'}>😈 Infliger</button>`}
         </div>

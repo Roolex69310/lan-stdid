@@ -97,7 +97,7 @@ function total(cards) {
 const isBlackjack = (cards) => cards.length === 2 && total(cards) === 21;
 
 module.exports = function mountCasino(app, ctx) {
-  const { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies } = ctx;
+  const { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, forfeitLock, activeCharges, checkAutoTrophies } = ctx;
   // Champs créés à la demande (en ligne, la base peut être rechargée depuis Redis entre deux requêtes)
   function ensure() {
     if (!db.casino) db.casino = [];
@@ -162,8 +162,8 @@ module.exports = function mountCasino(app, ctx) {
     return { name: reward.name, value: reward.cost };
   }
   function freeGage(from) {
-    // Pas les gages qui demandent un message / une image à l'acheteur
-    const pool = db.forfeits.filter((f) => !f.input);
+    // Pas les gages qui demandent un message / une image à l'acheteur, ni ceux déjà pris aujourd'hui
+    const pool = db.forfeits.filter((f) => !f.input && !forfeitLock(f));
     const victims = db.profiles.filter((p) => p.id !== from.id);
     if (!pool.length || !victims.length) return null;
     const to = victims[rnd(victims.length)];

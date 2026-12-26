@@ -150,6 +150,8 @@ Choix importants :
   Gages par défaut : `DEFAULT_FORFEITS` dans server.js, ajoutés aussi aux bases existantes
   (une fois chacun, suivi par `db.seededForfeits`). `notForOrga` = pas infligeable à un profil `orga`
   (case cochée dans l'admin, `PUT /api/admin/profiles/:id`).
+  `daily` (« Dodo bruyant ») = une vente par jour pour toute la LAN (00 h à 00 h, `TIME_ZONE`), jamais le dimanche : `forfeitLock()` → champ `lock`
+  (la raison affichée, ou null) dans `/api/state` ; vérifié à l'achat et par la roue du casino. Gage annulé = remis en vente.
 - **Gages « sur le PC » (champ `action`) = SILENCIEUX** : aucune pop-up (launcher, `applyAction()` dans main.js) ni animation
   (site, `checkNewForfeits()` d'app.js) chez la victime, pour la surprise. Seuls les gages IRL (sans action) s'annoncent.
   Les pop-ups Uno Reverse / Bouclier restent. Une nouvelle action = l'ajouter dans `applyAction()`.

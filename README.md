@@ -189,6 +189,8 @@ au prochain démarrage du serveur, même sur une base existante (et un gage reti
 Dans l'admin, tu en ajoutes/retires dans Catalogue → Gages, et tu valides ceux qui ont été faits dans En direct → À traiter
 (« Annuler » rembourse l'acheteur). Onglet « Joueurs » : coche les orgas, certains gages (ex. « Dodo bruyant »)
 ne peuvent pas leur être infligés.
+« Dodo bruyant » se vend **une seule fois par jour** pour toute la LAN : une fois le vendredi, de retour le samedi à 00 h, jamais le dimanche.
+Si tu l'annules, il revient en vente. La roue du casino respecte la même règle.
 
 **Gage « Alt+F4 »** (50 pts) : le launcher de la victime affiche un compte à rebours de 5 s puis **ferme son jeu**
 (fermeture forcée : ce qui n'est pas sauvegardé est perdu). Seuls les jeux de la LAN sont fermés : les programmes

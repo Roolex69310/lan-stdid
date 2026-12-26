@@ -139,6 +139,7 @@ if (rewardsChanged) saveDb();
 // Les gages par défaut sont ajoutés aussi aux bases existantes, une seule fois chacun
 // (un gage retiré dans l'admin ne revient pas au redémarrage).
 // notForOrga : ce gage ne peut pas être infligé à un organisateur (case « Orga » dans l'admin).
+// daily : une seule vente par jour pour toute la LAN, et pas le dimanche (voir forfeitLock()).
 // Tous les gages avec action sont SILENCIEUX : aucune pop-up ni animation chez la victime (launcher et site).
 // action : effet appliqué par le launcher de la victime ('close-game' = ferme les jeux de la LAN,
 //          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
@@ -154,7 +155,7 @@ const DEFAULT_FORFEITS = [
   { icon: '🥙', name: 'Un petit kebab', description: 'Ta prochaine vidange se fera dehors, dans les toilettes turques. Bon équilibre !', cost: 25,
     previous: ['Ta prochaine vidange se fera aux toilettes du dehors. Prévois une lampe.'] },
   { icon: '🥶', name: 'Dormir sans couette cette nuit', description: 'Couette confisquée jusqu\'à demain matin. Superpose les pulls.', cost: 50 },
-  { icon: '📢', name: 'Dodo bruyant', description: 'Cette nuit, tu dors dans la même pièce qu\'Emilien. Bouchons d\'oreilles non fournis.', cost: 60, notForOrga: true },
+  { icon: '📢', name: 'Dodo bruyant', description: 'Cette nuit, tu dors dans la même pièce qu\'Emilien. Bouchons d\'oreilles non fournis.', cost: 60, notForOrga: true, daily: true },
   { icon: '🛒', name: 'Réapprovisionnement', description: 'Ravitaille celui qui t\'a infligé ce gage : à boire et à manger, servi avec le sourire.', cost: 20 },
   { icon: '🌶️', name: "Un p'tit tenders ?", description: 'Mange un tenders recouvert de sauce extra-forte. En entier, sans rien boire avant la dernière bouchée.', cost: 35 },
   { icon: '💧', name: 'Je te sens déshydraté', description: 'Descends une canette de tonic cul sec. Pas de pause.', cost: 30 },
@@ -201,8 +202,21 @@ for (const { previous = [], renamedFrom = [], ...f } of DEFAULT_FORFEITS) {
 }
 // Notif fantôme : jouée par le site (web/ghost.js) et plus par le launcher, pour changer les sons sans refaire le .exe
 for (const f of db.forfeits) if (f.action === 'ghost-notif') { f.action = 'ghost-sounds'; forfeitsChanged = true; }
+for (const f of db.forfeits) if (f.name === 'Dodo bruyant' && f.daily === undefined) { f.daily = true; forfeitsChanged = true; }
 if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
+// Gage « daily » : vendu une fois par jour (de 00 h à 00 h, heure de la LAN), tous joueurs confondus, et jamais le dimanche :
+// la LAN se termine le soir. Un gage annulé par l'orga le remet en vente. Renvoie la raison affichée sur le site, ou null.
+const dayOf = (at) => new Date(at).toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
+const weekdayOf = (at) => new Date(at).toLocaleDateString('fr-FR', { timeZone: TIME_ZONE, weekday: 'long' });
+function forfeitLock(f, now = Date.now()) {
+  if (!f.daily) return null;
+  if (weekdayOf(now) === 'dimanche') return 'Pas en vente le dimanche';
+  if (!db.inflictions.some((i) => i.forfeitId === f.id && dayOf(i.at) === dayOf(now))) return null;
+  const next = weekdayOf(now + 24 * 3600000);
+  return next === 'dimanche' ? "Déjà pris, c'était le dernier" : `Déjà pris, de retour ${next} à 00 h`;
+}
+const shopForfeits = () => db.forfeits.map((f) => ({ ...f, price: priceOf(f), lock: forfeitLock(f) }));
 // Happy hour : l'orga la lance depuis l'admin, tous les gages sont moins chers pendant quelques minutes
 const HAPPY = { discount: 0.2, minutes: 10 };
 if (!db.happyHour) db.happyHour = { until: 0, startedAt: 0 };
@@ -524,7 +538,7 @@ app.get('/api/state', (req, res) => {
     games: loadGames(), profiles,
     trophies: db.trophies, awards: db.awards,
     rewards: db.rewards, purchases: db.ticketPurchases, startPoints: bonusModule.START_POINTS,
-    forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+    forfeits: shopForfeits(), inflictions: db.inflictions, happyHour: happyState(),
     adjustments: db.adjustments,
     // Le Boss (1er du classement) et les bonus du joueur (bonus.js, casino.js) : toujours dans la même requête
     boss: { id: bonusModule.bossId(profiles), discount: bonusModule.BOSS.discount },
@@ -799,7 +813,7 @@ app.post('/api/ticket-purchases/:id', requireAdmin, (req, res) => {
 // Un joueur dépense ses points (retirés de son score) pour infliger un gage à un autre joueur.
 // Le gage est copié dans l'achat : il reste affiché même si l'orga le retire ensuite de la boutique.
 app.get('/api/forfeits', (req, res) => res.json({
-  forfeits: db.forfeits.map((f) => ({ ...f, price: priceOf(f) })), inflictions: db.inflictions, happyHour: happyState(),
+  forfeits: shopForfeits(), inflictions: db.inflictions, happyHour: happyState(),
   boss: { id: bonusModule.bossId(db.profiles.map(publicProfile)), discount: bonusModule.BOSS.discount },
 }));
 
@@ -845,6 +859,8 @@ app.delete('/api/forfeits/:id', requireAdmin, (req, res) => {
 app.post('/api/forfeits/:id/buy', (req, res) => {
   const forfeit = db.forfeits.find((f) => f.id === req.params.id);
   if (!forfeit) throw new HttpError(404, "Ce gage n'existe plus");
+  const lock = forfeitLock(forfeit);
+  if (lock) throw new HttpError(409, `${forfeit.name} : ${lock.toLowerCase()}`);
   const from = findProfile(req.body.fromId);
   const to = findProfile(req.body.toId);
   if (from.id === to.id) throw new HttpError(400, "Tu ne peux pas t'infliger un gage à toi-même");
@@ -907,7 +923,7 @@ app.delete('/api/inflictions/:id', requireAdmin, (req, res) => {
 });
 
 // ---------- Casino (roulette, machine à sous, blackjack, roue) : voir casino.js ----------
-const casinoApi = casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, activeCharges, checkAutoTrophies, requireAdmin });
+const casinoApi = casinoModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, priceOf, forfeitLock, activeCharges, checkAutoTrophies, requireAdmin });
 // ---------- Bonus (dons, équipes, Boss, heure de nuit, Killer, Wrapped) : voir bonus.js ----------
 bonusModule.setTimeZone(TIME_ZONE); // heure de nuit à l'heure de la LAN (Vercel tourne en UTC)
 const bonusApi = bonusModule(app, { db, saveDb, publicProfile, findProfile, HttpError, newId, requireAdmin, loadGames, checkAutoTrophies, lanName: config.lanName,
