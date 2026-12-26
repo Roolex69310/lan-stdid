@@ -550,6 +550,7 @@ async function loadAll() {
     bonus: s.bonus || null, // équipes, dons, Killer, heure de nuit, Wrapped, jackpot (bonus.js / casino.js)
     happening: s.happening || null, clockOffset: s.now ? s.now - Date.now() : 0, // happenings (happening.js) à l'heure du serveur
     reveal: s.reveal || null, // avant-première : { hidden, id, at } (reveal.js)
+    web: s.web || null, webAtOpen: state.webAtOpen || s.web || null, // version du site : maintenant / à l'ouverture de la page (update.js)
   });
   // Site encore caché par l'orga : on ne montre que les jeux, jusqu'à la fin de la cinématique (reveal.js enlève « teaser »)
   if (state.reveal?.hidden) store.set('teaser', true);

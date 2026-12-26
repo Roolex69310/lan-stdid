@@ -368,6 +368,7 @@ npm start
 ```
 
 Puis ouvrir http://localhost:8765. Le site (`server/web/`) se modifie sans rien reconstruire : il suffit de recharger la page.
+Les launchers ouverts se rechargent tout seuls en moins d'une minute environ, dès que le joueur ne touche plus à rien (`server/web/update.js`) ; un navigateur ou l'écran de la salle, il faut faire F5.
 
 Pour proposer une modif :
 

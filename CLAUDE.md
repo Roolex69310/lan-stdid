@@ -36,6 +36,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
     ready.js        launcher seulement : envoie l'état des jeux (`state.install`) quand il change
     ghost.js        launcher seulement : gage « Notif fantôme » (sons au hasard pendant 15 min, rien d'affiché)
+    update.js       launcher seulement : recharge la page toute seule quand le site a été mis à jour
     ecran.html/.css/.js   écran de la salle (télé / projecteur), page à part qui ne charge pas app.js
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
@@ -208,6 +209,10 @@ Choix importants :
   séparés par des virgules, vérifiés par `isAdmin()`), `LAN_NAME`, `LAN_DATES`.
   Pas de minuteur : `checkAutoTrophies()` tourne après les événements. Heure de Paris via `TIME_ZONE`.
   `GET /api/state` = tout l'état en 1 requête (site + launcher), pour limiter les appels (offre gratuite).
+- **Mise à jour automatique** (`web/update.js`, launcher seulement) : `/api/state` contient `web` = empreinte des fichiers à la racine de `web/`
+  (`webVersion()` de server.js ; en ligne il faut donc `web/*` dans `includeFiles` de vercel.json). Elle change → la page se recharge après 30 s, à un
+  moment calme (30 s sans souris ni clavier, ou fenêtre cachée), sur le même onglet. **Nouvelle fenêtre ou animation plein écran à ne pas couper =
+  l'ajouter à `BUSY`** (les `.modal` y sont déjà). Pas dans un navigateur, ni sur l'écran de la salle (F5).
 
 ## Lancer / tester
 
