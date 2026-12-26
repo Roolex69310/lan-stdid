@@ -499,9 +499,25 @@ app.get('/api/sound-bank', (req, res) => {
 app.get('/api/info', (req, res) => res.json({ name: config.lanName, dates: config.dates || '', now: Date.now(), revealAt: revealApi.at(),
   ...(revealApi.at() ? { program: programApi.days() } : {}) }));
 
+// Version du site = empreinte des fichiers de web/ (sans les sons) : quand elle change, les launchers ouverts rechargent la
+// page (web/update.js). En ligne les fichiers ne bougent pas : calculée une fois ; en local, revue toutes les 10 s.
+const WEB_DIR = path.join(ROOT, 'web');
+const web = { version: null, at: 0 };
+function webVersion() {
+  if (web.at && (ONLINE || Date.now() - web.at < 10000)) return web.version;
+  web.at = Date.now();
+  try {
+    const hash = crypto.createHash('sha1');
+    const files = fs.readdirSync(WEB_DIR, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name).sort();
+    for (const name of files) hash.update(name).update(fs.readFileSync(path.join(WEB_DIR, name)));
+    web.version = hash.digest('hex').slice(0, 12);
+  } catch {} // fichier en cours d'écriture : on garde la version connue
+  return web.version;
+}
+
 // Tout l'état en une requête (site et launcher le demandent toutes les 15 s : 1 requête au lieu de 6)
 app.get('/api/state', (req, res) => {
-  if (req.teaser) return res.json(revealApi.teaserState(req, loadGames()));
+  if (req.teaser) return res.json({ ...revealApi.teaserState(req, loadGames()), web: webVersion() });
   const profiles = db.profiles.map(publicProfile);
   const profileId = req.query.profileId ? String(req.query.profileId) : null;
   res.json({
@@ -516,7 +532,7 @@ app.get('/api/state', (req, res) => {
     // Happenings (happening.js) : annonces à afficher à l'heure du serveur (now = son horloge, pour se caler dessus)
     // + le programme du week-end (program.js), affiché par le même canal
     happening: happeningApi ? withProgram(happeningApi.stateFor()) : null, now: Date.now(),
-    reveal: revealApi.view(req),
+    reveal: revealApi.view(req), web: webVersion(),
   });
 });
 
