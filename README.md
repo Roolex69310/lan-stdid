@@ -306,6 +306,7 @@ hour et le happening en cours. Les annonces plein écran y passent aussi.
 
 - **Site encore caché** : on ne voit que le logo et les dates, tu peux donc l'allumer dès l'arrivée des joueurs. Il joue le dévoilement en même
   temps que les autres écrans, puis affiche tout. Le bouton **Aperçu** à côté montre l'écran complet avant (à ne pas ouvrir sur la télé).
+- Quand quelqu'un reçoit « Dodo bruyant », un bandeau sous le classement annonce « C'est X qui dort avec Emilien ce soir », jusqu'à 8 h le lendemain.
 - Les gages secrets (écran bleu, micro coupé, notif fantôme) n'y apparaissent jamais : la victime est dans la salle.
 
 ## Le launcher Windows (optionnel)
