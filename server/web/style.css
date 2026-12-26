@@ -572,6 +572,7 @@ h1 { font-size: 30px; line-height: 1.1; }
 .forfeit .desc { color: var(--muted); font-size: 13.5px; flex: 1; }
 .f-note { font: 700 10px var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--violet); }
 .forfeit .btn { align-self: flex-start; margin-top: 4px; padding: 9px 18px; }
+.forfeit .btn.sold { padding: 9px 14px; font-size: 11.5px; letter-spacing: .04em; white-space: normal; text-align: left; } /* gage déjà pris : phrase plus longue */
 .btn:disabled { opacity: .45; pointer-events: none; }
 
 .sub-title { margin: 36px 0 14px; font: 700 20px var(--display); text-transform: uppercase; letter-spacing: .08em; }
