@@ -1,45 +1,33 @@
-// Admin : ouvrir / fermer le casino de la LAN et voir le bilan par joueur (voir server/casino.js).
-// Utilise api(), showErr() et $ de la page admin.
+// Admin : happy hour et casino (voir server/casino.js). « En direct » : les interrupteurs. « Animations » : le bilan par joueur.
 (() => {
-  const happy = document.getElementById('happyBox');
-  if (!happy) return;
-  const box = document.createElement('div');
-  box.id = 'casinoBox';
-  box.className = 'card';
-  box.style.marginTop = '12px';
-  box.innerHTML = `
-    <div class="row" style="align-items:center; justify-content:space-between">
-      <span><b>🎰 Casino</b> <span id="casinoState" class="tag"></span></span>
-      <button type="button" id="casinoBtn">…</button>
-    </div>
-    <p class="muted" style="margin:8px 0 0">Les joueurs misent leurs points (machine à sous, roulette, blackjack, roue).
-      Ferme le casino si ça part en vrille : les parties déjà jouées restent comptées.</p>
-    <div id="casinoPlayers" style="margin-top:10px"></div>`;
-  happy.after(box);
-  let open = true;
+  const { slot, paint, act, every, on, now, shared } = Admin;
+  slot('quick-happy').innerHTML = `<div class="line"><i>🍻</i><div>Happy hour<small id="happyState"></small></div><span><button type="button" id="happyBtn"></button></span></div>`;
+  slot('quick-casino').innerHTML = `<div class="line"><i>🎰</i><div>Casino<small id="casinoState"></small></div><span><button type="button" data-casino></button></span></div>`;
+  slot('casino').innerHTML = `<div class="card"><div class="head"><h2>Casino</h2><span class="tag" id="casinoTag"></span><button type="button" data-casino></button></div>
+    <p class="muted">Ferme-le si ça part en vrille : les parties déjà jouées restent comptées.</p><div id="casinoPlayers"></div></div>`;
+  const left = () => (shared.state?.happyHour?.active ? shared.state.happyHour.until - now() : 0);
+  const isOpen = () => shared.state?.bonus?.casino?.open;
 
-  async function load() {
-    if (document.getElementById('app')?.hidden) return;
-    try {
-      const data = await api('GET', '/api/admin/casino');
-      open = data.open;
-      document.getElementById('casinoState').textContent = open ? 'ouvert' : 'fermé';
-      document.getElementById('casinoBtn').textContent = open ? 'Fermer le casino' : 'Ouvrir le casino';
-      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      document.getElementById('casinoPlayers').innerHTML = data.players.length
-        ? `<table style="width:100%; border-collapse:collapse; font-size:14px">
-            <tr class="muted"><td>Joueur</td><td>Parties</td><td>Total misé</td><td>Bilan</td></tr>
-            ${data.players.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.games}</td><td>${p.bet} pts</td>
-              <td style="color:${p.net > 0 ? '#b6ff3b' : p.net < 0 ? '#ff3d6e' : 'inherit'}; font-weight:600">${p.net > 0 ? '+' : ''}${p.net} pts</td></tr>`).join('')}
-          </table>`
-        : '<p class="muted" style="margin:0">Personne n\'a encore joué.</p>';
-    } catch (err) { showErr(err); }
+  function happy() {
+    const ms = left(), s = Math.max(0, Math.floor(ms / 1000));
+    $('#happyState').textContent = ms > 0 ? `en cours, encore ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'gages à −20 % pendant 10 min';
+    $('#happyState').classList.toggle('good', ms > 0);
+    $('#happyBtn').textContent = ms > 0 ? 'Arrêter' : 'Lancer';
   }
-  document.getElementById('casinoBtn').addEventListener('click', async () => {
-    try { await api('POST', '/api/admin/casino', { open: !open }); load(); } catch (err) { showErr(err); }
+  setInterval(happy, 1000);
+  $('#happyBtn').addEventListener('click', () => { const start = left() <= 0; act(() => api('POST', '/api/admin/happy-hour', { start }), start ? 'Happy hour lancée' : 'Happy hour arrêtée'); });
+
+  on(() => {
+    happy();
+    $('#casinoState').textContent = $('#casinoTag').textContent = isOpen() ? 'ouvert' : 'fermé';
+    $('#casinoTag').classList.toggle('on', isOpen());
+    for (const b of document.querySelectorAll('[data-casino]')) b.textContent = isOpen() ? 'Fermer' : 'Ouvrir';
   });
-  // Recharge quand l'admin est connecté (la page se dévoile après le login), puis toutes les 15 s
-  new MutationObserver(load).observe(document.getElementById('app'), { attributes: true, attributeFilter: ['hidden'] });
-  setInterval(load, 15000);
-  load();
+  for (const b of document.querySelectorAll('[data-casino]')) b.addEventListener('click', () => { const open = !isOpen(); act(() => api('POST', '/api/admin/casino', { open }), open ? 'Casino ouvert' : 'Casino fermé'); });
+
+  every(['animations'], async () => {
+    const { players } = await api('GET', '/api/admin/casino');
+    paint($('#casinoPlayers'), players.map((p) => `<div class="line keep"><div><b>${esc(p.name)}</b><small>${p.games} partie${p.games > 1 ? 's' : ''} · ${p.bet} pts misés</small></div>
+      <span><b class="${p.net > 0 ? 'good' : p.net < 0 ? 'bad' : ''}">${p.net > 0 ? '+' : ''}${p.net} pts</b></span></div>`).join('') || '<p class="empty">Personne n\'a encore joué.</p>');
+  });
 })();

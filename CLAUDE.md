@@ -39,13 +39,16 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
                     sons/banque/ = sons du gage « Boîte à memes » (soundbank.html / soundbank-window.js)
-  public/         page admin (/admin/) : trophées, récompenses, mot de passe x-admin-password ;
-                  casino-admin.js = ouvrir / fermer le casino + bilan par joueur ;
-                  bonus-admin.js = équipes, Killer (lancer, trancher), Wrapped (dévoiler), journal des dons
-                  program-admin.js = programme du week-end (modifier, aperçu, « Afficher sur tous les écrans » + durée)
-                  reveal-admin.js = tout cacher sauf les jeux, aperçu, « Dévoiler en direct », accès orga
-                  ready-admin.js = tableau « Qui est prêt ? » + message de relance ; screen-admin.js = ouvrir l'écran de la salle
-                  happening-admin.js = happenings (lancer au hasard / au choix, perdant, roulette, couper l'ASMR, liste)
+  public/         panneau admin (/admin/), en-tête x-admin-password. 5 onglets (En direct, Joueurs, Catalogue, Animations, Préparation)
+                  index.html = squelette avec des emplacements `data-slot` ; admin.css = .card / .line / .form / details.row
+                  admin.js = socle `Admin` : connexion, onglets (#hash), actualisation du seul onglet affiché (10 s),
+                  `Admin.slot(nom)`, `on(fn)` (à chaque /api/state + /api/admin/bonus), `every(onglets, fn)` (autre route),
+                  `paint(el, html)` (ne redessine ni un champ en cours de saisie, ni un bloc inchangé ; garde les `data-key` ouverts),
+                  `act(fn, message, form)` (toute action : bouton bloqué, confirmation, rafraîchissement)
+                  todo-admin.js = « À traiter » (tickets, défis, gages IRL, Killer) ; players-admin.js = fiches joueurs ;
+                  catalogue-admin.js = trophées, tickets, gages ; happening- / program- / casino- (+ happy hour) / bonus- (équipes, dons,
+                  Killer, Wrapped, messages) / reveal- / ready- / screen-admin.js
+                  Nouvelle fonction = un emplacement dans index.html + un fichier *-admin.js ; ce qui attend l'orga va dans « À traiter »
 launcher/   appli Electron Windows « LAN STDID »
   main.js         trouve le serveur, puis charge le site du serveur (win.loadURL)
   preload.js      expose window.lan (installState, install, launch, settings…)
@@ -192,7 +195,7 @@ Choix importants :
   dans la fonction Vercel par `includeFiles`) → ajouter un son = déposer le fichier, sans nouveau .exe.
   `fly` : `src/fly.js` + `renderer/fly.*` (fenêtre transparente non cliquable, mouches au canvas qui marchent partout, battent des ailes et font de petits vols, sans son, 5 min).
 - Bonus / malus de points (`/api/adjustments`, `db.adjustments` : delta + raison) donnés par l'orga
-  dans la section « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
+  dans l'onglet « Joueurs » de l'admin ; comptés dans `points` (`publicProfile()`), toast côté joueur.
 
 - **En ligne (Vercel)** : `storage.js` garde toute la base dans une clé Redis (`lan:db`, version `lan:ver`).
   Les requêtes `/api` non-GET prennent un verrou Redis, rechargent la base si besoin, puis l'enregistrent avant
