@@ -49,7 +49,7 @@
   if (!back) return;
   if ($(`#tab-${back.tab}`)) state.tab = back.tab;
   afterRefresh.push(() => {
-    if (!back) return;
+    if (!back || state.screen !== 'main') return; // page encore en train de démarrer
     scrollTo(0, back.y);
     back = null;
     toast('🔄 Le site vient de se mettre à jour.');

@@ -62,8 +62,8 @@ module.exports = function mountReveal(app, ctx) {
     return [{ key: `reveal:${id}`, theme: 'reveal', at, revealAt: at - REVEAL.lead, until: at, duration: REVEAL.lead + REVEAL.length, focus: '*',
       players: db.profiles.slice(0, 24).map((p) => ({ name: p.name, avatar: p.avatar })) }];
   }
-  // Pour le site : hidden dépend de qui demande (l'orga avec sa clé voit tout)
-  const view = (req) => ({ hidden: !!req.teaser, id: R().id, at: R().at });
+  // Pour le site : hidden dépend de qui demande ; orga = caché pour les joueurs, mais cet appareil voit tout grâce à la clé
+  const view = (req) => ({ hidden: !!req.teaser, orga: !req.teaser && isHidden(), id: R().id, at: R().at });
 
   // /api/state quand le site est caché : les jeux, les pseudos, et c'est tout
   const teaserState = (req, games) => ({

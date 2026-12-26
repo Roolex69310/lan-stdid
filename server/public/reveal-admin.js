@@ -22,7 +22,7 @@
     $('#rvCancel').hidden = !(pending && -t * 1000 > last.cancel);
     $('#rvState').textContent = pending || playing ? 'dévoilement en cours' : hidden ? 'site caché' : 'visible par tous';
     $('#rvState').classList.toggle('on', !hidden);
-    $('#rvHelp').textContent = hidden ? 'Les joueurs ne voient que les jeux. Le bouton pour tout dévoiler est dans « En direct ».' : 'Cache tout sauf les jeux, pour envoyer le launcher à l\'avance sans rien spoiler. Rien n\'est effacé.';
+    $('#rvHelp').textContent = hidden ? 'C\'est caché : les joueurs ne voient que les jeux. Le bouton pour tout dévoiler est dans « En direct ». Un de tes appareils voit encore tout ? Il a l\'accès orga : clique sur « Voir comme un joueur » en haut du site.' : 'Cache tout sauf les jeux, pour envoyer le launcher à l\'avance sans rien spoiler. Rien n\'est effacé.';
     $('#rvHide').hidden = hidden || playing;
     $('#rvFull').hidden = $('#rvOpen').hidden = !hidden || pending;
     $('#rvPreview').hidden = pending || playing;

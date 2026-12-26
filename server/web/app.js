@@ -553,7 +553,12 @@ async function loadAll() {
     web: s.web || null, webAtOpen: state.webAtOpen || s.web || null, // version du site : maintenant / à l'ouverture de la page (update.js)
   });
   // Site encore caché par l'orga : on ne montre que les jeux, jusqu'à la fin de la cinématique (reveal.js enlève « teaser »)
-  if (state.reveal?.hidden) store.set('teaser', true);
+  if (state.reveal?.hidden) {
+    const wasOpen = state.screen === 'main' && !isTeaser();
+    store.set('teaser', true);
+    // L'orga vient de cacher le site : page neuve, sinon l'onglet, l'animation ou la partie en cours resteraient affichés
+    if (wasOpen && isTeaser()) { location.reload(); return new Promise(() => {}); }
+  }
   document.documentElement.classList.toggle('lan-teaser', isTeaser());
 }
 const isTeaser = () => store.get('teaser', false);

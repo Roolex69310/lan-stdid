@@ -106,7 +106,8 @@ Choix importants :
   vieux launchers). **Une nouvelle route /api doit donc être déclarée après `revealModule(…)`** dans server.js, sinon elle fuit.
   Un nouvel onglet est caché tout seul (seuls `games` et `settings` restent) ; un nouvel élément hors onglet (barre, bandeau) est à
   ajouter à la règle `html.lan-teaser` de reveal.css. L'orga voit tout avec le mot de passe admin ou la clé (en-tête `x-lan-key`,
-  lien `/?orga=<clé>`). `start` met `at` = +25 s ; dès que `at` est passé tout est visible (pas de minuteur). La cinématique est
+  lien `/?orga=<clé>`), avec le bandeau `#orga-bar` (`reveal.orga`) et « Voir comme un joueur » pour oublier la clé. Une page ouverte quand l'orga cache
+  le site se recharge aussitôt (`loadAll()`), pour ne rien laisser affiché. `start` met `at` = +25 s ; dès que `at` est passé tout est visible (pas de minuteur). La cinématique est
   calculée à partir d'une horloge `t` (celle du serveur) : repères `T` calés sur les temps forts de `sons/reveal.mp3` (130 BPM, drop à
   14,00 s = entrée dans la nef), scènes `FEATURES`, fin = programme du week-end (`programApi.days()` envoyé par `/api/info` une fois
   lancé). Sa durée `LENGTH` (51,5 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.

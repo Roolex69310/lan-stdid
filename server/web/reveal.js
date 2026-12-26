@@ -19,6 +19,7 @@
 
   function check() {
     const r = state.reveal;
+    $('#orga-bar').hidden = !r?.orga;
     if (!r || !state.me) return;
     if (running) { if (!r.hidden) markAllSeen(); return; } // rien ne doit s'animer sous la cinématique
     clearTimeout(timer);
@@ -103,6 +104,13 @@
     done();
   }
   const done = () => toast('🔓 <b>Tout est déverrouillé !</b> Clique partout, il y a de quoi faire.');
+
+  // Sortir de l'accès orga : cet appareil oublie la clé et redevient celui d'un joueur (la page se recharge, voir loadAll)
+  $('#orga-bar button').addEventListener('click', async () => {
+    store.set('orgaKey', '');
+    await LAUNCHER?.setOrgaKey?.('').catch(() => {});
+    refresh();
+  });
 
   // Launcher, onglet Réglages : l'orga entre le mot de passe admin pour voir le site complet avant tout le monde
   $('#orga-access').addEventListener('submit', async (e) => {
