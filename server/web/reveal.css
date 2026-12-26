@@ -12,6 +12,11 @@ html.lan-teaser:not(.lan-frame) .me { margin-left: auto; }
 html:not(.lan-teaser) #orga-access { display: none; }
 #orga-access input { background: rgba(0, 0, 0, .3); border: 1px solid var(--line); color: var(--text); padding: 9px 12px; outline: none; }
 #orga-access input:focus { border-color: var(--pink); }
+/* Rappel sur un appareil qui a l'accès orga : lui voit tout, mais le site est bien caché pour les joueurs */
+.orga-bar { position: relative; z-index: 15; display: flex; align-items: center; justify-content: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 18px;
+  text-align: center; background: rgba(255, 200, 61, .12); border-bottom: 1px solid rgba(255, 200, 61, .45); }
+.orga-bar b { color: var(--gold); }
+.orga-bar .btn { padding: 6px 14px; font-size: 12px; }
 
 /* ---------- Après la cinématique : les onglets se déverrouillent un par un ---------- */
 .tabs button.rv-locked { color: rgba(185, 140, 255, .35); pointer-events: none; }

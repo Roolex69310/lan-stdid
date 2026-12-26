@@ -281,7 +281,8 @@ Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le re
 2. Envoie-leur directement le fichier **LAN-STDID-Setup-x.y.z.exe** (Discord, Drive…), **pas le lien GitHub** :
    le README et les notes de version racontent tout.
 3. Toi, tu gardes l'accès complet : bouton **🔑 Ouvrir le site complet** dans l'admin, ou dans le launcher
-   Réglages → **Accès orga** (mot de passe admin).
+   Réglages → **Accès orga** (mot de passe admin). Cet appareil voit alors tout, avec un bandeau 🔑 en haut du site ;
+   **Voir comme un joueur** le fait revenir à la version « juste les jeux ».
 4. **Voir l'animation (ici seulement)** la joue seulement sur ton écran, autant de fois que tu veux.
 5. **Le jour J** : tout le monde a le launcher ouvert, le son monté → admin, onglet **En direct** → **🎬 Dévoiler en direct**. 25 s plus tard, la même
    cinématique (51 s) part au même instant sur tous les écrans, se termine par le **programme du week-end** (celui de
