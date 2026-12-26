@@ -16,6 +16,16 @@ html:has(.ecran) { font-size: clamp(8px, min(1.02vw, 1.82vh), 60px); }
 #ec-main > header p { margin: .2rem 0 0; color: var(--muted); font: 600 1.25rem var(--display); }
 #ec-rank { grid-area: rank; } #ec-program { grid-area: program; } #ec-gages { grid-area: gages; }
 
+/* « C'est X qui dort avec Emilien ce soir » : bandeau sous le classement, qui lui laisse la place */
+#ec-main:has(#ec-dodo:not([hidden])) { --dodo: 6.4rem; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "head head" "rank program" "rank gages" "dodo gages"; }
+#ec-dodo { --av: 3.2rem; grid-area: dodo; min-height: 4.8rem; margin: 0; padding: .2rem 1.6rem; display: flex; align-items: center; gap: 1.1rem; min-width: 0;
+  font: 600 1.75rem/1.25 var(--display); background: linear-gradient(90deg, rgba(120, 150, 255, .3), rgba(120, 150, 255, .08)); border-left: .3rem solid #9fb4ff; animation: ec-dodo 1.2s var(--ease-out) both; }
+#ec-dodo i { flex: none; font: normal 2.4rem/1 var(--body); animation: ec-snore 3.6s ease-in-out infinite; }
+#ec-dodo span:last-child { min-width: 0; overflow-wrap: anywhere; }
+#ec-dodo b { color: #cfd8ff; }
+@keyframes ec-dodo { from { opacity: 0; transform: translateX(-5rem); } }
+@keyframes ec-snore { 50% { transform: scale(1.14) rotate(-7deg); } }
+
 /* Ce qui se passe en ce moment : happening, happy hour, heure de nuit */
 #ec-now { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 1rem; min-width: 0; padding-right: 1rem; }
 #ec-now span { min-width: 0; padding: .6rem 1.3rem; font: 700 1.35rem/1.25 var(--display); background: rgba(255, 79, 216, .14); border-left: .25rem solid var(--pink);
@@ -33,7 +43,7 @@ html:has(.ecran) { font-size: clamp(8px, min(1.02vw, 1.82vh), 60px); }
 .ec-av { flex: none; width: var(--av, 3rem); height: var(--av, 3rem); border-radius: 50%; object-fit: cover; display: grid; place-items: center; font: 700 calc(var(--av, 3rem) * .4)/1 var(--display); color: #fff; }
 
 /* Classement : les lignes se partagent la hauteur (--n joueurs), plus grandes quand on est peu */
-#ec-rank ol { --h: min(6.4rem, (100vh - 18rem) / var(--n, 8)); display: flex; flex-direction: column; }
+#ec-rank ol { --h: min(6.4rem, (100vh - 18rem - var(--dodo, 0rem)) / var(--n, 8)); display: flex; flex-direction: column; }
 #ec-rank li { --av: calc(var(--h) * .66); flex: none; height: var(--h); display: flex; align-items: center; gap: 1.2rem; padding: 0 1.2rem 0 .4rem; border-bottom: 1px solid rgba(190, 140, 255, .1); }
 #ec-rank .rank { flex: none; width: 3.4rem; text-align: center; font: 700 calc(var(--h) * .4)/1 var(--display); color: var(--muted); }
 #ec-rank li:nth-child(1) { background: linear-gradient(90deg, rgba(255, 200, 61, .17), transparent 70%); }
@@ -85,6 +95,7 @@ html:has(.ecran) { font-size: clamp(8px, min(1.02vw, 1.82vh), 60px); }
   html:has(.ecran) { font-size: 11px; }
   .ecran { height: auto; overflow: auto; }
   #ec-main { height: auto; padding: 1.4rem; grid-template: none / minmax(0, 1fr); grid-template-areas: "head" "rank" "program" "gages"; }
+  #ec-main:has(#ec-dodo:not([hidden])) { grid-template: none / minmax(0, 1fr); grid-template-areas: "head" "dodo" "rank" "program" "gages"; }
   #ec-main > header { flex-wrap: wrap; } #ec-main > header h1 { font-size: 2.2rem; } #ec-main > header time { font-size: 2.6rem; margin-left: auto; }
   #ec-now { order: 1; flex: 1 0 100%; flex-wrap: wrap; justify-content: flex-start; padding: 0; } #ec-now:empty { display: none; }
   #ec-rank ol { --h: 5.4rem; }

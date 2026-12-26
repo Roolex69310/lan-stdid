@@ -127,6 +127,13 @@
     put($('#ec-now'), html);
   }
 
+  // Gage « Dodo bruyant » : sa place, sous le classement, n'apparaît que quand quelqu'un l'a reçu
+  function renderDodo() {
+    const p = data.sleeper;
+    $('#ec-dodo').hidden = !p;
+    put($('#ec-dodo'), p ? `<i>😴</i>${avatar(p)}<span>C'est <b>${esc(p.name)}</b> qui dort avec Emilien ce soir</span>` : '');
+  }
+
   // Chaque seconde : horloge, comptes à rebours, programme
   function tick() {
     for (const el of $$('[data-clock]')) el.textContent = hour(now());
@@ -193,7 +200,7 @@
     $('#ec-preview').hidden = !data.preview;
     for (const el of $$('[data-name]')) el.textContent = data.name;
     for (const el of $$('[data-dates]')) el.textContent = data.dates;
-    if (open) { renderRank(); renderGages(); planAnnounces(); }
+    if (open) { renderDodo(); renderRank(); renderGages(); planAnnounces(); }
     planReveal();
     tick();
   }

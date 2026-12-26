@@ -114,6 +114,7 @@ Choix importants :
   pourcent : chaque POST réécrit la base en ligne). Route ouverte même quand le site est caché (`OPEN` de reveal.js).
 - **Écran de la salle** (`server/screen.js`, `web/ecran.*`) : tailles en rem calées sur l'écran. Site caché = nom et dates seulement, puis il joue la
   cinématique. **Tout le monde le voit, victimes comprises** : ne jamais y mettre les gages `GAGE_NEWS.secret`, ni un gage avant son effet.
+  Bandeau « C'est X qui dort avec Emilien ce soir » (`#ec-dodo`, champ `sleeper`) : victime du « Dodo bruyant » du jour, `dodoTonight()` de server.js, jusqu'à 8 h le lendemain.
   Aperçu orga : `/ecran.html?orga=<clé>`, clé gardée pour l'onglet (pas en localStorage, sinon la télé pourrait spoiler).
 - **Succès secrets** (`SECRET_TROPHIES` / `SECRET_RULES` / `secretStats()` de bonus.js, ajoutés à `DEFAULT_TROPHIES` /
   `AUTO_RULES` / `stats()` de server.js, champ `secret: true`) : affichés « ??? » sur le site tant qu'on ne les a pas.

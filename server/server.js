@@ -202,7 +202,8 @@ for (const { previous = [], renamedFrom = [], ...f } of DEFAULT_FORFEITS) {
 }
 // Notif fantôme : jouée par le site (web/ghost.js) et plus par le launcher, pour changer les sons sans refaire le .exe
 for (const f of db.forfeits) if (f.action === 'ghost-notif') { f.action = 'ghost-sounds'; forfeitsChanged = true; }
-for (const f of db.forfeits) if (f.name === 'Dodo bruyant' && f.daily === undefined) { f.daily = true; forfeitsChanged = true; }
+const DODO = 'Dodo bruyant';
+for (const f of db.forfeits) if (f.name === DODO && f.daily === undefined) { f.daily = true; forfeitsChanged = true; }
 if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
 // Gage « daily » : vendu une fois par jour (de 00 h à 00 h, heure de la LAN), tous joueurs confondus, et jamais le dimanche :
@@ -215,6 +216,13 @@ function forfeitLock(f, now = Date.now()) {
   if (!db.inflictions.some((i) => i.forfeitId === f.id && dayOf(i.at) === dayOf(now))) return null;
   const next = weekdayOf(now + 24 * 3600000);
   return next === 'dimanche' ? "Déjà pris, c'était le dernier" : `Déjà pris, de retour ${next} à 00 h`;
+}
+// Qui dort avec Emilien ce soir (écran de la salle) : la victime du « Dodo bruyant » du jour, encore affichée la nuit jusqu'à 8 h.
+// Un autre acheté entre-temps, après minuit, est pour le soir suivant : il s'affiche à partir de 8 h.
+function dodoTonight() {
+  const now = Date.now();
+  const victimOf = (day) => db.inflictions.findLast((i) => i.name === DODO && !i.blocked && dayOf(i.at) === dayOf(day) && Date.parse(i.at) + GAGE_NEWS.delay <= now)?.toId;
+  return (bonusModule.hourIn(TIME_ZONE, new Date(now)) < 8 && victimOf(now - 24 * 3600000)) || victimOf(now) || null;
 }
 const shopForfeits = () => db.forfeits.map((f) => ({ ...f, price: priceOf(f), lock: forfeitLock(f) }));
 // Happy hour : l'orga la lance depuis l'admin, tous les gages sont moins chers pendant quelques minutes
@@ -966,7 +974,7 @@ function gageAnnounces() {
 readyModule(app, { db, saveDb, requireAdmin, findProfile, loadGames });
 // ---------- Écran de la salle (télé / projecteur, web/ecran.html) : voir screen.js ----------
 screenModule(app, { db, publicProfile, loadGames, happyState, bossId: bonusModule.bossId, isNight: bonusModule.isNight, happeningApi, programApi, revealApi,
-  announces: () => withProgram(happeningApi.stateFor()).announces, gageNews: GAGE_NEWS, info: { name: config.lanName, dates: config.dates || '' } });
+  announces: () => withProgram(happeningApi.stateFor()).announces, gageNews: GAGE_NEWS, dodoTonight, info: { name: config.lanName, dates: config.dates || '' } });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;

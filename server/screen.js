@@ -8,7 +8,7 @@
 const FEED = 8; // nombre de gages affichés
 
 module.exports = function mountScreen(app, ctx) {
-  const { db, publicProfile, loadGames, happyState, bossId, isNight, happeningApi, programApi, revealApi, announces, gageNews, info } = ctx;
+  const { db, publicProfile, loadGames, happyState, bossId, isNight, happeningApi, programApi, revealApi, announces, gageNews, dodoTonight, info } = ctx;
 
   app.get('/api/screen', (req, res) => {
     const base = { ...info, now: Date.now(), reveal: revealApi.view(req) };
@@ -20,6 +20,7 @@ module.exports = function mountScreen(app, ctx) {
     const secret = new Set(db.inflictions.filter((i) => gageNews.secret.includes(i.action)).map((i) => `gage:${i.id}`));
     const all = announces();
     const happening = happeningApi.stateFor().current;
+    const sleeper = dodoTonight();
     const known = !all.some((a) => a.theme === 'go' && a.revealAt > Date.now()); // pas avant la grande annonce
     res.json({
       ...base,
@@ -29,6 +30,7 @@ module.exports = function mountScreen(app, ctx) {
       // Comme le pop-up des joueurs : seulement une fois le gage arrivé chez la victime
       gages: db.inflictions.filter((i) => !secret.has(`gage:${i.id}`) && Date.parse(i.at) + gageNews.delay <= Date.now()).slice(-FEED).reverse()
         .map((i) => ({ id: i.id, at: Date.parse(i.at), icon: i.icon, name: i.name, from: who(i.fromId), to: who(i.toId), by: i.reversedBy ? who(i.reversedBy) : null, blocked: !!i.blocked })),
+      sleeper: sleeper ? who(sleeper) : null, // « C'est X qui dort avec Emilien ce soir »
       program: programApi.days(),
       happy: happyState(), night: isNight(),
       happening: happening && !happening.closed && known ? { icon: happening.icon, title: happening.title, text: happening.text } : null,
