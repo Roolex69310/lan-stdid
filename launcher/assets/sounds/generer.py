@@ -64,21 +64,3 @@ def save(name, sig):
 
 # Les prouts synthétisés ne sont plus générés : le gage utilise prout.wav (son fourni, pas généré ici).
 # Pour les recréer : save('prout1', prout(0.60, 95, 70)), etc.
-
-
-# ---------- Notifications fantômes (gage « Notif fantôme ») ----------
-# Petits « bloop » à deux notes, façon notification de messagerie (synthétisés, aucun son existant copié)
-def notif(notes, length=0.11, gap=0.02):
-    out = []
-    for f in notes:
-        n = int(length * SR)
-        t = np.arange(n) / SR
-        tone = np.sin(2 * np.pi * f * t) + 0.25 * np.sin(2 * np.pi * f * 2 * t)
-        env = np.exp(-t * 28) * np.minimum(1, t / 0.004)
-        out.append(tone * env)
-        out.append(np.zeros(int(gap * SR)))
-    return np.concatenate(out)
-
-
-save('notif1', notif([880, 1318]))         # bloop montant
-save('notif2', notif([1046, 784], 0.09))   # bloop descendant

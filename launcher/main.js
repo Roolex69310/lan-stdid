@@ -7,7 +7,6 @@ const Installer = require('./src/installer');
 const keyboard = require('./src/keyboard');
 const clicks = require('./src/clicks');
 const playtime = require('./src/playtime');
-const ghost = require('./src/ghost');
 const wallpaper = require('./src/wallpaper');
 const mouse = require('./src/mouse');
 const slowMouse = require('./src/slowmouse');
@@ -233,7 +232,6 @@ function applyAction(inf, from) {
   if (inf.action === 'fake-bsod') bsod.start();
   if (inf.action === 'qwerty') keyboard.qwertyOn().catch(() => {});
   if (inf.action === 'fart-clicks') clicks.start();
-  if (inf.action === 'ghost-notif') ghost.start();
   if (inf.action === 'wallpaper' && inf.image) wallpaper.apply(serverUrl + inf.image).catch(() => {});
   if (inf.action === 'message' && inf.message) showMessage(inf.message, from ? from.name : '');
   if (inf.action === 'swap-mouse') mouse.start().catch(() => {});
@@ -506,7 +504,6 @@ app.on('window-all-closed', () => app.quit());
 let restoring = false;
 app.on('before-quit', (e) => {
   clicks.stop(); // gage « Clic clic pan pan » : on coupe les sons
-  ghost.stop();  // gage « Notif fantôme »
   soundbank.stop(); // gage « Boîte à memes »
   fly.close();   // gage « La mouche »
   bsod.close();  // gage « Écran bleu »

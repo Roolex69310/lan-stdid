@@ -35,6 +35,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + sons/reveal.mp3, 51,5 s), partagée site / launcher / aperçu admin
     reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
     ready.js        launcher seulement : envoie l'état des jeux (`state.install`) quand il change
+    ghost.js        launcher seulement : gage « Notif fantôme » (sons au hasard pendant 15 min, rien d'affiché)
     ecran.html/.css/.js   écran de la salle (télé / projecteur), page à part qui ne charge pas app.js
     happening.html / asmr.html   pages ouvertes par le launcher (annonce par-dessus le jeu, ASMR en fenêtre cachée)
     sons/           sons facultatifs (asmr.mp3, happening.mp3…, six-seven.mp3), sinon sons de synthèse ;
@@ -183,7 +184,9 @@ Choix importants :
   `checkAutoTrophies()` après chaque événement et chaque minute ; un retrait par l'orga est mémorisé (`db.autoSkip`).
 - Gages launcher en plus : `wallpaper` (`src/wallpaper.js`, image envoyée à l'achat → `data/wallpapers/`,
   fond d'origine copié puis restauré après 1 h / à la fermeture), `message` (fenêtre plein écran
-  `renderer/message.*`, transparente et non cliquable), `ghost-notif` (`src/ghost.js`, sons `notif*.wav`).
+  `renderer/message.*`, transparente et non cliquable), et `ghost-sounds` (« Notif fantôme »), joué
+  par **le site** affiché dans le launcher (`web/ghost.js`, sons `web/sons/notif/` listés dans `SOUNDS`) : marche sans nouveau .exe. Tout est programmé
+  d'avance en Web Audio (les minuteurs d'une fenêtre cachée sont ralentis) ; repris après un redémarrage du launcher, coupé si l'orga annule le gage.
 - Gages launcher « réglage Windows temporaire » : `src/effect.js` (`ps()` + `timedEffect()` : état d'origine dans
   settings, remis à la fin / avant de quitter / au redémarrage) → `swap-mouse` (`src/mouse.js`, SwapMouseButton 2 min),
   `flip-screen` (`src/flip.js`, ChangeDisplaySettingsEx 180° 30 s, non enregistré), `mute-mic` (`src/mic.js`, Core Audio :

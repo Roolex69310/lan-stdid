@@ -144,7 +144,8 @@ if (rewardsChanged) saveDb();
 //          'qwerty' = clavier en QWERTY pendant 5 minutes, 'fart-clicks' = un prout à chaque clic pendant 2 minutes,
 //          'fly' = une mouche sur l'écran 5 min, 'swap-mouse' = boutons de souris inversés 2 min,
 //          'flip-screen' = écran retourné 30 s, 'mute-mic' = micros coupés 2 min, 'slow-mouse' = souris lente 2 min,
-//          'sound-bank' = sons au hasard de web/sons/banque/ pendant 45 s).
+//          'sound-bank' = sons au hasard de web/sons/banque/ pendant 45 s),
+//          sauf 'ghost-sounds' = fausses notifications pendant 15 min, jouées par le site (web/ghost.js).
 const DEFAULT_FORFEITS = [
   { icon: '💪', name: '10 pompes', description: 'Maintenant, devant témoins. Pas de genoux par terre.', cost: 20 },
   { icon: '🥤', name: 'Corvée de boissons', description: "Va chercher à boire à celui qui t'a infligé ce gage.", cost: 15 },
@@ -166,7 +167,7 @@ const DEFAULT_FORFEITS = [
   // fake-bsod : gage silencieux (aucune pop-up chez la victime), juste un faux écran bleu de 8 s
   { icon: '💻', name: 'Écran bleu', description: "Faux plantage Windows en plein écran pendant 8 secondes. Tout le monde est prévenu, sauf lui : il ne saura pas d'où ça vient… sur le moment.", cost: 40, action: 'fake-bsod',
     previous: ["Faux plantage Windows en plein écran pendant 8 secondes. Aucune notification : il ne saura pas d'où ça vient… sur le moment."] },
-  { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-notif' },
+  { icon: '🔔', name: 'Notif fantôme', description: 'Pendant 15 minutes, des notifications fantômes sonnent au hasard dans ton casque.', cost: 30, action: 'ghost-sounds' },
   { icon: '⌨️', name: 'QWERTY surprise', description: 'Ton clavier passe en QWERTY pendant 5 minutes. Bon courage pour avancer sur Minecraft !', cost: 40, action: 'qwerty' },
   { icon: '🪰', name: 'La mouche', description: "Une mouche se balade sur ton écran pendant 5 minutes. Inutile d'essayer de l'écraser.", cost: 35, action: 'fly' },
   { icon: '🐢', name: 'Souris au ralenti', description: 'Ta souris rame pendant 2 minutes : le curseur avance 4 fois moins vite. Bon courage pour viser.', cost: 40, action: 'slow-mouse' },
@@ -198,6 +199,8 @@ for (const { previous = [], renamedFrom = [], ...f } of DEFAULT_FORFEITS) {
   const existing = db.forfeits.find((x) => x.name === f.name && previous.includes(x.description));
   if (existing) { existing.description = f.description; forfeitsChanged = true; }
 }
+// Notif fantôme : jouée par le site (web/ghost.js) et plus par le launcher, pour changer les sons sans refaire le .exe
+for (const f of db.forfeits) if (f.action === 'ghost-notif') { f.action = 'ghost-sounds'; forfeitsChanged = true; }
 if (forfeitsChanged) saveDb();
 if (!db.inflictions) db.inflictions = [];
 // Happy hour : l'orga la lance depuis l'admin, tous les gages sont moins chers pendant quelques minutes
@@ -905,7 +908,7 @@ const GAGE_NEWS = {
   delay: 18000,  // le launcher de la victime applique le gage à sa prochaine interrogation (15 s max) : toujours l'effet AVANT le pop-up
   duration: 6000, gap: 800, // un seul à la fois : les gages rapprochés s'affichent l'un après l'autre
   expire: 20000, // raté depuis plus de 20 s : on ne le montre plus
-  secret: ['fake-bsod', 'mute-mic', 'ghost-notif'], // la victime n'est pas prévenue, sinon la blague tombe à l'eau (les autres si)
+  secret: ['fake-bsod', 'mute-mic', 'ghost-sounds'], // la victime n'est pas prévenue, sinon la blague tombe à l'eau (les autres si)
 };
 function gageAnnounces() {
   const now = Date.now(), list = [];
