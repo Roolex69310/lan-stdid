@@ -102,7 +102,7 @@ Choix importants :
 - **Programme du week-end** (`server/program.js`) : l'orga l'écrit dans l'admin (ligne sans heure = un jour, « 14h00 Truc » =
   un créneau, `parse()`) et l'affiche 8-30 s sur tous les écrans. Passe par `happening.announces` (theme `program`, champ
   `days`) : site et launcher existant l'affichent sans mise à jour du .exe ; rendu en fondu dans `happening-fx.js` / `happening.css`.
-  Programme par défaut (`DEFAULT_TEXT`) : modpack Minecraft en fil rouge, pauses jeux collées aux repas. Un programme modifié par l'orga n'est jamais
+  Programme par défaut (`DEFAULT_TEXT`) : modpack Minecraft en fil rouge, pauses jeux de 1 à 2 h, pas de repas (voulu). Un programme modifié par l'orga n'est jamais
   remplacé ; seul l'ancien texte par défaut enregistré tel quel (`OLD_DEFAULT`) passe au nouveau. Changer un jeu de games.json = revoir ce texte.
 - **Avant-première / dévoilement** (`server/reveal.js`) : `db.reveal = { hidden, id, at, key }`. Caché = le filtre monté **avant toutes
   les routes /api** ne laisse passer que info, state, games, profiles (nettoyés) et admin ; le reste répond 403 (ou vide pour les

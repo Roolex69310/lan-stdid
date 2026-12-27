@@ -15,10 +15,9 @@ const PROGRAM = {
   durations: [8, 12, 15, 20, 30], // secondes, au choix dans l'admin
   defaultDuration: 15,
 };
-// Fil rouge : le modpack Minecraft, par longues sessions ; les pauses « tous ensemble » sont collées aux repas pour ne pas le hacher
+// Fil rouge : le modpack Minecraft, par sessions de 2 à 3 h, coupées par des pauses « tous ensemble » de 1 à 2 h sur les autres jeux (pas de repas : voulu)
 const DEFAULT_TEXT = `Vendredi 8 janvier
 18h00 Arrivée et installation
-19h00 Repas
 20h00 Minecraft : objectif dragon
 22h00 Lancement du modpack
 00h30 R.E.P.O.
@@ -26,11 +25,10 @@ const DEFAULT_TEXT = `Vendredi 8 janvier
 Samedi 9 janvier
 10h00 Modpack Minecraft
 12h00 Meccha Chameleon
-13h00 Repas
-14h00 LOCKDOWN Protocol
-16h00 Modpack Minecraft
-19h00 Petit Bac (Roblox)
-20h00 Repas
+13h00 Modpack Minecraft
+15h00 LOCKDOWN Protocol
+17h00 Modpack Minecraft
+20h00 Petit Bac (Roblox)
 21h00 Soirée Roblox Horror
 23h00 Modpack Minecraft
 00h00 Surprise du chef
@@ -38,9 +36,9 @@ Samedi 9 janvier
 Dimanche 10 janvier
 10h00 Modpack Minecraft
 12h00 Human: Fall Flat
-13h00 Repas
-14h00 Dale & Dawson
-15h00 Modpack : sprint final
+13h00 Modpack Minecraft
+15h00 Dale & Dawson
+16h00 Modpack : sprint final
 18h00 Gartic Phone
 19h00 Résultats et podium
 20h00 Fin de la LAN`;
