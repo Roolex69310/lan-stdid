@@ -18,6 +18,7 @@ const programModule = require('./program');
 const revealModule = require('./reveal');
 const readyModule = require('./ready');
 const screenModule = require('./screen');
+const accountsModule = require('./accounts');
 
 const ROOT = __dirname;
 const ONLINE = !!process.env.VERCEL; // hébergé sur Vercel (disque en lecture seule)
@@ -1055,6 +1056,13 @@ readyModule(app, { db, saveDb, requireAdmin, findProfile, loadGames });
 // ---------- Écran de la salle (télé / projecteur, web/ecran.html) : voir screen.js ----------
 screenModule(app, { db, publicProfile, loadGames, happyState, bossId: bonusModule.bossId, isNight: bonusModule.isNight, happeningApi, programApi, revealApi,
   announces: () => withProgram(happeningApi.stateFor()).announces, gageNews: GAGE_NEWS, dodoTonight, info: { name: config.lanName, dates: config.dates || '' } });
+
+// Admin, fiche joueur : remise à zéro / suppression d'un compte (accounts.js)
+accountsModule(app, { db, saveDb, requireAdmin, findProfile, checkAutoTrophies, publicProfile,
+  removeAvatar: (p) => { // en ligne, l'image reste dans Redis (plus aucun lien ne pointe dessus)
+    if (storage.REMOTE) return;
+    try { for (const f of fs.readdirSync(AVATAR_DIR)) if (f.startsWith(p.id + '.')) fs.unlinkSync(path.join(AVATAR_DIR, f)); } catch {}
+  } });
 
 app.use((err, req, res, next) => {
   const status = err.status || 500;
