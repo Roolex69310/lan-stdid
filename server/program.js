@@ -31,7 +31,7 @@ Samedi 9 janvier
 20h00 Petit Bac (Roblox)
 21h00 Soirée Roblox Horror
 23h00 Modpack Minecraft
-00h00 Surprise du chef
+00h00 Gartic Phone
 01h00 Modpack de nuit
 Dimanche 10 janvier
 10h00 Modpack Minecraft
@@ -39,7 +39,6 @@ Dimanche 10 janvier
 13h00 Modpack Minecraft
 15h00 Dale & Dawson
 16h00 Modpack : sprint final
-18h00 Gartic Phone
 19h00 Résultats et podium
 20h00 Fin de la LAN`;
 // Empreinte du premier programme par défaut : une base qui l'a enregistré tel quel passe au nouveau (un programme modifié par l'orga n'est jamais touché)
