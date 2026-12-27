@@ -115,17 +115,5 @@
       "Human.exe"
     ],
     "description": "Puzzles en coop avec des bonshommes en guimauve qui tombent partout."
-  },
-  {
-    "id": "project-zomboid",
-    "name": "Project Zomboid",
-    "type": "lan",
-    "version": "1.0",
-    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/108600/header.jpg",
-    "process": [
-      "ProjectZomboid64.exe",
-      "ProjectZomboid32.exe"
-    ],
-    "description": "Survie dans une ville envahie de zombies : on se barricade, on fouille, on meurt bêtement. Un joueur héberge la partie."
   }
 ]

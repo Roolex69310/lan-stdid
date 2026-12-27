@@ -902,3 +902,70 @@ html.lan-frame :is(#wipe, #unlock, .modal, #arcade, #sixseven, #wrapped) { top: 
 }
 /* Launcher : le rail commence sous la barre de titre */
 html.lan-frame::-webkit-scrollbar-track { margin-top: var(--lan-bar); }
+
+/* ---------- Trophées : grades bronze / argent / or / platine ---------- */
+:root { --bronze: #e0904f; --silver: #cfd8ea; --platinum: #9fe0ff; }
+.trophy-group { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 14px 0 -4px;
+  font: 700 15px var(--display); letter-spacing: .3em; text-transform: uppercase; color: var(--violet); }
+.trophy-group:first-child { margin-top: 0; }
+.trophy-group::after { content: ""; flex: 1; min-width: 40px; height: 1px; background: linear-gradient(90deg, var(--line), transparent); align-self: center; }
+.trophy-group small { font: 600 11px var(--body); letter-spacing: .04em; text-transform: none; color: var(--muted); }
+.trophy { --tier: var(--gold); --tier-rgb: 255, 200, 61; }
+.trophy.t-bronze { --tier: var(--bronze); --tier-rgb: 224, 144, 79; }
+.trophy.t-silver { --tier: var(--silver); --tier-rgb: 207, 216, 234; }
+.trophy.t-platinum { --tier: var(--platinum); --tier-rgb: 159, 224, 255; }
+.trophy.owned { border-color: rgba(var(--tier-rgb), .6); background: linear-gradient(135deg, rgba(var(--tier-rgb), .14), rgba(13, 16, 28, .85) 55%); }
+.trophy.owned .icon { filter: drop-shadow(0 0 12px rgba(var(--tier-rgb), .7)); }
+.trophy.owned::after { background: linear-gradient(90deg, transparent, rgba(var(--tier-rgb), .2), transparent); }
+.trophy .pts { color: var(--tier); }
+.medal { display: inline-block; font: 700 10px var(--display); letter-spacing: .15em; padding: 2px 9px; margin-left: 8px; vertical-align: 2px; color: #1a1020;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.medal.t-bronze { background: linear-gradient(135deg, #ffc79a, #c8722f 55%, #8a4b1c); }
+.medal.t-silver { background: linear-gradient(135deg, #ffffff, #c3cbdb 55%, #8f9bb0); }
+.medal.t-gold { background: linear-gradient(135deg, #fff1b8, #ffc83d 55%, #c98a00); }
+.medal.t-platinum { background: linear-gradient(120deg, #ffffff, #b9e8ff 30%, #d7c8ff 55%, #9fe0ff 80%, #ffffff); background-size: 220% 100%; animation: plat-shine 4s linear infinite; }
+@keyframes plat-shine { to { background-position: -220% 0; } }
+.trophy .tag.course { color: var(--gold); background: rgba(255, 200, 61, .12); }
+.trophy.t-platinum { grid-column: 1 / -1; padding: 22px 24px; border-color: rgba(159, 224, 255, .35);
+  background: radial-gradient(120% 140% at 0% 0%, rgba(159, 224, 255, .12), rgba(13, 16, 28, .85) 60%); }
+.trophy.t-platinum .icon { font-size: 52px; width: 68px; height: 68px; }
+.trophy.t-platinum.owned { box-shadow: inset 0 0 0 1px rgba(159, 224, 255, .5), 0 0 40px rgba(159, 224, 255, .15); }
+
+/* Résumé : médailles du joueur + progression vers le platine */
+.trophy-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-bottom: 20px; padding: 16px 20px; background: rgba(13, 16, 28, .8);
+  border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); }
+.ts-medals { display: flex; gap: 18px; }
+.ts-medal { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; }
+.ts-medal i { grid-row: span 2; font-style: normal; font-size: 28px; filter: drop-shadow(0 0 8px rgba(255, 255, 255, .25)); }
+.ts-medal b { font: 700 22px/1 var(--display); }
+.ts-medal small { font: 700 9px var(--display); letter-spacing: .18em; color: var(--muted); }
+.ts-medal.t-bronze b { color: var(--bronze); } .ts-medal.t-silver b { color: var(--silver); }
+.ts-medal.t-gold b { color: var(--gold); } .ts-medal.t-platinum b { color: var(--platinum); }
+.ts-medal.none { opacity: .4; } .ts-medal.none i { filter: grayscale(1); }
+.ts-plat { flex: 1; min-width: 220px; }
+.ts-plat-head { display: flex; justify-content: space-between; font: 700 11px var(--display); letter-spacing: .2em; color: var(--muted); margin-bottom: 7px; }
+.ts-plat-head b { color: var(--platinum); letter-spacing: .05em; font-size: 13px; }
+.ts-bar { height: 10px; background: rgba(255, 255, 255, .06); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.ts-bar i { display: block; height: 100%; width: var(--p); background: linear-gradient(90deg, #7fb2ff, var(--platinum), #ffffff);
+  box-shadow: 0 0 14px rgba(159, 224, 255, .7); transition: width 1.2s var(--ease-out); animation: ts-grow 1.2s var(--ease-out) backwards; }
+@keyframes ts-grow { from { width: 0; } }
+.trophy-sum.done { border-color: rgba(159, 224, 255, .5); box-shadow: 0 0 30px rgba(159, 224, 255, .12); }
+.tab.entering .trophy-sum { animation: slide-in .6s var(--ease-out) backwards; }
+
+/* Overlay « trophée débloqué » aux couleurs du grade (or = celui de base) */
+#unlock.t-bronze .unlock-kicker { color: var(--bronze); text-shadow: 0 0 18px rgba(224, 144, 79, .8); }
+#unlock.t-bronze .unlock-icon { filter: drop-shadow(0 0 30px rgba(224, 144, 79, .8)); }
+#unlock.t-bronze .unlock-rays { background: repeating-conic-gradient(from 0deg, rgba(224, 144, 79, .16) 0 7deg, transparent 7deg 18deg); }
+#unlock.t-silver .unlock-kicker { color: var(--silver); text-shadow: 0 0 18px rgba(207, 216, 234, .8); }
+#unlock.t-silver .unlock-icon { filter: drop-shadow(0 0 30px rgba(207, 216, 234, .8)); }
+#unlock.t-silver .unlock-rays { background: repeating-conic-gradient(from 0deg, rgba(207, 216, 234, .16) 0 7deg, transparent 7deg 18deg); }
+#unlock.t-platinum { background: radial-gradient(circle, rgba(40, 90, 150, .85), rgba(6, 8, 22, .96) 65%); }
+#unlock.t-platinum .unlock-rays { background: repeating-conic-gradient(from 0deg, rgba(159, 224, 255, .26) 0 5deg, rgba(201, 184, 255, .12) 5deg 9deg, transparent 9deg 16deg);
+  animation: spin 9s linear infinite, fade-in 1s ease-out; }
+#unlock.t-platinum .unlock-kicker { color: var(--platinum); font-size: 18px; text-shadow: 0 0 22px rgba(159, 224, 255, 1); }
+#unlock.t-platinum .unlock-icon { font-size: clamp(120px, 28vw, 200px); filter: drop-shadow(0 0 50px rgba(159, 224, 255, 1)); animation: pop-in 1.3s .15s var(--ease-pop) both, float 3s 1.5s ease-in-out infinite; }
+#unlock.t-platinum .unlock-points { color: var(--platinum); }
+@media (prefers-reduced-motion: reduce) {
+  .medal.t-platinum, .ts-bar i, #unlock.t-platinum .unlock-rays, #unlock.t-platinum .unlock-icon { animation: none; }
+}
+@media (max-width: 760px) { .ts-medals { gap: 12px; width: 100%; justify-content: space-between; } .ts-medal i { font-size: 22px; } }
