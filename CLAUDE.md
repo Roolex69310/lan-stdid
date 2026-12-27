@@ -21,6 +21,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
                   routes /api/admin/reveal*, annonce theme 'reveal' ajoutée dans `withProgram()`
   ready.js        « Qui est prêt ? » : jeux installés par joueur (`db.ready`), routes POST /api/ready + GET /api/admin/ready
   screen.js       écran de la salle : GET /api/screen (classement, programme, derniers gages, annonces)
+  accounts.js     admin, fiche joueur : remise à zéro (POST /api/admin/profiles/:id/reset) et suppression (DELETE /api/admin/profiles/:id)
   bonus.js        dons de points, équipes de 2, le Boss, heure de nuit, Killer, Wrapped : routes /api/gifts, /api/killer/*…
   config.example.json   copié en config.json au 1er lancement (config.json est gitignoré)
   data/db.json    profils, trophées, attributions, récompenses, utilisations (gitignoré)
@@ -187,6 +188,11 @@ Choix importants :
   `price` exposé dans `/api/forfeits` ; bandeau `#happy` sur le site, pop-up `theme: 'happy'` dans le launcher.
 - **Trophées automatiques** : `DEFAULT_TROPHIES` (champ `auto`, catégorie `auto`) + `AUTO_RULES` / `stats()`,
   `checkAutoTrophies()` après chaque événement et chaque minute ; un retrait par l'orga est mémorisé (`db.autoSkip`).
+- **Remise à zéro / suppression d'un compte** (`server/accounts.js`, boutons dans la fiche joueur de players-admin.js) : `wipe()` efface tout
+  ce qui implique le joueur, dans les deux sens (XP, trophées, bonus, tickets, casino, secrets, gages envoyés ET reçus, dons faits ET reçus,
+  victimes du Killer) → il repart à `START_POINTS`, niveau 1. Suppression = `wipe()` + retrait des équipes (une équipe sans partenaire
+  disparaît), du Killer (celui qui le visait hérite de sa cible), fin de son ASMR, profil et avatar. Une nouvelle donnée liée à un joueur
+  (`profileId`, `fromId`…) = l'ajouter à `wipe()`. Site ouvert sur un profil supprimé : retour à la création de profil (`refresh()`).
 - **Grades des trophées** : champ `tier` = `bronze` / `silver` / `gold` / `platinum`, points fixés par `TROPHY_TIERS` (5 / 15 / 30 / 75) ;
   sans `tier` (anciens trophées de l'orga), `tierOf()` le déduit des points (même fonction dans app.js et catalogue-admin.js).
   `core: true` = compte pour le **Platine** (règle `platinum` : tous les `core`, via `stats().core` / `coreTotal`) ; hors platine :

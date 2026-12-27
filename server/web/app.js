@@ -572,6 +572,14 @@ async function refresh() {
     $('#offline').hidden = true;
     const me = state.profiles.find((p) => p.id === state.me?.id);
     if (me) state.me = me;
+    else if (state.me) { // compte supprimé par l'orga (admin, fiche joueur)
+      store.set('profileId', null);
+      state.me = null;
+      state.shownPoints = null;
+      toast("Ton profil a été supprimé par l'orga : crée-en un nouveau");
+      openProfileEditor(false);
+      return;
+    }
     renderAll();
     for (const fn of afterRefresh) fn(); // bonus.js, casino.js
     checkNewTrophies();

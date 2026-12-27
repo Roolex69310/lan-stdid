@@ -31,7 +31,11 @@
       <form class="form" data-xp="${p.id}"><input name="amount" type="number" min="1" placeholder="XP" aria-label="Quantité d'XP" required>
         <button class="go" value="1">+ Donner</button><button value="-1" class="off">− Retirer</button><small>60 XP = 1 h de jeu</small></form>
       <p><small>${p.xp ?? 0} XP · ${time(p.minutesPlayed || 0)} de jeu · ${p.earned} pts gagnés · ${p.spent} dépensés</small></p>
-      <label><input type="checkbox" data-orga="${p.id}"${p.orga ? ' checked' : ''}> Organisateur (certains gages ne peuvent pas lui être envoyés)</label>`;
+      <label><input type="checkbox" data-orga="${p.id}"${p.orga ? ' checked' : ''}> Organisateur (certains gages ne peuvent pas lui être envoyés)</label>
+      <h3>Compte</h3>
+      <p><small>Remise à zéro : il garde son nom et son avatar, et repart à ${s.startPoints ?? 100} pts, niveau 1, sans trophée. Suppression : le compte disparaît.
+        Dans les deux cas, ses gages (envoyés et reçus) et ses dons sont effacés : ses potes récupèrent ou perdent les points qui vont avec.</small></p>
+      <div class="chips"><button type="button" class="off" data-reset="${p.id}">↺ Remettre à zéro</button><button type="button" class="off" data-delprofile="${p.id}">✕ Supprimer le joueur</button></div>`;
   }
 
   on((s) => paint($('#players'), profiles.map((p, i) => `<details class="row" data-key="${p.id}">
@@ -47,7 +51,16 @@
     if (give) act(() => api('POST', '/api/awards', { trophyId: f.trophyId.value, profileId: give }), `Trophée donné à ${who}`, f);
   });
   el.addEventListener('click', (e) => {
-    const { revoke, deladj, fill } = e.target.dataset;
+    const { revoke, deladj, fill, reset, delprofile } = e.target.dataset;
+    if (reset && confirm(`Remettre ${Admin.nameOf(reset)} à zéro ?\n\nXP, trophées, points, tickets, casino, gages envoyés et reçus, dons : tout est effacé. Impossible d'annuler.`)) {
+      act(() => api('POST', `/api/admin/profiles/${reset}/reset`), `${Admin.nameOf(reset)} repart de zéro`);
+    }
+    if (delprofile) {
+      const name = Admin.nameOf(delprofile);
+      const typed = prompt(`Supprimer définitivement ${name} et tout ce qui le concerne ?\n\nPour confirmer, tape son nom :`);
+      if (typed !== null && typed.trim().toLowerCase() === name.toLowerCase()) act(() => api('DELETE', `/api/admin/profiles/${delprofile}`), `${name} supprimé`);
+      else if (typed !== null) alert('Nom différent : rien n\'a été supprimé.');
+    }
     if (fill) Object.assign(e.target.form.amount, { value: fill, _typed: Date.now() }); // _typed : pas effacé par l'actualisation
     if (revoke && confirm('Retirer ce trophée à ce joueur ?')) act(() => api('DELETE', `/api/awards/${revoke}`), 'Trophée retiré');
     if (deladj && confirm('Annuler ces points ?')) act(() => api('DELETE', `/api/adjustments/${deladj}`), 'Annulé');
