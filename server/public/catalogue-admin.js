@@ -15,15 +15,19 @@
   slot('trophies').innerHTML = `<div class="card">
     <details class="fold"><summary>Nouveau trophée</summary><form class="form" id="newTrophy">
       <input name="icon" class="emoji" value="🏆" maxlength="4" aria-label="Emoji"><input name="name" class="wide" placeholder="Nom (ex : Roi du headshot)" aria-label="Nom" required>
-      <input name="points" type="number" value="10" min="0" aria-label="Points"> pts
+      <select name="tier" aria-label="Grade"><option value="bronze">🥉 Bronze · 5 pts</option><option value="silver" selected>🥈 Argent · 15 pts</option><option value="gold">🥇 Or · 30 pts</option></select>
       <select name="category" aria-label="Catégorie"><option value="jeu">En jeu</option><option value="irl">IRL</option></select>
       <textarea name="description" class="full" rows="2" placeholder="Quête à accomplir (ex : faire 3 headshots d'affilée)" aria-label="Description"></textarea><button class="go">Créer</button></form></details>
     <div id="trophies"></div>
-    <details class="fold"><summary>Trophées automatiques <span class="tag" id="autoCount"></span></summary><p><small>Le site les donne tout seul.</small></p><div id="autoTrophies"></div></details></div>`;
+    <details class="fold"><summary>Trophées automatiques <span class="tag" id="autoCount"></span></summary><p><small>Le site les donne tout seul. Platine = tous les trophées marqués « platine » ; la course, les jeux, les secrets et tes trophées sont en bonus.</small></p><div id="autoTrophies"></div></details></div>`;
 
+  // Grade (comme tierOf() de server.js : les anciens trophées sans grade le déduisent de leurs points)
+  const TIER = { bronze: '🥉 Bronze', silver: '🥈 Argent', gold: '🥇 Or', platinum: '💎 Platine' };
+  const tierOf = (t) => (TIER[t.tier] ? t.tier : (t.points || 0) <= 10 ? 'bronze' : (t.points || 0) <= 20 ? 'silver' : 'gold');
   function trophyRow(t, s) {
     const holders = s.awards.filter((a) => a.trophyId === t.id);
-    return `<details class="row" data-key="${t.id}"><summary><i>${esc(t.icon)}</i><div><b>${esc(t.name)}</b>${t.category === 'irl' ? ' <span class="tag">IRL</span>' : ''}<br>
+    const tags = [TIER[tierOf(t)], t.core && 'platine', t.course && 'course', t.secret && 'secret', t.category === 'irl' && 'IRL'].filter(Boolean);
+    return `<details class="row" data-key="${t.id}"><summary><i>${esc(t.icon)}</i><div><b>${esc(t.name)}</b>${tags.map((x) => ` <span class="tag">${esc(x)}</span>`).join('')}<br>
         <small>${holders.length ? holders.map((a) => esc(nameOf(a.profileId))).join(', ') : 'personne ne l\'a encore'}</small></div><span class="pts">${t.points} pts</span></summary>
       <div class="body"><p>${esc(t.description)}</p>
         <form class="form" data-award="${t.id}"><select name="profileId" aria-label="Joueur" required>${options('Donner à…', profiles.filter((p) => !holders.some((a) => a.profileId === p.id)))}</select>

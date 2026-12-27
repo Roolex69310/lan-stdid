@@ -1020,33 +1020,81 @@ function renderPlayers() {
 }
 
 // ---------- Trophées ----------
+// Grades : bronze / silver / gold / platinum (champ tier, sinon déduit des points comme tierOf() de server.js).
+// core = compte pour le platine ; course = un seul gagnant ; le reste (jeux, orga, secrets) est en bonus.
+const TIERS = {
+  platinum: { label: 'PLATINE', emoji: '💎', colors: ['#e9f6ff', '#9fd8ff', '#c9b8ff', '#ffffff'] },
+  gold: { label: 'OR', emoji: '🥇', colors: ['#ffc83d', '#ffe9a6', '#ff9f1c', '#ffffff'] },
+  silver: { label: 'ARGENT', emoji: '🥈', colors: ['#e6ebf5', '#aab4c8', '#ffffff', '#cfd8ea'] },
+  bronze: { label: 'BRONZE', emoji: '🥉', colors: ['#e0904f', '#ffc79a', '#a65a24', '#ffffff'] },
+};
+const tierOf = (t) => (TIERS[t.tier] ? t.tier : (t.points || 0) <= 10 ? 'bronze' : (t.points || 0) <= 20 ? 'silver' : 'gold');
+const TIER_ORDER = ['platinum', 'gold', 'silver', 'bronze'];
+
+function trophyGroups() {
+  const byTier = (a, b) => TIER_ORDER.indexOf(tierOf(a)) - TIER_ORDER.indexOf(tierOf(b));
+  const core = state.trophies.filter((t) => t.core);
+  const bonus = state.trophies.filter((t) => !t.core && tierOf(t) !== 'platinum');
+  return [
+    { title: 'Platine', sub: 'tous les bronze, argent et or ci-dessous', list: state.trophies.filter((t) => tierOf(t) === 'platinum') },
+    ...['gold', 'silver', 'bronze'].map((tier) => ({ title: TIERS[tier].label, list: core.filter((t) => tierOf(t) === tier) })),
+    { title: 'Bonus', sub: 'hors platine : la course, les jeux, les défis de l\'orga et les secrets',
+      list: [...bonus.filter((t) => !t.secret).sort(byTier), ...bonus.filter((t) => t.secret).sort(byTier)] },
+  ].filter((g) => g.list.length);
+}
+
+function renderTrophySummary() {
+  const el = $('#trophy-sum');
+  if (!el) return;
+  const mine = state.me ? state.awards.filter((a) => a.profileId === state.me.id).map((a) => state.trophies.find((t) => t.id === a.trophyId)).filter(Boolean) : [];
+  const core = state.trophies.filter((t) => t.core);
+  if (!state.me || !state.trophies.length) { el.hidden = true; return; }
+  const count = (tier) => mine.filter((t) => tierOf(t) === tier).length;
+  const done = core.filter((t) => mine.includes(t)).length;
+  const plat = mine.some((t) => tierOf(t) === 'platinum');
+  el.hidden = false;
+  el.classList.toggle('done', plat);
+  el.innerHTML = `<div class="ts-medals">${TIER_ORDER.map((tier) => `<span class="ts-medal t-${tier} ${count(tier) ? '' : 'none'}"><i>${TIERS[tier].emoji}</i><b>${count(tier)}</b><small>${TIERS[tier].label}</small></span>`).join('')}</div>
+    ${core.length ? `<div class="ts-plat"><div class="ts-plat-head"><span>${plat ? '💎 PLATINE OBTENU' : 'EN ROUTE VERS LE PLATINE'}</span><b>${done} / ${core.length}</b></div>
+      <div class="ts-bar"><i style="--p:${Math.round((done / core.length) * 100)}%"></i></div></div>` : ''}`;
+}
+
 function renderTrophies() {
   const holdersOf = (t) => state.awards.filter((a) => a.trophyId === t.id)
     .map((a) => state.profiles.find((p) => p.id === a.profileId)).filter(Boolean);
   if (!changed('trophies', [state.trophies, state.awards, state.profiles.map((p) => [p.id, p.avatar]), state.me?.id])) return;
+  renderTrophySummary();
 
-  $('#trophies').innerHTML = state.trophies.length ? state.trophies.map((t, i) => {
+  let i = 0;
+  const card = (t) => {
     const holders = holdersOf(t);
     const owned = holders.some((p) => p.id === state.me?.id);
+    const tier = tierOf(t);
+    const medal = `<span class="medal t-${tier}">${TIERS[tier].label}</span>`;
     if (t.secret && !owned) {
-      return `<div class="trophy item secret" style="--i:${i}">
+      return `<div class="trophy item secret t-${tier}" style="--i:${i++}">
       <div class="icon">❔</div>
       <div class="grow">
-        <div><span class="name">???</span><span class="pts">${t.points} PTS</span><span class="tag secret">SECRET</span></div>
+        <div><span class="name">???</span><span class="pts">${t.points} PTS</span>${medal}<span class="tag secret">SECRET</span></div>
         <div class="desc">Succès secret : à toi de trouver comment le débloquer…</div>
         <div class="holders muted">${holders.length ? `Déjà trouvé par ${holders.length} joueur${holders.length > 1 ? 's' : ''}` : 'Personne ne l\'a encore trouvé'}</div>
       </div>
     </div>`;
     }
-    return `<div class="trophy item ${owned ? 'owned' : ''}" style="--i:${i}">
+    const extra = t.secret ? '<span class="tag secret">SECRET</span>' : t.course ? '<span class="tag course">COURSE</span>'
+      : t.category === 'irl' ? '<span class="tag irl">IRL</span>' : t.category !== 'auto' ? '<span class="tag">EN JEU</span>' : '';
+    return `<div class="trophy item t-${tier} ${owned ? 'owned' : ''}" style="--i:${i++}">
       <div class="icon">${esc(t.icon)}</div>
       <div class="grow">
-        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span><span class="tag ${t.secret ? 'secret' : t.category}">${t.secret ? 'SECRET' : t.category === 'irl' ? 'IRL' : t.category === 'auto' ? 'AUTO' : 'EN JEU'}</span></div>
+        <div><span class="name">${esc(t.name)}</span><span class="pts">${t.points} PTS</span>${medal}${extra}</div>
         <div class="desc">${esc(t.description)}</div>
         <div class="holders">${holders.map((p) => `<img class="avatar xs" title="${esc(p.name)}" src="${esc(avatarUrl(p))}" alt="">`).join('')}</div>
       </div>
     </div>`;
-  }).join('') : '<div class="empty item">Aucun trophée pour l\'instant… l\'orga prépare les quêtes 👀</div>';
+  };
+  $('#trophies').innerHTML = state.trophies.length ? trophyGroups().map((g) =>
+    `<h3 class="trophy-group item" style="--i:${i++}">${esc(g.title)}${g.sub ? `<small>${esc(g.sub)}</small>` : ''}</h3>${g.list.map(card).join('')}`).join('')
+    : '<div class="empty item">Aucun trophée pour l\'instant… l\'orga prépare les quêtes 👀</div>';
 }
 
 // ---------- Trophée débloqué : animation plein écran ----------
@@ -1061,8 +1109,10 @@ function checkNewTrophies() {
   store.set('seenAwards', mine.map((a) => a.id));
   for (const a of fresh) {
     const t = state.trophies.find((x) => x.id === a.trophyId);
-    if (t) unlockQueue.push(t);
+    if (t) unlockQueue.push({ ...t, trophy: true });
   }
+  // le platine en dernier, après les trophées qui l'ont débloqué
+  unlockQueue.sort((a, b) => (a.trophy && tierOf(a) === 'platinum') - (b.trophy && tierOf(b) === 'platinum'));
   if (!unlocking) nextUnlock();
 }
 
@@ -1072,7 +1122,11 @@ function nextUnlock() {
   unlocking = true;
   const el = $('#unlock');
   // Variantes : trophée (emoji + points), ticket d'or, gage reçu ou niveau supérieur
-  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.diamond ? 'TICKET DIAMANT ACHETÉ' : t.ruby ? `TICKET ${t.ruby.toUpperCase()} ACHETÉ` : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR' : 'TROPHÉE DÉBLOQUÉ');
+  // Trophée : grade (bronze / argent / or / platine) = couleurs de l'overlay ; le platine a sa propre mise en scène
+  const tier = t.trophy ? tierOf(t) : null;
+  el.querySelector('.unlock-kicker').textContent = t.kicker || (t.gage ? 'GAGE REÇU' : t.diamond ? 'TICKET DIAMANT ACHETÉ' : t.ruby ? `TICKET ${t.ruby.toUpperCase()} ACHETÉ` : t.ticket ? "TICKET D'OR ACHETÉ" : t.level ? 'NIVEAU SUPÉRIEUR'
+    : tier === 'platinum' ? 'PLATINE DÉBLOQUÉ' : tier ? `TROPHÉE ${TIERS[tier].label} DÉBLOQUÉ` : 'TROPHÉE DÉBLOQUÉ');
+  for (const k of TIER_ORDER) el.classList.toggle(`t-${k}`, tier === k);
   el.classList.toggle('gage', !!t.gage);
   el.classList.toggle('level', !!t.level);
   el.classList.toggle('ruby', !!t.ruby);
@@ -1089,7 +1143,11 @@ function nextUnlock() {
   else pts.textContent = t.prize ? `Si tu gagnes : +${t.prize} pts` : t.ruby || t.diamond ? "Présente ton ticket à l'orga" : t.ticket ? "Présente ton ticket d'or à l'orga" : `+${t.points} PTS`;
   el.classList.remove('closing');
   el.hidden = false;
-  const special = t.diamond ? DIAMOND_COLORS : t.ruby ? RUBY_COLORS : null;
+  const special = t.diamond ? DIAMOND_COLORS : t.ruby ? RUBY_COLORS : tier && tier !== 'gold' ? TIERS[tier].colors : null;
+  if (tier === 'platinum') { // platine : deux salves de plus, sur les côtés
+    setTimeout(() => fx.burst(innerWidth * 0.2, innerHeight / 2, { count: 120, power: 12, confetti: true, colors: special }), 1100);
+    setTimeout(() => fx.burst(innerWidth * 0.8, innerHeight / 2, { count: 120, power: 12, confetti: true, colors: special }), 1300);
+  }
   const colors = special || (t.gage ? ['#ff4fd8', '#ff3d6e', '#b98cff', '#ffffff'] : t.level ? ['#b6ff3b', '#3dffa8', '#eaffb8', '#ffffff'] : undefined);
   setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 180, power: 14, confetti: true, colors }), 450);
   setTimeout(() => fx.burst(innerWidth / 2, innerHeight / 2 - 60, { count: 60, power: 7, colors: special || (t.gage ? ['#ff4fd8', '#ffffff'] : t.level ? ['#b6ff3b', '#ffffff'] : ['#ffc83d', '#ffffff']) }), 700);
@@ -1102,7 +1160,7 @@ function nextUnlock() {
     setTimeout(() => { el.hidden = true; nextUnlock(); }, 400);
   };
   el.addEventListener('click', close);
-  timer = setTimeout(close, t.gage ? 9000 : 6000);
+  timer = setTimeout(close, t.gage || tier === 'platinum' ? 9000 : 6000);
 }
 
 // ---------- Gages ----------

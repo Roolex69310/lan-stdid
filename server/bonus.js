@@ -420,18 +420,26 @@ module.exports = function mountBonus(app, ctx) {
 
 // ---------- Succès secrets : trophées cachés (« ??? ») tant qu'on ne les a pas ----------
 // Ajoutés aux trophées automatiques de server.js (DEFAULT_TROPHIES / AUTO_RULES / stats()).
+// tier = grade (bronze / silver / gold) : les points viennent de TROPHY_TIERS dans server.js. Hors platine.
 const SECRET_TROPHIES = [
-  { icon: '🕹️', name: 'Six seven', description: "Trouver l'arcade secrète.", points: 15, auto: 'secret-arcade' },
-  { icon: '💰', name: 'Jackpot !', description: 'Remporter le jackpot commun de la machine à sous.', points: 25, auto: 'secret-jackpot' },
-  { icon: '💸', name: 'Ruiné', description: 'Perdre 300 pts au casino (au total).', points: 10, auto: 'secret-broke' },
-  { icon: '🃏', name: 'Blackjack !', description: "Faire un blackjack d'entrée.", points: 10, auto: 'secret-blackjack' },
-  { icon: '🟢', name: 'Tout sur le zéro', description: 'Gagner sur le 0 à la roulette.', points: 20, auto: 'secret-zero' },
-  { icon: '🎯', name: 'Acharnement', description: 'Recevoir 3 gages en moins de 10 minutes.', points: 15, auto: 'secret-rapid' },
-  { icon: '🔄', name: "Retour à l'envoyeur", description: 'Renvoyer un gage avec un Uno Reverse.', points: 10, auto: 'secret-reverse' },
-  { icon: '🛡️', name: 'Intouchable', description: 'Bloquer 2 gages avec un bouclier.', points: 15, auto: 'secret-shield' },
-  { icon: '🎁', name: 'Mécène', description: 'Donner 100 pts (au total) à tes potes.', points: 15, auto: 'secret-generous' },
-  { icon: '🔪', name: 'Tueur en série', description: 'Éliminer 3 joueurs au Killer.', points: 20, auto: 'secret-serial' },
-  { icon: '💻', name: 'Panique à bord', description: 'Se prendre un faux écran bleu.', points: 5, auto: 'secret-bsod' },
+  // 🥉 Bronze
+  { icon: '🕹️', name: 'Six seven', description: "Trouver l'arcade secrète.", tier: 'bronze', auto: 'secret-arcade' },
+  { icon: '💻', name: 'Panique à bord', description: 'Se prendre un faux écran bleu.', tier: 'bronze', auto: 'secret-bsod' },
+  { icon: '🔄', name: "Retour à l'envoyeur", description: 'Renvoyer un gage avec un Uno Reverse.', tier: 'bronze', auto: 'secret-reverse' },
+  { icon: '💸', name: 'Ruiné', description: 'Perdre 300 pts au casino (au total).', tier: 'bronze', auto: 'secret-broke' },
+  { icon: '📢', name: 'Nuit agitée', description: 'Se prendre le Dodo bruyant.', tier: 'bronze', auto: 'secret-dodo' },
+  { icon: '🚿', name: 'Enfin propre', description: 'Acheter le ticket diamant de la douche.', tier: 'bronze', auto: 'secret-shower' },
+  // 🥈 Argent
+  { icon: '🃏', name: 'Blackjack !', description: "Faire un blackjack d'entrée.", tier: 'silver', auto: 'secret-blackjack' },
+  { icon: '🎯', name: 'Acharnement', description: 'Recevoir 3 gages en moins de 10 minutes.', tier: 'silver', auto: 'secret-rapid' },
+  { icon: '🛡️', name: 'Intouchable', description: 'Bloquer 2 gages avec un bouclier.', tier: 'silver', auto: 'secret-shield' },
+  { icon: '🎁', name: 'Mécène', description: 'Donner 100 pts (au total) à tes potes.', tier: 'silver', auto: 'secret-generous' },
+  { icon: '♦️', name: 'Tout ou rien', description: 'Gagner un défi ruby.', tier: 'silver', auto: 'secret-ruby' },
+  { icon: '🍀', name: 'Miraculé', description: "Gagner la roulette du perdant d'un happening.", tier: 'silver', auto: 'secret-miracle' },
+  // 🥇 Or
+  { icon: '💰', name: 'Jackpot !', description: 'Remporter le jackpot commun de la machine à sous.', tier: 'gold', auto: 'secret-jackpot' },
+  { icon: '🟢', name: 'Tout sur le zéro', description: 'Gagner sur le 0 à la roulette.', tier: 'gold', auto: 'secret-zero' },
+  { icon: '🔪', name: 'Tueur en série', description: 'Éliminer 3 joueurs au Killer.', tier: 'gold', auto: 'secret-serial' },
 ].map((t) => ({ ...t, secret: true }));
 const SECRET_RULES = {
   'secret-arcade': { test: (s) => s.secret.found.includes('arcade') },
@@ -445,6 +453,10 @@ const SECRET_RULES = {
   'secret-generous': { test: (s) => s.secret.given >= 100 },
   'secret-serial': { test: (s) => s.secret.kills >= 3 },
   'secret-bsod': { test: (s) => s.secret.bsod >= 1 },
+  'secret-dodo': { test: (s) => s.secret.dodo >= 1 },
+  'secret-shower': { test: (s) => s.secret.shower >= 1 },
+  'secret-ruby': { test: (s) => s.secret.rubyWins >= 1 },
+  'secret-miracle': { test: (s) => s.secret.miracles >= 1 },
 };
 // Ce que le site peut signaler lui-même (découvertes faites dans le navigateur)
 const CLIENT_SECRETS = ['arcade'];
@@ -466,6 +478,11 @@ function secretStats(db, id) {
     given: (db.gifts || []).filter((g) => g.fromId === id).reduce((s, g) => s + g.amount, 0),
     kills: db.killer?.players?.[id]?.kills || 0,
     bsod: received.filter((i) => i.action === 'fake-bsod' && !i.blocked).length,
+    // Dodo bruyant reçu (gage « daily », retrouvé par son id dans la boutique, ou par son nom s'il a été retiré)
+    dodo: received.filter((i) => !i.blocked && ((db.forfeits || []).find((f) => f.id === i.forfeitId)?.daily || i.name === 'Dodo bruyant')).length,
+    shower: (db.ticketPurchases || []).filter((u) => u.profileId === id && u.diamond && !u.refunded).length,
+    rubyWins: (db.ticketPurchases || []).filter((u) => u.profileId === id && u.won).length,
+    miracles: casino.filter((c) => c.detail?.happening && c.payout > 0).length,
   };
 }
 module.exports.SECRET_TROPHIES = SECRET_TROPHIES;

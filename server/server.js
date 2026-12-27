@@ -381,42 +381,100 @@ function findProfile(id) {
 
 // ---------- Trophées automatiques ----------
 // Décernés tout seuls dès que la condition est remplie (vérifié après chaque événement + chaque minute).
-// first : un seul gagnant pour toute la LAN.
+// first : un seul gagnant pour toute la LAN (« la course », hors platine).
+// Grades (tier) : bronze / silver (argent) / gold (or) / platinum, points fixés par TROPHY_TIERS.
+// core : compte pour le platine (« Platine » = avoir tous les trophées core). Hors platine : la course,
+// les « Accro à <jeu> », les secrets et les trophées créés par l'orga.
+const TROPHY_TIERS = { bronze: 5, silver: 15, gold: 30, platinum: 75 };
+const TIER_NAMES = Object.keys(TROPHY_TIERS);
+// Grade d'un trophée (les trophées créés avant les grades : déduit de ses points)
+const tierOf = (t) => (TIER_NAMES.includes(t.tier) ? t.tier : (t.points || 0) <= 10 ? 'bronze' : (t.points || 0) <= 20 ? 'silver' : 'gold');
+const graded = (tier, list) => list.map((t) => ({ ...t, tier, points: TROPHY_TIERS[tier] }));
 const DEFAULT_TROPHIES = [
-  { icon: '🩸', name: 'Premier sang', description: 'Infliger le tout premier gage de la LAN.', points: 15, auto: 'first-gage' },
-  { icon: '🥇', name: 'Premier niveau 5', description: 'Être le premier à atteindre le niveau 5.', points: 20, auto: 'first-level-5' },
-  { icon: '🕹️', name: 'Accro', description: 'Cumuler 10 h de jeu.', points: 25, auto: 'playtime-10h' },
-  { icon: '🦉', name: 'Nuit blanche', description: 'Jouer 30 min entre 3 h et 6 h du matin.', points: 20, auto: 'night-owl' },
-  { icon: '😈', name: 'Bourreau', description: 'Infliger 5 gages.', points: 15, auto: 'gages-given-5' },
-  { icon: '🎯', name: 'Souffre-douleur', description: 'Recevoir 5 gages.', points: 15, auto: 'gages-received-5' },
-  { icon: '🛒', name: 'Client fidèle', description: "Acheter 3 tickets d'or.", points: 10, auto: 'tickets-3' },
-  // Succès secrets (« ??? » sur le site tant qu'on ne les a pas) : voir bonus.js
-  ...bonusModule.SECRET_TROPHIES,
+  // 🥉 Bronze : tout le monde les aura
+  ...graded('bronze', [
+    { icon: '🩸', name: 'Premier gage', description: 'Infliger ton premier gage.', auto: 'gages-given-1', core: true },
+    { icon: '🎯', name: 'Baptême', description: 'Recevoir ton premier gage.', auto: 'gages-received-1', core: true },
+    { icon: '🎮', name: 'Échauffement', description: '1 h de jeu.', auto: 'playtime-1h', core: true },
+    { icon: '🎟️', name: 'Premier achat', description: 'Acheter ton premier ticket.', auto: 'tickets-1', core: true },
+    { icon: '🎰', name: 'Mise de départ', description: 'Jouer une partie au casino.', auto: 'casino-1', core: true },
+    { icon: '🧭', name: 'Touche-à-tout', description: 'Jouer à 3 jeux différents (15 min chacun).', auto: 'games-3', core: true },
+  ]),
+  // 🥈 Argent : il faut s'investir un peu
+  ...graded('silver', [
+    { icon: '😈', name: 'Bourreau', description: 'Infliger 5 gages.', auto: 'gages-given-5', core: true },
+    { icon: '🥴', name: 'Souffre-douleur', description: 'Recevoir 5 gages.', auto: 'gages-received-5', core: true },
+    { icon: '⭐', name: 'Niveau 5', description: 'Atteindre le niveau 5 (environ 3 h de jeu).', auto: 'level-5', core: true },
+    { icon: '🦉', name: 'Nuit blanche', description: 'Jouer 30 min entre 3 h et 6 h du matin.', auto: 'night-owl', core: true },
+    { icon: '🛒', name: 'Client fidèle', description: 'Acheter 3 tickets.', auto: 'tickets-3', core: true },
+    { icon: '🎲', name: 'Flambeur', description: 'Jouer 10 parties au casino.', auto: 'casino-10', core: true },
+  ]),
+  // 🥇 Or : les vrais
+  ...graded('gold', [
+    { icon: '⛓️', name: 'Tortionnaire', description: 'Infliger 12 gages.', auto: 'gages-given-12', core: true },
+    { icon: '🌟', name: 'Niveau 10', description: 'Atteindre le niveau 10 (environ 10 h 30 de jeu).', auto: 'level-10', core: true },
+    { icon: '📚', name: 'Collectionneur', description: 'Jouer 1 h à 5 jeux différents.', auto: 'games-5x1h', core: true },
+    { icon: '🧟', name: 'Insomniaque', description: 'Jouer 2 h entre 3 h et 6 h du matin.', auto: 'night-2h', core: true },
+  ]),
+  // 🏁 La course : un seul gagnant pour toute la LAN, hors platine
+  ...graded('gold', [
+    { icon: '🥇', name: 'Premier sang', description: 'Infliger le tout premier gage de la LAN.', auto: 'first-gage', course: true },
+    { icon: '🏃', name: 'Premier niveau 5', description: 'Être le premier à atteindre le niveau 5.', auto: 'first-level-5', course: true },
+  ]),
+  // Succès secrets (« ??? » sur le site tant qu'on ne les a pas) : voir bonus.js (grade déjà fixé)
+  ...bonusModule.SECRET_TROPHIES.map((t) => ({ ...t, points: TROPHY_TIERS[t.tier] })),
+  // 💎 Platine : en dernier, pour être vérifié après les autres
+  ...graded('platinum', [
+    { icon: '💎', name: 'Platine', description: 'Avoir tous les trophées bronze, argent et or (hors course et secrets).', auto: 'platinum' },
+  ]),
 ];
+// Anciens trophées par défaut retirés de la liste (supprimés une seule fois des bases existantes)
+const RETIRED_TROPHIES = ['playtime-10h'];
 
 function stats(p) {
   const play = db.playtime[p.id] || {};
+  const games = play.games || {};
+  const core = db.trophies.filter((t) => t.core);
   return {
     level: levelInfo(play.xp || 0).level,
     minutes: play.minutes || 0,
-    games: play.games || {},
+    games,
+    played15: Object.values(games).filter((m) => m >= 15).length, // jeux joués au moins 15 min
+    played60: Object.values(games).filter((m) => m >= 60).length, // jeux joués au moins 1 h
     night: play.nightMinutes || 0,
     // les gages / tickets gagnés à la roue du casino (casino: true) ne comptent pas comme « infligés » / « achetés »
     given: db.inflictions.filter((i) => i.fromId === p.id && !i.reversedBy && !i.casino).length,
     received: db.inflictions.filter((i) => i.toId === p.id && !i.blocked).length,
     tickets: db.ticketPurchases.filter((u) => u.profileId === p.id && !u.refunded && !u.casino).length,
+    // parties de casino (la roulette forcée du perdant d'un happening ne compte pas)
+    casino: (db.casino || []).filter((c) => c.profileId === p.id && !c.detail?.happening).length,
+    // platine : trophées « core » obtenus / à obtenir
+    core: core.filter((t) => db.awards.some((a) => a.trophyId === t.id && a.profileId === p.id)).length,
+    coreTotal: core.length,
     secret: bonusModule.secretStats(db, p.id), // succès secrets (bonus.js)
   };
 }
 
 const AUTO_RULES = {
-  'first-gage': { first: true, test: (s) => s.given >= 1 },
-  'first-level-5': { first: true, test: (s) => s.level >= 5 },
-  'playtime-10h': { test: (s) => s.minutes >= 600 },
-  'night-owl': { test: (s) => s.night >= 30 },
+  'gages-given-1': { test: (s) => s.given >= 1 },
+  'gages-received-1': { test: (s) => s.received >= 1 },
+  'playtime-1h': { test: (s) => s.minutes >= 60 },
+  'tickets-1': { test: (s) => s.tickets >= 1 },
+  'casino-1': { test: (s) => s.casino >= 1 },
+  'games-3': { test: (s) => s.played15 >= 3 },
   'gages-given-5': { test: (s) => s.given >= 5 },
   'gages-received-5': { test: (s) => s.received >= 5 },
+  'level-5': { test: (s) => s.level >= 5 },
+  'night-owl': { test: (s) => s.night >= 30 },
   'tickets-3': { test: (s) => s.tickets >= 3 },
+  'casino-10': { test: (s) => s.casino >= 10 },
+  'gages-given-12': { test: (s) => s.given >= 12 },
+  'level-10': { test: (s) => s.level >= 10 },
+  'games-5x1h': { test: (s) => s.played60 >= 5 },
+  'night-2h': { test: (s) => s.night >= 120 },
+  'first-gage': { first: true, test: (s) => s.given >= 1 },
+  'first-level-5': { first: true, test: (s) => s.level >= 5 },
+  'platinum': { test: (s) => s.coreTotal > 0 && s.core >= s.coreTotal },
   ...bonusModule.SECRET_RULES,
 };
 
@@ -425,17 +483,34 @@ if (!db.awards) db.awards = [];
 if (!db.autoSkip) db.autoSkip = [];
 if (!db.seededTrophies) db.seededTrophies = [];
 {
+  let changed = false;
+  // Grades (une seule fois) : les trophées par défaut déjà dans la base prennent leur nouveau nom, grade et points,
+  // les anciens retirés de la liste disparaissent (avec leurs attributions)
+  if ((db.trophyGrades || 0) < 1) {
+    const byAuto = Object.fromEntries(DEFAULT_TROPHIES.map((t) => [t.auto, t]));
+    const retired = db.trophies.filter((t) => RETIRED_TROPHIES.includes(t.auto)).map((t) => t.id);
+    db.trophies = db.trophies.filter((t) => !retired.includes(t.id));
+    db.awards = db.awards.filter((a) => !retired.includes(a.trophyId));
+    db.autoSkip = db.autoSkip.filter((x) => !retired.includes(x.trophyId));
+    for (const t of db.trophies) {
+      const def = byAuto[t.auto];
+      if (def) Object.assign(t, def);
+      else if (t.auto && t.auto.startsWith('game:')) Object.assign(t, { tier: 'silver', points: TROPHY_TIERS.silver });
+    }
+    db.trophyGrades = 1;
+    changed = true;
+  }
   const fresh = DEFAULT_TROPHIES.filter((t) => !db.seededTrophies.includes(t.auto));
   for (const t of fresh) {
     db.trophies.push({ id: crypto.randomBytes(8).toString('hex'), category: 'auto', game: '', ...t });
     db.seededTrophies.push(t.auto);
   }
-  if (fresh.length) saveDb();
+  if (fresh.length || changed) saveDb();
 }
 
 // Trophées par jeu : « Accro à <jeu> » (3 h de jeu dessus), créés tout seuls pour chaque jeu dont le temps
 // de jeu est mesuré (champ « process » de games.json). Un trophée supprimé dans l'admin ne revient pas.
-const GAME_TROPHY = { minutes: 180, points: 15 };
+const GAME_TROPHY = { minutes: 180, points: TROPHY_TIERS.silver, tier: 'silver' };
 if (!db.seededGameTrophies) db.seededGameTrophies = [];
 function seedGameTrophies() {
   if (!db.seededGameTrophies) db.seededGameTrophies = []; // en ligne, la base peut être rechargée depuis Redis
@@ -443,7 +518,7 @@ function seedGameTrophies() {
   for (const g of loadGames()) {
     if (!g.process || !g.process.length || db.seededGameTrophies.includes(g.id)) continue;
     db.trophies.push({ id: newId(), icon: '🎮', name: `Accro à ${g.name}`, description: `Jouer ${GAME_TROPHY.minutes / 60} h à ${g.name}.`,
-      points: GAME_TROPHY.points, category: 'auto', game: g.id, auto: `game:${g.id}` });
+      points: GAME_TROPHY.points, tier: GAME_TROPHY.tier, category: 'auto', game: g.id, auto: `game:${g.id}` });
     db.seededGameTrophies.push(g.id);
     added = true;
   }
@@ -619,7 +694,10 @@ function requireAdmin(req, res, next) {
 app.post('/api/admin/check', requireAdmin, (req, res) => res.json({ ok: true }));
 
 app.post('/api/trophies', requireAdmin, (req, res) => {
-  const { name, description = '', icon = '🏆', points = 10, category = 'jeu', game = '' } = req.body;
+  const { name, description = '', icon = '🏆', category = 'jeu', game = '' } = req.body;
+  // Grade choisi dans l'admin (bronze / argent / or) : il fixe les points, sauf si l'orga en donne d'autres
+  const tier = ['bronze', 'silver', 'gold'].includes(req.body.tier) ? req.body.tier : 'silver';
+  const points = req.body.points === undefined || req.body.points === '' ? TROPHY_TIERS[tier] : req.body.points;
   if (!String(name || '').trim()) throw new HttpError(400, 'Nom du trophée manquant');
   const trophy = {
     id: newId(),
@@ -627,6 +705,7 @@ app.post('/api/trophies', requireAdmin, (req, res) => {
     description: String(description),
     icon: String(icon || '🏆'),
     points: Number(points) || 0,
+    tier,
     category: ['irl', 'auto'].includes(category) ? category : 'jeu',
     game: String(game),
   };
@@ -814,6 +893,7 @@ app.post('/api/ticket-purchases/:id', requireAdmin, (req, res) => {
     else if (req.body.won !== undefined || !purchase.used || purchase.refunded) purchase.won = false; // jamais gagné ET remboursé
   }
   saveDb();
+  checkAutoTrophies(); // succès secret « Tout ou rien » (défi ruby gagné)
   res.json(purchase);
 });
 

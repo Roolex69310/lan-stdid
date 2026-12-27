@@ -187,6 +187,13 @@ Choix importants :
   `price` exposé dans `/api/forfeits` ; bandeau `#happy` sur le site, pop-up `theme: 'happy'` dans le launcher.
 - **Trophées automatiques** : `DEFAULT_TROPHIES` (champ `auto`, catégorie `auto`) + `AUTO_RULES` / `stats()`,
   `checkAutoTrophies()` après chaque événement et chaque minute ; un retrait par l'orga est mémorisé (`db.autoSkip`).
+- **Grades des trophées** : champ `tier` = `bronze` / `silver` / `gold` / `platinum`, points fixés par `TROPHY_TIERS` (5 / 15 / 30 / 75) ;
+  sans `tier` (anciens trophées de l'orga), `tierOf()` le déduit des points (même fonction dans app.js et catalogue-admin.js).
+  `core: true` = compte pour le **Platine** (règle `platinum` : tous les `core`, via `stats().core` / `coreTotal`) ; hors platine :
+  la course (`course: true`, règle `first`), les « Accro à X » (argent), les secrets (grade dans `SECRET_TROPHIES`) et les trophées
+  créés par l'orga (menu grade dans l'admin, `POST /api/trophies { tier }`). Migration unique `db.trophyGrades` : les trophées par
+  défaut déjà en base prennent nom / grade / points, ceux de `RETIRED_TROPHIES` sont supprimés. Site : groupes Platine / Or / Argent /
+  Bronze / Bonus, résumé `#trophy-sum` (médailles + barre vers le platine), overlay `#unlock.t-<grade>` (platine : mise en scène à part).
 - Gages launcher en plus : `wallpaper` (`src/wallpaper.js`, image envoyée à l'achat → `data/wallpapers/`,
   fond d'origine copié puis restauré après 1 h / à la fermeture), `message` (fenêtre plein écran
   `renderer/message.*`, transparente et non cliquable), et `ghost-sounds` (« Notif fantôme »), joué
