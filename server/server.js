@@ -516,7 +516,15 @@ if (!db.seededGameTrophies) db.seededGameTrophies = [];
 function seedGameTrophies() {
   if (!db.seededGameTrophies) db.seededGameTrophies = []; // en ligne, la base peut être rechargée depuis Redis
   let added = false;
-  for (const g of loadGames()) {
+  const games = loadGames();
+  // Jeu retiré de la liste : son trophée « Accro à X » part avec lui, sauf si quelqu'un l'a déjà gagné
+  const gone = db.trophies.filter((t) => t.auto?.startsWith('game:') && !games.some((g) => `game:${g.id}` === t.auto) && !db.awards.some((a) => a.trophyId === t.id));
+  if (games.length && gone.length) {
+    db.trophies = db.trophies.filter((t) => !gone.includes(t));
+    db.seededGameTrophies = db.seededGameTrophies.filter((id) => !gone.some((t) => t.auto === `game:${id}`)); // il reviendra si le jeu revient
+    added = true;
+  }
+  for (const g of games) {
     if (!g.process || !g.process.length || db.seededGameTrophies.includes(g.id)) continue;
     db.trophies.push({ id: newId(), icon: '🎮', name: `Accro à ${g.name}`, description: `Jouer ${GAME_TROPHY.minutes / 60} h à ${g.name}.`,
       points: GAME_TROPHY.points, tier: GAME_TROPHY.tier, category: 'auto', game: g.id, auto: `game:${g.id}` });

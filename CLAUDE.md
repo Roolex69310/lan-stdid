@@ -88,7 +88,7 @@ Choix importants :
   (`detail.night`), thème nuit sur le site ; **pas de bonus sur les gains**, le casino deviendrait rentable), le **Killer** (`db.killer` : cibles en boucle, mission, demande → confirmation
   de la cible ou de l'orga, +30 pts par victime / +100 au gagnant via `db.adjustments` `source: 'killer'`), le **Wrapped**
   (`/api/wrapped`, visible quand `db.wrappedOpen`). Le tout arrive dans `/api/state?profileId=` (champ `bonus`, + `boss`),
-  le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, `seedGameTrophies()`,
+  le site n'appelle rien de plus (`afterRefresh` dans app.js). Trophées par jeu « Accro à X » (3 h, retirés avec le jeu si personne ne les a, `seedGameTrophies()`,
   `auto: 'game:<id>'`) pour chaque jeu de games.json qui a un champ `process`.
 - **Happenings** (`server/happening.js`) : l'orga lance un défi (`db.happenings`, défauts `DEFAULT_HAPPENINGS` avec id fixe,
   suivi `db.seededHappenings`) → `db.happening` ; après la game il désigne le perdant. `kind` : `message` (rien de plus),
@@ -102,6 +102,8 @@ Choix importants :
 - **Programme du week-end** (`server/program.js`) : l'orga l'écrit dans l'admin (ligne sans heure = un jour, « 14h00 Truc » =
   un créneau, `parse()`) et l'affiche 8-30 s sur tous les écrans. Passe par `happening.announces` (theme `program`, champ
   `days`) : site et launcher existant l'affichent sans mise à jour du .exe ; rendu en fondu dans `happening-fx.js` / `happening.css`.
+  Programme par défaut (`DEFAULT_TEXT`) : modpack Minecraft en fil rouge, pauses jeux collées aux repas. Un programme modifié par l'orga n'est jamais
+  remplacé ; seul l'ancien texte par défaut enregistré tel quel (`OLD_DEFAULT`) passe au nouveau. Changer un jeu de games.json = revoir ce texte.
 - **Avant-première / dévoilement** (`server/reveal.js`) : `db.reveal = { hidden, id, at, key }`. Caché = le filtre monté **avant toutes
   les routes /api** ne laisse passer que info, state, games, profiles (nettoyés) et admin ; le reste répond 403 (ou vide pour les
   vieux launchers). **Une nouvelle route /api doit donc être déclarée après `revealModule(…)`** dans server.js, sinon elle fuit.

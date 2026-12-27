@@ -92,16 +92,13 @@
     ]
   },
   {
-    "id": "in-silence",
-    "name": "In Silence",
-    "type": "lan",
-    "version": "1.0",
-    "cover": "https://cdn.cloudflare.steamstatic.com/steam/apps/1361000/header.jpg",
-    "process": [
-      "In Silence.exe",
-      "InSilence.exe"
-    ],
-    "description": "1 monstre presque aveugle contre 5 survivants : il chasse au bruit, chaque mot dans le micro peut te trahir."
+    "id": "petit-bac",
+    "name": "Petit Bac",
+    "type": "externe",
+    "url": "https://www.roblox.com/fr/games/91378965725868",
+    "browser": true,
+    "cover": "petit-bac.svg",
+    "description": "Une lettre, des catégories, et le plus rapide crie STOP. Ça se joue dans Roblox : installe-le d'abord."
   },
   {
     "id": "human-fall-flat",

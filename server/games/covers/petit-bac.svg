@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 215" width="460" height="215">
+  <!-- Jaquette maison pour le Petit Bac (jeu Roblox) : feuille de cahier, une lettre tirée, STOP ! -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#143a66"/><stop offset="1" stop-color="#0a1228"/></linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0v22" fill="none" stroke="#5aa9ff" stroke-opacity=".18"/></pattern>
+  </defs>
+  <rect width="460" height="215" fill="url(#bg)"/>
+  <rect width="460" height="215" fill="url(#grid)"/>
+  <!-- feuille avec ses colonnes -->
+  <g transform="rotate(7 350 108)">
+    <rect x="272" y="30" width="156" height="152" rx="6" fill="#f7f4ff"/>
+    <path d="M272 62h156M272 92h156M272 122h156M272 152h156" stroke="#9db8e8" stroke-width="2"/>
+    <path d="M324 30v152M376 30v152" stroke="#ff7a9a" stroke-width="2"/>
+    <g fill="none" stroke="#2a3f7a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M282 80c6-9 10 7 16-1s8 5 16-2M334 80c6-9 10 7 14-1s8 5 18-2M386 80c6-9 10 7 14-1s8 5 18-2"/>
+      <path d="M282 110c6-9 12 7 18-1s6 5 14-2M334 110c5-9 8 7 14-1"/>
+      <path d="M282 140c6-9 10 7 16-1"/>
+    </g>
+  </g>
+  <!-- la lettre tirée -->
+  <g transform="rotate(-9 262 150)">
+    <rect x="226" y="114" width="72" height="72" rx="12" fill="#ffd23f" stroke="#0a1228" stroke-width="5"/>
+    <text x="262" y="169" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="52" font-weight="900" fill="#0a1228">B</text>
+  </g>
+  <text x="34" y="84" font-family="Arial Black, Impact, sans-serif" font-size="50" font-weight="900" fill="#ffffff" transform="skewX(-8)">PETIT</text>
+  <text x="34" y="136" font-family="Arial Black, Impact, sans-serif" font-size="50" font-weight="900" fill="#ffd23f" transform="skewX(-8)">BAC</text>
+  <rect x="34" y="152" width="120" height="6" fill="#ff5a5a"/>
+</svg>
