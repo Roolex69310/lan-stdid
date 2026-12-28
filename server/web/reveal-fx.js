@@ -406,7 +406,9 @@ void main(){ vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
     function fitProgram() {
       const box = sceneEl?.querySelector('.rv-pg-days');
       if (!box) return;
-      for (let k = 1.3; k > 0.35; k -= 0.05) { box.style.setProperty('--k', k); if ([...box.children].every((d) => d.offsetTop + d.offsetHeight <= box.clientHeight)) break; } // (offset… ignore les animations en cours)
+      // Agrandi (k > 1) seulement si aucune ligne n'est coupée en deux
+      const oneLine = () => [...box.querySelectorAll('li')].every((li) => li.offsetHeight < 2 * parseFloat(getComputedStyle(li).fontSize));
+      for (let k = 1.3; k > 0.35; k -= 0.05) { box.style.setProperty('--k', k); if ([...box.children].every((d) => d.offsetTop + d.offsetHeight <= box.clientHeight) && (k <= 1 || oneLine())) break; } // (offset… ignore les animations en cours)
     }
     function terminal(t) {
       const on = t >= T.term && t < T.tolls[0] - 0.05;
