@@ -21,24 +21,24 @@ const DEFAULT_TEXT = `Vendredi 8 janvier
 20h00 Minecraft : objectif dragon
 22h00 Lancement du modpack
 00h30 R.E.P.O.
-02h00 Modpack de nuit (XP ×2)
+02h00 Minecraft / Temps libre
 Samedi 9 janvier
-10h00 Modpack Minecraft
+10h00 Minecraft / Temps libre
 12h00 Meccha Chameleon
-13h00 Modpack Minecraft
+13h00 Minecraft / Temps libre
 15h00 LOCKDOWN Protocol
-17h00 Modpack Minecraft
+17h00 Minecraft / Temps libre
 20h00 Petit Bac (Roblox)
 21h00 Soirée Roblox Horror
-23h00 Modpack Minecraft
+23h00 Minecraft / Temps libre
 00h00 Gartic Phone
-01h00 Modpack de nuit
+01h00 Minecraft / Temps libre
 Dimanche 10 janvier
-10h00 Modpack Minecraft
+10h00 Minecraft / Temps libre
 12h00 Human: Fall Flat
-13h00 Modpack Minecraft
+13h00 Minecraft / Temps libre
 15h00 Dale & Dawson
-16h00 Modpack : sprint final
+16h00 Minecraft / Temps libre
 19h00 Résultats et podium
 20h00 Fin de la LAN`;
 // Empreinte du premier programme par défaut : une base qui l'a enregistré tel quel passe au nouveau (un programme modifié par l'orga n'est jamais touché)
