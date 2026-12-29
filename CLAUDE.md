@@ -35,6 +35,7 @@ server/     Node + Express, tourne sur le PC de l'orga (port 8765)
     happening.js    côté site : annonces à l'heure du serveur, roulette forcée du perdant, ASMR (navigateur)
     reveal-fx.js + reveal.css   cinématique du dévoilement (WebGL + canvas + sons/reveal.mp3, 51,5 s), partagée site / launcher / aperçu admin
     reveal.js       côté site : mode caché (`html.lan-teaser`), départ à l'heure du serveur, onglets déverrouillés un par un
+    consignes.js/.css   launcher seulement : fenêtre « Avant d'installer les jeux » (antivirus, mode fenêtré), classes `av-` (`cs-` = casino)
     ready.js        launcher seulement : envoie l'état des jeux (`state.install`) quand il change
     ghost.js        launcher seulement : gage « Notif fantôme » (sons au hasard pendant 15 min, rien d'affiché)
     update.js       launcher seulement : recharge la page toute seule quand le site a été mis à jour
@@ -114,6 +115,9 @@ Choix importants :
   calculée à partir d'une horloge `t` (celle du serveur) : repères `T` calés sur les temps forts de `sons/reveal.mp3` (130 BPM, drop à
   14,00 s = entrée dans la nef), scènes `FEATURES`, fin = programme du week-end (`programApi.days()` envoyé par `/api/info` une fois
   lancé). Sa durée `LENGTH` (51,5 s) est aussi dans `REVEAL.length`. Launcher : fenêtre happening.html sur chaque écran, le site attend la fin.
+- **Avant d'installer** (`web/consignes.js`) : s'ouvre à chaque ouverture du launcher tant que le site est caché et que les deux cases ne sont pas cochées
+  (localStorage `lan.consignes`), jamais avec l'accès orga ni après le dévoilement ; bouton `#av-again` pour la relire. Elle se lit pendant l'avant-première :
+  **ne rien y mettre qui trahisse les gages / pop-ups**. Liens `windowsdefender://threatsettings` / `exclusions` : passés à Windows par le launcher existant.
 - **Qui est prêt ?** (`server/ready.js`) : états simplifiés `ok | busy | error | no`, envoyés seulement quand ils changent (jamais à chaque
   pourcent : chaque POST réécrit la base en ligne). Route ouverte même quand le site est caché (`OPEN` de reveal.js).
 - **Écran de la salle** (`server/screen.js`, `web/ecran.*`) : tailles en rem calées sur l'écran. Site caché = nom et dates seulement, puis il joue la

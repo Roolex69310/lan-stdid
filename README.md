@@ -280,6 +280,9 @@ Pour que tout le monde télécharge les jeux avant la LAN, sans découvrir le re
    Les joueurs ne voient plus que l'onglet Jeux (et Réglages dans le launcher). Le serveur n'envoie rien du reste.
 2. Envoie-leur directement le fichier **LAN-STDID-Setup-x.y.z.exe** (Discord, Drive…), **pas le lien GitHub** :
    le README et les notes de version racontent tout.
+   À l'ouverture du launcher, une fenêtre **« Avant d'installer les jeux »** leur explique comment couper l'antivirus de Windows (et mettre
+   le dossier des jeux en exclusion, car Windows le rallume tout seul) et leur dit de mettre les jeux en fenêtré. Elle revient à chaque
+   ouverture tant qu'ils n'ont pas coché les deux cases, et se relit avec **⚠️ Avant d'installer** en haut des jeux.
 3. Toi, tu gardes l'accès complet : bouton **🔑 Ouvrir le site complet** dans l'admin, ou dans le launcher
    Réglages → **Accès orga** (mot de passe admin). Cet appareil voit alors tout, avec un bandeau 🔑 en haut du site ;
    **Voir comme un joueur** le fait revenir à la version « juste les jeux ».
